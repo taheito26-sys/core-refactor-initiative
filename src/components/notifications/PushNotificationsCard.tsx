@@ -1,4 +1,4 @@
-import { Bell, BellOff, Send, CheckCircle2, AlertCircle, Smartphone, Monitor, Loader2 } from 'lucide-react';
+import { Bell, BellOff, BellRing, Send, CheckCircle2, AlertCircle, Smartphone, Monitor, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -142,6 +142,19 @@ export function PushNotificationsCard() {
               >
                 {push.busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
                 Send test notification
+              </Button>
+            )}
+
+            {push.subscribed && push.isNative && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs gap-1"
+                disabled={push.busy}
+                onClick={() => void push.test(true)}
+              >
+                <BellRing className="h-3 w-3" />
+                Test P2P alarm
               </Button>
             )}
 

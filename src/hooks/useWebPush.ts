@@ -134,21 +134,23 @@ export function useWebPush() {
     }
   }, [isNative, toast]);
 
-  const test = useCallback(async () => {
+  const test = useCallback(async (p2pAlarm = false) => {
     setBusy(true);
     try {
       // Make sure a permission that was already granted still has a live
       // subscription before asking the server to deliver.
       if (!isNative) await ensureWebPushSubscription();
 
-      const result = await sendTestPush();
+      const result = await sendTestPush(p2pAlarm);
       const delivered = (result.web ?? 0) + (result.native ?? 0);
       const nativeConfigured = Boolean(result.fcm_configured || result.apns_configured);
 
       if (delivered > 0) {
         toast({
-          title: 'Test notification sent',
-          description: `Delivered to ${result.web ?? 0} browser(s) and ${result.native ?? 0} native device(s).`,
+          title: p2pAlarm ? 'P2P alarm test sent' : 'Test notification sent',
+          description: p2pAlarm
+            ? `Delivered to ${result.native ?? 0} native device(s). Put Raseed in the background and check that the loud alarm plays.`
+            : `Delivered to ${result.web ?? 0} browser(s) and ${result.native ?? 0} native device(s).`,
         });
       } else if (!nativeConfigured && (result.web ?? 0) === 0) {
         toast({
@@ -167,7 +169,7 @@ export function useWebPush() {
       }
     } catch (err) {
       toast({
-        title: 'Test notification failed',
+        title: p2pAlarm ? 'P2P alarm test failed' : 'Test notification failed',
         description: err instanceof Error ? err.message : String(err),
         variant: 'destructive',
       });

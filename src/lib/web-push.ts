@@ -195,9 +195,9 @@ export interface TestPushResult {
   skipped?: string;
 }
 
-export async function sendTestPush(): Promise<TestPushResult> {
+export async function sendTestPush(p2pAlarm = false): Promise<TestPushResult> {
   const { data, error } = await supabase.functions.invoke('push-send', {
-    body: { action: 'test' },
+    body: { action: 'test', p2p_alarm: p2pAlarm },
   });
   if (error) throw new Error(error.message || 'The test notification could not be sent');
   if (data?.error) throw new Error(String(data.error));

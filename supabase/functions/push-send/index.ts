@@ -694,12 +694,19 @@ Deno.serve(async (req) => {
 
     if (action === 'test') {
       if (!userId) return json({ error: 'test requires a user session' }, 400);
+      const p2pAlarmTest = body?.p2p_alarm === true;
       const result = await deliver(
         userId,
-        'Raseed test notification',
-        'Push notifications are working on this device.',
-        { path: '/notifications', notification_id: '', category: 'system' },
-        'system',
+        p2pAlarmTest ? 'اختبار تنبيه P2P / P2P alarm test' : 'Raseed test notification',
+        p2pAlarmTest
+          ? 'هكذا يبدو تنبيه طلب Binance P2P الجديد. / This is how a new Binance P2P order alert sounds.'
+          : 'Push notifications are working on this device.',
+        {
+          path: '/notifications',
+          notification_id: '',
+          category: p2pAlarmTest ? 'p2p_order_alert' : 'system',
+        },
+        p2pAlarmTest ? 'p2p_order_alert' : 'system',
         { ignoreAllFilters: true, ignorePresence: true },
       );
       return json({ ok: true, ...result });
