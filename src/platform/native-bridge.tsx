@@ -8,6 +8,7 @@ import {
   isNativeApp,
 } from "@/platform/runtime";
 import { isAuthCallbackUrl, mapIncomingAuthCallbackToRoute } from "@/features/auth/auth-redirects";
+import { ensureNativeP2PAlarmChannel } from "@/lib/native-push";
 
 type ListenerHandle = { remove?: () => Promise<void> | void };
 
@@ -49,6 +50,9 @@ async function initializeNativePushScaffold() {
   if (!pushPlugin?.requestPermissions || !pushPlugin.register) return;
 
   try {
+    // Android 8+ channels own the sound; create the loud P2P channel before
+    // the first token is registered so later FCM alerts can use it.
+    await ensureNativeP2PAlarmChannel();
     const permission = await pushPlugin.requestPermissions();
     if (permission.receive === "granted") {
       await pushPlugin.register();
@@ -135,4 +139,3 @@ export function NativePlatformBootstrap() {
 
   return null;
 }
-

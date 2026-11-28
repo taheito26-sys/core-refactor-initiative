@@ -31,6 +31,9 @@ self.addEventListener('push', (event) => {
     options.requireInteraction = true;
     options.silent = false;
     options.vibrate = [500, 200, 500, 200, 500, 200, 1000];
+    // Non-standard and ignored by Android Chrome, which uses the browser's
+    // notification channel. Kept for browsers that do honor a custom sound.
+    options.sound = '/sounds/p2p-alarm.wav';
     if (data.p2p_alert_id && data.p2p_ack_token) {
       options.actions = [
         { action: 'p2p-ack', title: 'تم / Acknowledge' },

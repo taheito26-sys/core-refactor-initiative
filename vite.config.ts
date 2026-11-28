@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => {
   const buildId = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA
     || process.env.CF_PAGES_COMMIT_SHA || process.env.COMMIT_SHA || new Date().toISOString();
   const disablePwaBuild = process.env.DISABLE_PWA_BUILD === "1";
+  // importScripts files are not revisioned by Workbox. Bump this when the push
+  // handlers change so an installed PWA actually fetches the new behavior.
+  const pushSwVersion = "2";
 
   // Absolute origin used by `related_applications` so the browser can answer
   // `navigator.getInstalledRelatedApps()` — that call is what lets a plain
@@ -62,7 +65,7 @@ export default defineConfig(({ mode }) => {
           workbox: {
             // Push + notification-click handlers live in /public/push-sw.js so
             // they are available even when no app tab is open.
-            importScripts: ["push-sw.js"],
+            importScripts: [`push-sw.js?v=${pushSwVersion}`],
             globIgnores: ["**/app-version.json", "**/auth/refresh.html"],
             // Install only startup JavaScript; page modules are cached as they are opened.
             manifestTransforms: [async entries => ({

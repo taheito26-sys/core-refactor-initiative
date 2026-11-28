@@ -10,7 +10,7 @@ import { getNativePlugin, getRuntimePlatform, isNativeApp } from '@/platform/run
 import { handleNotificationClick } from '@/lib/notification-router';
 import { mapNotificationRowToModel, type NotificationRow } from '@/types/notifications';
 import { useNavigate } from 'react-router-dom';
-import { NATIVE_PUSH_TOKEN_KEY } from '@/lib/native-push';
+import { ensureNativeP2PAlarmChannel, NATIVE_PUSH_TOKEN_KEY } from '@/lib/native-push';
 import { isPushOptedOut } from '@/lib/push-opt-out';
 
 interface PushToken {
@@ -153,6 +153,7 @@ export function usePushRegistration() {
       try {
         // Do not prompt on launch. Register only after permission has been
         // granted; the Settings card is the explicit request gesture.
+        await ensureNativeP2PAlarmChannel();
         const perm = push.checkPermissions
           ? await push.checkPermissions()
           : await push.requestPermissions!();
