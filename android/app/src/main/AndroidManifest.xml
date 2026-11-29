@@ -30,6 +30,23 @@
                 <data android:scheme="com.taheito26sys.corerefactorinitiative" android:host="reset-password-callback" />
             </intent-filter>
 
+            <!-- Verified HTTPS App Links are the OAuth return path. They avoid
+                 Google rejecting custom schemes and hand control back to the
+                 native app without relying on Custom Tabs. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="qtrp2ptracker.vercel.app"
+                    android:pathPrefix="/auth/callback" />
+                <data
+                    android:scheme="https"
+                    android:host="qtrp2ptracker.vercel.app"
+                    android:pathPrefix="/reset-password" />
+            </intent-filter>
+
         </activity>
 
         <!-- Incoming bank SMS: queues balance notices for the web layer -->

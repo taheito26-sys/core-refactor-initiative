@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.taheito26sys.corerefactorinitiative",
+      "sha256_cert_fingerprints": [
+        "49:77:20:4F:05:6A:EB:2F:A1:FB:FA:46:86:4C:50:60:62:33:1C:AE:C3:22:3E:E6:53:F4:99:DF:44:DA:CE:26"
+      ]
+    }
+  }
+]

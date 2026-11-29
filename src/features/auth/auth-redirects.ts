@@ -4,8 +4,16 @@ export const NATIVE_APP_SCHEME = 'com.taheito26sys.corerefactorinitiative';
 export const NATIVE_OAUTH_CALLBACK_HOST = 'login-callback';
 export const NATIVE_RESET_CALLBACK_HOST = 'reset-password-callback';
 
-export const NATIVE_OAUTH_CALLBACK_URL = `${NATIVE_APP_SCHEME}://${NATIVE_OAUTH_CALLBACK_HOST}`;
-export const NATIVE_PASSWORD_RESET_CALLBACK_URL = `${NATIVE_APP_SCHEME}://${NATIVE_RESET_CALLBACK_HOST}`;
+/** Public origin that hosts the Android App Links and the web app. */
+export const PUBLIC_APP_ORIGIN = 'https://qtrp2ptracker.vercel.app';
+
+/**
+ * Native OAuth returns through a verified HTTPS App Link. Google accepts this
+ * redirect shape for every account, unlike a custom scheme embedded in the
+ * provider URL. The custom scheme constants below are kept for older builds.
+ */
+export const NATIVE_OAUTH_CALLBACK_URL = `${PUBLIC_APP_ORIGIN}/auth/callback`;
+export const NATIVE_PASSWORD_RESET_CALLBACK_URL = `${PUBLIC_APP_ORIGIN}/reset-password`;
 
 export function isNativeRuntime(): boolean {
   return isNativeApp();
@@ -34,18 +42,25 @@ export function mapIncomingAuthCallbackToRoute(url: string): string | null {
     const normalizedHash = parsed.hash || '';
     const normalizedSearch = parsed.search || '';
 
-    if (parsed.protocol.replace(':', '') !== NATIVE_APP_SCHEME) {
+    if (parsed.protocol.replace(':', '') === NATIVE_APP_SCHEME) {
+      if (parsed.hostname === NATIVE_OAUTH_CALLBACK_HOST) {
+        return `/auth/callback${normalizedSearch}${normalizedHash}`;
+      }
+      if (parsed.hostname === NATIVE_RESET_CALLBACK_HOST) {
+        return `/reset-password${normalizedSearch}${normalizedHash}`;
+      }
       return null;
     }
 
-    if (parsed.hostname === NATIVE_OAUTH_CALLBACK_HOST) {
+    if (parsed.origin !== PUBLIC_APP_ORIGIN) {
+      return null;
+    }
+    if (parsed.pathname === '/auth/callback') {
       return `/auth/callback${normalizedSearch}${normalizedHash}`;
     }
-
-    if (parsed.hostname === NATIVE_RESET_CALLBACK_HOST) {
+    if (parsed.pathname === '/reset-password') {
       return `/reset-password${normalizedSearch}${normalizedHash}`;
     }
-
     return null;
   } catch {
     return null;
