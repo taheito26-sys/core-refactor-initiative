@@ -5,10 +5,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getNativePlugin, isNativeApp } from '@/platform/runtime';
+import { readOAuthCallbackPayload } from '@/features/auth/oauth-callback';
 
 type BrowserPlugin = {
   close?: () => Promise<void>;
 };
+
+type AuthSession = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
 
 /**
  * OAuthCallbackPage — rendered at /auth/callback after Google OAuth.
@@ -26,15 +29,14 @@ export default function OAuthCallbackPage() {
     let isMounted = true;
 
     const finalizeOAuth = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
-      const providerError = params.get('error');
-      const providerErrorDescription = params.get('error_description');
+      const { code, accessToken, refreshToken, providerError, providerErrorDescription } =
+        readOAuthCallbackPayload(window.location.search, window.location.hash);
 
       console.info('[OAuthCallback] Callback route opened', {
         search: window.location.search,
         hasHash: Boolean(window.location.hash),
         hasCode: Boolean(code),
+        hasAccessToken: Boolean(accessToken),
         isNative: isNativeApp(),
       });
 
@@ -56,22 +58,38 @@ export default function OAuthCallbackPage() {
       }
 
       try {
+        // Keep credentials out of the address bar while the exchange runs.
+        window.history.replaceState({}, document.title, '/auth/callback');
+
+        let session: AuthSession = null;
+
         if (code) {
           console.info('[OAuthCallback] Exchanging authorization code for session');
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
           if (error) {
             throw error;
           }
+          session = data.session;
+        } else if (accessToken && refreshToken) {
+          console.info('[OAuthCallback] Restoring session from implicit hash tokens');
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+
+          if (error) {
+            throw error;
+          }
+          session = data.session;
         }
 
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
-
-        if (sessionError) {
-          throw sessionError;
+        if (!session) {
+          const { data, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) {
+            throw sessionError;
+          }
+          session = data.session;
         }
 
         if (!session?.user) {
@@ -83,7 +101,6 @@ export default function OAuthCallbackPage() {
           await browserPlugin.close();
         }
 
-        window.history.replaceState({}, document.title, '/auth/callback');
         // Let guards decide based on role (merchant → /dashboard, customer → /c/home)
         const storedRole = localStorage.getItem('p2p_signup_role');
         const defaultPath = storedRole === 'customer' ? '/c/home' : '/dashboard';

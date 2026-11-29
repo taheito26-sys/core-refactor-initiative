@@ -14,19 +14,44 @@ export default function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  const [checkingRecovery, setCheckingRecovery] = useState(false);
   const { resetPassword } = useAuth();
 
   useEffect(() => {
-    // Check if this is a recovery callback (user clicked email link)
+    let active = true;
+    const query = new URLSearchParams(window.location.search);
+    const code = query.get('code');
     const hash = window.location.hash;
-    const query = window.location.search;
     const hasRecoveryInHash = hash && hash.includes('type=recovery');
-    const hasRecoveryInQuery = new URLSearchParams(query).get('type') === 'recovery';
+    const hasRecoveryInQuery = query.get('type') === 'recovery';
+
+    // Native recovery links use PKCE, so exchange the code before enabling
+    // updateUser(). Web recovery links keep their implicit hash flow.
+    if (code) {
+      setCheckingRecovery(true);
+      void supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+        if (!active) return;
+        if (error) {
+          toast.error(error.message);
+        } else {
+          setIsRecoveryMode(true);
+          window.history.replaceState({}, document.title, '/reset-password');
+        }
+        setCheckingRecovery(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
 
     if (hasRecoveryInHash || hasRecoveryInQuery) {
       console.info('[Auth] Password reset callback received', { hasRecoveryInHash, hasRecoveryInQuery });
       setIsRecoveryMode(true);
     }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleRequestReset = async (e: React.FormEvent) => {
@@ -62,6 +87,14 @@ export default function ResetPasswordPage() {
       setLoading(false);
     }
   };
+
+  if (checkingRecovery) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">

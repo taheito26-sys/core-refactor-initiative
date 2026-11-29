@@ -7,6 +7,7 @@
     "dev": "vite",
     "validate": "node scripts/validate-source.mjs src/pages/OrdersPage.tsx src/pages/MerchantsPage.tsx src/components/**/*.tsx",
     "build": "npm run build:preflight && vite build",
+    "vercel-build": "npm run build && mkdir -p dist/downloads && cp downloads/*.apk dist/downloads/",
     "build:dev": "npm run build:preflight && vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",

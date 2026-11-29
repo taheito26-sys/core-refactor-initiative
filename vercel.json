@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run vercel-build",
   "rewrites": [
     {
       "source": "/((?!api/|\\.well-known/|downloads/).*)",
@@ -16,7 +17,7 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"raseed-v1.1-debug.apk\""
+          "value": "attachment"
         },
         {
           "key": "Cache-Control",
