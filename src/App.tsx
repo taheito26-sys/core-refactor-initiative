@@ -21,6 +21,7 @@ import { CustodyMirrorBootstrap } from "@/features/cash/CustodyMirrorBootstrap";
 import MobileInstallPrompt from "@/components/shared/MobileInstallPrompt";
 import { OfflineStatusBanner } from "@/components/shared/OfflineStatusBanner";
 import { isInstalledPwa, isNativeApp } from "@/platform/runtime";
+import { NativeUpdateGate } from "@/features/app-updates/NativeUpdateGate";
 
 function PwaDebugBadge() {
   const enabled =
@@ -341,6 +342,7 @@ const App = () => (
         <Toaster />
         <Sonner richColors position="bottom-right" />
          <BrowserRouter>
+          <NativeUpdateGate />
           <NativePlatformBootstrap />
           <OfflineStatusBanner />
           <AuthProvider>

@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
@@ -24,6 +26,30 @@ export default defineConfig(({ mode }) => {
   ).replace(/\/$/, "");
 
   const essentialJs = new Set<string>();
+  // The Android app checks this manifest from the deployed site. Only publish
+  // an APK block when the file matches the Gradle version, so a half-finished
+  // local build can never advertise a version it does not host.
+  const androidRelease = (() => {
+    try {
+      const gradle = readFileSync(path.resolve(__dirname, "android/app/build.gradle"), "utf8");
+      const versionCode = Number(/versionCode\s+(\d+)/.exec(gradle)?.[1] || 0);
+      const versionName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1] || "";
+      if (!versionCode || !versionName) return undefined;
+      const fileName = `raseed-v${versionName}-debug.apk`;
+      const apkPath = path.resolve(__dirname, "downloads", fileName);
+      if (!existsSync(apkPath)) return undefined;
+      const apk = readFileSync(apkPath);
+      return {
+        versionCode,
+        versionName,
+        apkUrl: `${pwaOrigin}/downloads/${fileName}`,
+        size: apk.length,
+        sha256: createHash("sha256").update(apk).digest("hex"),
+      };
+    } catch {
+      return undefined;
+    }
+  })();
 
   return {
     define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
@@ -47,7 +73,7 @@ export default defineConfig(({ mode }) => {
           chunk.imports.forEach(visit);
         };
         for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
-        this.emitFile({ type: 'asset', fileName: 'app-version.json', source: JSON.stringify({ buildId }) });
+        this.emitFile({ type: 'asset', fileName: 'app-version.json', source: JSON.stringify({ buildId, android: androidRelease }) });
       } },
       react(),
       !disablePwaBuild &&
