@@ -47,6 +47,18 @@ SELECT pg_temp.audit(
   ), 'not found')
 );
 
+SELECT pg_temp.audit(
+  'migration 20261130130000 recorded',
+  EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations
+    WHERE version = '20261130130000'
+  ),
+  COALESCE((
+    SELECT name FROM supabase_migrations.schema_migrations
+    WHERE version = '20261130130000'
+  ), 'not found')
+);
+
 -- ── Schema ───────────────────────────────────────────────────────────
 SELECT pg_temp.audit(
   'loan_payment_claims.applied_batch_id exists as text',
@@ -108,6 +120,18 @@ SELECT pg_temp.audit(
 );
 
 SELECT pg_temp.audit(
+  'merchant correction RPC rejects NULL kind explicitly',
+  COALESCE((
+    SELECT pg_get_functiondef(p.oid) LIKE '%p_kind IS NULL OR p_kind NOT IN%'
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'request_merchant_payment_correction'
+  ), false),
+  'checked function definition'
+);
+
+SELECT pg_temp.audit(
   'both correction RPCs are SECURITY DEFINER with fixed search_path',
   COALESCE((
     SELECT bool_and(p.prosecdef AND p.proconfig @> ARRAY['search_path=public'])
@@ -145,8 +169,14 @@ SELECT pg_temp.audit(
 );
 
 SELECT pg_temp.audit(
-  'note: anon execute privilege on correction RPCs',
-  true,
+  'anon cannot execute correction RPCs',
+  NOT COALESCE((
+    SELECT bool_or(has_function_privilege('anon', p.oid, 'EXECUTE'))
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('request_merchant_payment_correction', 'request_loan_payment_claim_change')
+  ), false),
   COALESCE((
     SELECT string_agg(format('%s:%s', p.proname,
       has_function_privilege('anon', p.oid, 'EXECUTE')), ', ')
@@ -563,7 +593,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000
 SELECT pg_temp.expect_error(
   'merchant correction rejects an unauthorized customer',
   format(
-    'SELECT public.request_merchant_payment_correction(%L::uuid, %L, %L, %s, %L::timestamptz, %L, NULL, NULL, NULL, %L)',
+    'SELECT public.request_merchant_payment_correction(%L::uuid, %L, %L, %s, %L::timestamptz, %L, 1, NULL, NULL, %L)',
     :'audit_merchant_id', :'audit_tracker_customer_id', :'audit_currency',
     987654.38, '2099-03-03 12:00:00+00', 'edit', 'audit-batch-z'
   ),
