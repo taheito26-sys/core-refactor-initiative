@@ -4717,7 +4717,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
                     {t('claimPickerSelected')}: <strong className="mono">{fmtTotal(chosenTotal)}</strong> / {fmtTotal(claim.amount)} {claim.currency}
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button className="btn" style={{ background: 'var(--good)', color: '#000' }} disabled={chosenRows.length === 0 || Math.abs(chosenTotal - claim.amount) >= 0.01}
+                    <button className="btn" style={{ background: 'var(--good)', color: '#000' }} disabled={chosenRows.length === 0}
                       onClick={() => { void applyClaimChange(claim, chosenRows); }}>
                       ✓ {t('loanPaymentClaimApply') || 'Apply'}
                     </button>
