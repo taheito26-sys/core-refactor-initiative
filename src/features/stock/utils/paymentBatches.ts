@@ -13,6 +13,44 @@ export interface PaymentBatch {
   rows: PaymentRow[];
 }
 
+/** The fields a change request needs to find the accepted claim that produced it. */
+export interface ClaimBatchReference {
+  id: string;
+  status: string;
+  source: string;
+  currency: string;
+  amount: number;
+  paidAt: string;
+  appliedBatchId: string | null;
+}
+
+/**
+ * A correction request created before applied_batch_id existed has no batch
+ * of its own. Find the accepted customer claim for the same payment, but only
+ * when exactly one batch matches: two different batches is ambiguous and the
+ * caller must not guess.
+ */
+export function findMatchingClaimBatch(
+  claim: Pick<ClaimBatchReference, 'id' | 'currency' | 'amount' | 'paidAt'>,
+  claims: ClaimBatchReference[],
+): string | null {
+  const ts = new Date(claim.paidAt).getTime();
+  const batches = new Set(
+    claims
+      .filter(c => (
+        c.id !== claim.id
+        && c.status === 'accepted'
+        && c.source === 'customer_claim'
+        && c.appliedBatchId
+        && c.currency === claim.currency
+        && Math.abs(c.amount - claim.amount) < 0.01
+        && new Date(c.paidAt).getTime() === ts
+      ))
+      .map(c => c.appliedBatchId as string),
+  );
+  return batches.size === 1 ? Array.from(batches)[0] : null;
+}
+
 /**
  * The opaque reference a buyer's statement carries for a payment: the
  * repayment id for a single row, or the shared batchId when one payment was

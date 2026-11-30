@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerLoan } from '@/lib/tracker-helpers';
-import { findPaymentBatch, findPaymentRowsByRef, groupPaymentRows } from './paymentBatches';
+import { findMatchingClaimBatch, findPaymentBatch, findPaymentRowsByRef, groupPaymentRows, type ClaimBatchReference } from './paymentBatches';
 
 const T = Date.UTC(2026, 10, 30, 12, 0, 0);
 
@@ -59,5 +59,31 @@ describe('findPaymentRowsByRef', () => {
     expect(findPaymentRowsByRef(rows, 'r3').map(x => x.repayment.id)).toEqual(['r3']);
     expect(findPaymentRowsByRef(rows, 'payment:r3').map(x => x.repayment.id)).toEqual(['r3']);
     expect(findPaymentRowsByRef(rows, null)).toEqual([]);
+  });
+});
+
+describe('findMatchingClaimBatch', () => {
+  const claim = { id: 'request', currency: 'QAR', amount: 50_000, paidAt: new Date(T).toISOString() };
+  const accepted = (id: string, batch: string, over: Partial<ClaimBatchReference> = {}): ClaimBatchReference => ({
+    id, status: 'accepted', source: 'customer_claim', currency: 'QAR', amount: 50_000,
+    paidAt: new Date(T).toISOString(), appliedBatchId: batch, ...over,
+  });
+
+  it('returns the batch of the one accepted claim for the same payment', () => {
+    expect(findMatchingClaimBatch(claim, [accepted('c1', 'batch-1')])).toBe('batch-1');
+  });
+
+  it('does not guess when two different batches match', () => {
+    expect(findMatchingClaimBatch(claim, [accepted('c1', 'batch-1'), accepted('c2', 'batch-2')])).toBeNull();
+  });
+
+  it('ignores a different amount, date, currency, source, or status', () => {
+    expect(findMatchingClaimBatch(claim, [
+      accepted('c1', 'batch-1', { amount: 49_000 }),
+      accepted('c2', 'batch-2', { paidAt: new Date(T + 86_400_000).toISOString() }),
+      accepted('c3', 'batch-3', { currency: 'USD' }),
+      accepted('c4', 'batch-4', { source: 'merchant_payment' }),
+      accepted('c5', 'batch-5', { status: 'pending' }),
+    ])).toBeNull();
   });
 });
