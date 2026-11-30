@@ -5,6 +5,11 @@ const config: CapacitorConfig = {
   appName: "Raseed",
   webDir: "dist",
   server: {
+    // The app loads the live site, so every web release reaches the installed
+    // APK automatically (same update path as the PWA). A new APK is only needed
+    // for native changes; the in-app updater installs those in place.
+    url: "https://qtrp2ptracker.vercel.app",
+    errorPath: "offline.html",
     cleartext: true,
     androidScheme: "https",
     iosScheme: "https",
