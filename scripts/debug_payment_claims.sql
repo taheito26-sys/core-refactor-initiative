@@ -25,6 +25,12 @@ WHERE change_request IS NOT NULL
 ORDER BY change_requested_at DESC NULLS LAST, created_at DESC
 LIMIT 50;
 
+\echo '=== live tracker snapshot shape ==='
+SELECT user_id, jsonb_object_keys(state) AS state_key
+FROM public.tracker_snapshots
+WHERE user_id = 'c0c85f54-ad64-4baf-9247-6c81d131d9d9'
+ORDER BY state_key;
+
 \echo '=== customer ids matching Damrawy ==='
 SELECT DISTINCT
   s.user_id AS merchant_user_id,
@@ -32,17 +38,15 @@ SELECT DISTINCT
   c->>'name' AS name,
   c->>'nameEn' AS name_en,
   c->>'nameAr' AS name_ar
-FROM public.tracker_states s
-CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.state->'customerLoans', '[]'::jsonb)) l
-LEFT JOIN LATERAL (
-  SELECT value AS c
-  FROM jsonb_array_elements(COALESCE(s.state->'customers', '[]'::jsonb))
-  WHERE value->>'id' = l->>'customerId'
-  LIMIT 1
-) cust ON true
-WHERE COALESCE(c->>'name', '') ILIKE '%damrawy%'
-   OR COALESCE(c->>'nameEn', '') ILIKE '%damrawy%'
-   OR COALESCE(c->>'nameAr', '') ILIKE '%دمراوي%'
+FROM public.tracker_snapshots s
+CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.state->'customers', '[]'::jsonb)) c
+WHERE s.user_id = 'c0c85f54-ad64-4baf-9247-6c81d131d9d9'
+  AND (
+    COALESCE(c->>'name', '') ILIKE '%damrawy%'
+    OR COALESCE(c->>'nameEn', '') ILIKE '%damrawy%'
+    OR COALESCE(c->>'nameAr', '') ILIKE '%دمراوي%'
+    OR c->>'id' = 'pr3xr5ce'
+  )
 LIMIT 20;
 
 \echo '=== repayment rows tied to each open change request ==='
@@ -72,7 +76,7 @@ SELECT
   to_timestamp(((r->>'ts')::bigint) / 1000.0) AS repayment_ts,
   r->>'note' AS repayment_note
 FROM claims c
-JOIN public.tracker_states s ON s.user_id = c.merchant_user_id
+JOIN public.tracker_snapshots s ON s.user_id = c.merchant_user_id
 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.state->'customerLoans', '[]'::jsonb)) l
 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(l->'repayments', '[]'::jsonb)) r
 WHERE (l->>'customerId') = c.customer_id
@@ -108,7 +112,7 @@ SELECT
   to_timestamp(((r->>'ts')::bigint) / 1000.0) AS repayment_ts,
   r->>'note' AS repayment_note
 FROM claims c
-JOIN public.tracker_states s ON s.user_id = c.merchant_user_id
+JOIN public.tracker_snapshots s ON s.user_id = c.merchant_user_id
 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.state->'customerLoans', '[]'::jsonb)) l
 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(l->'repayments', '[]'::jsonb)) r
 WHERE (l->>'customerId') = c.customer_id
