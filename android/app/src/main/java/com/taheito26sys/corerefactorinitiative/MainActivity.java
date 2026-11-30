@@ -7,7 +7,6 @@ import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.WindowManager;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -18,10 +17,9 @@ public class MainActivity extends BridgeActivity {
         createP2PAlarmChannel();
         registerPlugin(PrivacyShieldPlugin.class);
         registerPlugin(SmsBalancePlugin.class);
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        );
+        // Screenshots are allowed across the app. FLAG_SECURE used to block
+        // them (and screen recording) globally; chat rooms that opt into
+        // screenshot protection still get the in-app detection overlay.
     }
 
     /**
