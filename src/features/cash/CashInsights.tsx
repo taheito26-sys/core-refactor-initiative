@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, Check, ChevronRight, Clock3, FileText, HandCoins, Plus, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, Check, ChevronRight, Clock3, FileText, HandCoins, Plus, ShieldCheck } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type TrackerState } from '@/lib/tracker-helpers';
 import type { CashSection } from './CashOverview';
@@ -34,7 +34,7 @@ export function CashQuickActions({ state, onSection, onAddAccount, onAddCash, on
     { key: 'loan', label: t('newLoan').replace(/^\+\s*/, ''), Icon: HandCoins, onClick: onNewLoan || (() => onSection('loans')), tone: 'blue' },
     { key: 'statement', label: t('cmStatement'), Icon: FileText, onClick: () => onSection('statements'), tone: 'slate' },
   ];
-  return <section className="cm-insight-panel cm-quick-panel"><h2><Zap size={19} />{t('cmQuickActions')}</h2><div className="cm-quick-actions">{actions.map(({ key, label, Icon, onClick, tone }) => <button key={key} type="button" className={`cm-tone-${tone}`} onClick={onClick} disabled={key === 'transfer' && (state.cashAccounts || []).filter(a => a.status === 'active').length < 2}><Icon size={22} /><span>{label}</span></button>)}</div></section>
+  return <section className="ca-quick" aria-label={t('cmQuickActions')}>{actions.map(({ key, label, Icon, onClick, tone }) => <button key={key} type="button" className={`cm-tone-${tone}`} onClick={onClick} disabled={key === 'transfer' && (state.cashAccounts || []).filter(a => a.status === 'active').length < 2}><span className="ca-quick-icon"><Icon /></span><span>{label}</span></button>)}</section>;
 }
 
 export function CashInsights({ state, now, range, rangeLabel, onSection }: Props) {

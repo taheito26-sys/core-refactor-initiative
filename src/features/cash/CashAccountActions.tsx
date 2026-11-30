@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, BookOpen, FileText, NotebookPen, Pencil, Settings2, Trash2, RotateCcw, HandCoins } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, BookOpen, FileText, NotebookPen, Pencil, Trash2, RotateCcw, HandCoins, Plus, Minus, MoreHorizontal } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount } from '@/lib/tracker-helpers';
@@ -32,9 +32,9 @@ export function CashAccountActions({ account, balance, canTransfer, onAction, on
   ];
   const select = (run: () => void) => { setOpen(false); run(); };
   return <>
-    <div className="cm-touch-actions" aria-label={account.name}>
-      {active && <><button type="button" className="cm-touch-add" onClick={add}><ArrowDownLeft size={18} />{t('cmAddCash')}</button><button type="button" className="cm-touch-remove" onClick={remove}><ArrowUpRight size={18} />{custody ? t('saleProceeds') : t('cmRemoveCash')}</button></>}
-      <button type="button" className="cm-touch-manage" aria-label={`${t('cmManageAccount')} · ${account.name}`} onClick={() => setOpen(true)}><Settings2 size={18} />{t('cmManageAccount')}</button>
+    <div className="ca-actions" aria-label={account.name}>
+      {active && <><button type="button" className="ca-act ca-add" onClick={add}><Plus />{t('cmAddCash')}</button><button type="button" className="ca-act ca-remove" onClick={remove}><Minus />{custody ? t('saleProceeds') : t('cmRemoveCash')}</button></>}
+      <button type="button" className="ca-act ca-more" aria-label={`${t('cmManageAccount')} · ${account.name}`} title={t('cmManageAccount')} onClick={() => setOpen(true)}><MoreHorizontal /></button>
     </div>
     <Sheet open={open} onOpenChange={setOpen}><SheetContent side="bottom" className="tracker-root cm-account-sheet" dir={t.isRTL ? 'rtl' : 'ltr'}>
       <SheetHeader><SheetTitle>{account.name}</SheetTitle><SheetDescription>{fmtTotal(balance)} {account.currency} · {t('cmManageAccount')}</SheetDescription></SheetHeader>
