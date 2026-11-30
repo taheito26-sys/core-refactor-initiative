@@ -1,0 +1,33 @@
+name: Debug payment change requests
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run read-only payment claim query
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGCONNECT_TIMEOUT: "20"
+          PGSSLMODE: require
+        run: |
+          psql \
+            --host=aws-1-ap-northeast-1.pooler.supabase.com \
+            --port=5432 \
+            --username=postgres.uqinpckirpatvkxyizqf \
+            --dbname=postgres \
+            --no-psqlrc \
+            -v ON_ERROR_STOP=1 \
+            -f scripts/debug_payment_claims.sql
