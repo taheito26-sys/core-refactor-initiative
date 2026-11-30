@@ -22,12 +22,13 @@ export function NativeUpdateGate() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const dismissed = useRef(false);
+  const busy = useRef(false);
 
   useEffect(() => {
     if (!isAndroidApp()) return;
     let alive = true;
     const check = async () => {
-      if (!alive || dismissed.current) return;
+      if (!alive || dismissed.current || busy.current) return;
       try {
         const [version, pending] = await Promise.all([
           AppUpdater.getVersion(),
@@ -77,6 +78,7 @@ export function NativeUpdateGate() {
       }));
       handles.push(await AppUpdater.addListener('downloadFailed', () => {
         if (!alive) return;
+        busy.current = false;
         setError('');
         setPhase('error');
       }));
@@ -102,6 +104,7 @@ export function NativeUpdateGate() {
           : t('appUpdateAvailableDescription');
 
   const start = async () => {
+    busy.current = true;
     setError('');
     setPhase('downloading');
     setProgress(0);
@@ -113,15 +116,18 @@ export function NativeUpdateGate() {
         sha256: release.sha256,
       });
       if (result.status === 'permission_required') {
+        busy.current = false;
         setPhase('error');
         setError(t('appUpdatePermission'));
       } else if (result.status === 'up_to_date') {
+        busy.current = false;
         setRelease(null);
         setPhase('idle');
       } else if (result.status === 'installing') {
         setPhase('installing');
       }
     } catch (cause) {
+      busy.current = false;
       setPhase('error');
       setError(cause instanceof Error ? cause.message : t('appUpdateFailed'));
     }
@@ -131,12 +137,14 @@ export function NativeUpdateGate() {
     try {
       const result = await AppUpdater.install();
       if (result.status === 'permission_required') {
+        busy.current = false;
         setPhase('error');
         setError(t('appUpdatePermission'));
       } else {
         setPhase('installing');
       }
     } catch (cause) {
+      busy.current = false;
       setPhase('error');
       setError(cause instanceof Error ? cause.message : t('appUpdateFailed'));
     }
