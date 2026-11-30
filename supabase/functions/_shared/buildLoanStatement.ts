@@ -292,6 +292,11 @@ export async function buildLoanStatementResponse(
     // batchId) is grouped into a single row here — a buyer sees "you paid
     // X on this date", never which specific orders it was split across.
     payments: groupPayments(statement.entries.filter((e) => e.kind === "payment")).map((g) => ({
+      // Opaque id of this physical payment: the shared batchId when one
+      // payment was split across loans, otherwise its statement entry id.
+      // It lets a buyer target a correction at exactly this payment without
+      // ever seeing which loans it settled.
+      paymentId: g.id,
       date: g.ts,
       amount: Math.round(g.credit),
       note: g.description || null,

@@ -41,6 +41,7 @@ import { deleteRepayment, editRepayment, withDerivedStatus } from '@/features/st
 import { LoanStatementModal } from '@/features/stock/components/LoanStatementModal';
 import { eventsFromEntries, findUnappliedClaims, type HistoryClaim } from '@/features/stock/utils/accountHistory';
 import { acceptClaimAtomically, removeBatchRepayments } from '@/features/stock/utils/claimAcceptance';
+import { findPaymentBatch, findPaymentRowsByRef, groupPaymentRows, type PaymentRow } from '@/features/stock/utils/paymentBatches';
 import { PublicStatementReport, type PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { canonicalizeName } from '@/lib/text-normalize';
 import { EXPENSE_CATEGORIES } from '@/lib/trading/expense-categories';
@@ -3618,17 +3619,15 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
    * wrong payment rewritten underneath them.
    */
   const findClaimRepayments = (claim: LoanPaymentClaim): Array<{ loan: CustomerLoan; repayment: LoanRepayment }> => {
+    const matchingIds = claimCustomerIdGroup(claim.customerId);
     if (claim.appliedBatchId) {
-      const batched: Array<{ loan: CustomerLoan; repayment: LoanRepayment }> = [];
-      for (const loan of loans) {
-        for (const r of loan.repayments || []) {
-          if (r.batchId === claim.appliedBatchId) batched.push({ loan, repayment: r });
-        }
-      }
+      const batched = findPaymentRowsByRef(
+        loans.flatMap(loan => (loan.repayments || []).map(repayment => ({ loan, repayment }))),
+        claim.appliedBatchId,
+      ).filter(({ loan }) => matchingIds.has(loan.customerId) && loan.currency === claim.currency);
       if (batched.length > 0) return batched;
     }
 
-    const matchingIds = claimCustomerIdGroup(claim.customerId);
     const claimTs = new Date(claim.paidAt).getTime();
     const claimDay = new Date(claim.paidAt).toDateString();
     // A merchant_payment correction targets a repayment the merchant entered
@@ -3651,6 +3650,15 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     const sameDayReported = requireCustomerReportedNote
       ? sameDay.filter(x => (x.repayment.note || '').startsWith(reportedPrefix))
       : sameDay;
+    // One physical payment can be split across several loans, so its total
+    // exists only across those rows -- no single repayment is 50K. Match the
+    // whole batch by total and date before falling back to row-by-row sums.
+    if (requireCustomerReportedNote) {
+      const reportedBatch = findPaymentBatch(sameDayReported, claim.amount, claimTs);
+      if (reportedBatch) return reportedBatch;
+    }
+    const exactBatch = findPaymentBatch(pool, claim.amount, claimTs);
+    if (exactBatch) return exactBatch;
     if (exactTotal(sameDayReported)) return sameDayReported;
     // The note's wording follows the app language at the time it was saved, and a payment can sit a day off
     // (time zones, a date the merchant corrected), so look without the note and across a 36 hour window.
@@ -3663,17 +3671,17 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   };
 
   /** The buyer's recorded payments in the request's currency, closest to the request first, for the merchant to pick from. */
-  const claimCandidateRepayments = (claim: LoanPaymentClaim) => {
+  const claimCandidatePayments = (claim: LoanPaymentClaim) => {
     const matchingIds = claimCustomerIdGroup(claim.customerId);
     const claimTs = new Date(claim.paidAt).getTime();
-    const rows: Array<{ loan: CustomerLoan; repayment: LoanRepayment }> = [];
+    const rows: PaymentRow[] = [];
     for (const loan of loans) {
       if (!matchingIds.has(loan.customerId) || loan.currency !== claim.currency) continue;
       for (const r of loan.repayments || []) rows.push({ loan, repayment: r });
     }
-    const score = (x: { repayment: LoanRepayment }) =>
-      (Math.abs(x.repayment.amount - claim.amount) < 0.01 ? 0 : 1e15) + Math.abs(x.repayment.ts - claimTs);
-    return rows.sort((a, b) => score(a) - score(b)).slice(0, 30);
+    const score = (payment: ReturnType<typeof groupPaymentRows>[number]) =>
+      (Math.abs(payment.total - claim.amount) < 0.01 ? 0 : 1e15) + Math.abs(payment.ts - claimTs);
+    return groupPaymentRows(rows).sort((a, b) => score(a) - score(b)).slice(0, 30);
   };
 
   /**
@@ -3685,17 +3693,22 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
    * the corrected total may no longer split the way the original did.
    */
   const applyClaimChange = async (claim: LoanPaymentClaim, picked?: Array<{ loan: CustomerLoan; repayment: LoanRepayment }>) => {
-    const targets = picked ?? findClaimRepayments(claim);
+    let targets = picked ?? findClaimRepayments(claim);
     if (targets.length === 0) {
-      // Not matched on its own: let the merchant say which payment the buyer means, when there is one to pick.
-      const candidates = claimCandidateRepayments(claim);
-      if (candidates.length > 0) {
-        const guess = candidates.filter(x => Math.abs(x.repayment.amount - claim.amount) < 0.01).slice(0, 1);
-        setClaimPicker({ claim, selected: new Set(guess.map(x => x.repayment.id)) });
+      // Not matched on its own. When there is exactly one recorded payment it
+      // can only mean that one, so apply it without asking. Otherwise show
+      // whole payments (amount + date), never the loans they were split over.
+      const candidates = claimCandidatePayments(claim);
+      if (candidates.length === 1 && Math.abs(candidates[0].total - claim.amount) < 0.01) {
+        targets = candidates[0].rows;
+      } else if (candidates.length > 0) {
+        const guess = candidates.filter(x => Math.abs(x.total - claim.amount) < 0.01).slice(0, 1);
+        setClaimPicker({ claim, selected: new Set(guess.map(x => x.id)) });
+        return;
+      } else {
+        toast.error(t('loanPaymentClaimNotFound') || 'Could not find the payment this request refers to — adjust it manually, then decline the request.');
         return;
       }
-      toast.error(t('loanPaymentClaimNotFound') || 'Could not find the payment this request refers to — adjust it manually, then decline the request.');
-      return;
     }
 
     let workingLedger = ledger;
@@ -4669,9 +4682,10 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
 
           {claimPicker && (() => {
             const { claim, selected } = claimPicker;
-            const candidates = claimCandidateRepayments(claim);
-            const chosen = candidates.filter(x => selected.has(x.repayment.id));
-            const chosenTotal = chosen.reduce((sum, x) => sum + x.repayment.amount, 0);
+            const candidates = claimCandidatePayments(claim);
+            const chosen = candidates.filter(x => selected.has(x.id));
+            const chosenRows = chosen.flatMap(x => x.rows);
+            const chosenTotal = chosen.reduce((sum, x) => sum + x.total, 0);
             const claimCustomer = (state.customers || []).find(c => c.id === claim.customerId);
             const toggle = (id: string) => setClaimPicker(prev => {
               if (!prev) return prev;
@@ -4689,12 +4703,12 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
                     <br />{t('claimPickerHint')}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-                    {candidates.map(({ loan, repayment }) => (
-                      <label key={repayment.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--line)', cursor: 'pointer', background: selected.has(repayment.id) ? 'color-mix(in srgb, var(--brand) 10%, transparent)' : 'transparent' }}>
-                        <input type="checkbox" checked={selected.has(repayment.id)} onChange={() => toggle(repayment.id)} />
+                    {candidates.map(payment => (
+                      <label key={payment.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--line)', cursor: 'pointer', background: selected.has(payment.id) ? 'color-mix(in srgb, var(--brand) 10%, transparent)' : 'transparent' }}>
+                        <input type="checkbox" checked={selected.has(payment.id)} onChange={() => toggle(payment.id)} />
                         <span style={{ flex: 1, minWidth: 0, fontSize: 11 }}>
-                          <strong className="mono">{fmtTotal(repayment.amount)} {loan.currency}</strong> · {new Date(repayment.ts).toLocaleDateString()}
-                          <span style={{ display: 'block', fontSize: 10, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{repayment.note || loan.note || ''}</span>
+                          <strong className="mono">{fmtTotal(payment.total)} {claim.currency}</strong> · {new Date(payment.ts).toLocaleDateString()}
+                          <span style={{ display: 'block', fontSize: 10, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{payment.rows[0]?.repayment.note || ''}</span>
                         </span>
                       </label>
                     ))}
@@ -4703,8 +4717,8 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
                     {t('claimPickerSelected')}: <strong className="mono">{fmtTotal(chosenTotal)}</strong> / {fmtTotal(claim.amount)} {claim.currency}
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button className="btn" style={{ background: 'var(--good)', color: '#000' }} disabled={chosen.length === 0}
-                      onClick={() => { void applyClaimChange(claim, chosen); }}>
+                    <button className="btn" style={{ background: 'var(--good)', color: '#000' }} disabled={chosenRows.length === 0 || Math.abs(chosenTotal - claim.amount) >= 0.01}
+                      onClick={() => { void applyClaimChange(claim, chosenRows); }}>
                       ✓ {t('loanPaymentClaimApply') || 'Apply'}
                     </button>
                     <button className="btn secondary" onClick={() => setClaimPicker(null)}>{t('cancel')}</button>

@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCustomerNumber, resolveCustomerDisplayName } from "@/features/customer/customer-portal";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { giverAccent, normalizeGiverText, resolveGiver, uniquePaymentKeys } from "@/features/customer/cash-givers";
+import { giverAccent, normalizeGiverText, paymentBucketKey, resolveGiver, uniquePaymentKeys } from "@/features/customer/cash-givers";
 import { useNotifications } from "@/hooks/useNotifications";
 import { ZoomControls } from "@/components/shared/ZoomControls";
 import { PeriodPicker } from "@/components/shared/PeriodPicker";
@@ -627,7 +627,7 @@ export default function CustomerWalletPage() {
   const [deleteClaimPromptId, setDeleteClaimPromptId] = useState<string | null>(null);
   // Same edit/delete flow as above, but for a payment the merchant entered
   // directly -- see merchantPaymentClaimByBucket.
-  const [editingMerchantPayment, setEditingMerchantPayment] = useState<{ bucket: string; currency: string; amount: number; date: number; note: string | null } | null>(null);
+  const [editingMerchantPayment, setEditingMerchantPayment] = useState<{ bucket: string; currency: string; amount: number; date: number; note: string | null; paymentId: string | null } | null>(null);
   // Shared between the "added by me" and "added by merchant" correction
   // flows below -- keyed by the payment row's own key, not a claim id,
   // since a merchant-added row has no claim until a request creates one.
@@ -705,8 +705,8 @@ export default function CustomerWalletPage() {
   const claimByPaymentBucket = useMemo(() => {
     const map = new Map<string, typeof myPaymentClaims[number]>();
     for (const c of myPaymentClaims) {
-      if (c.status !== "accepted") continue;
-      map.set(`${c.currency}:${c.paidAt}:${c.amount}`, c);
+      if (c.status !== "accepted" || c.source !== "customer_claim") continue;
+      map.set(paymentBucketKey(c.currency, c.paidAt, c.amount), c);
     }
     return map;
   }, [myPaymentClaims]);
@@ -719,7 +719,7 @@ export default function CustomerWalletPage() {
     const map = new Map<string, typeof myPaymentClaims[number]>();
     for (const c of myPaymentClaims) {
       if (c.source !== "merchant_payment") continue;
-      map.set(`${c.currency}:${c.paidAt}:${c.amount}`, c);
+      map.set(paymentBucketKey(c.currency, c.paidAt, c.amount), c);
     }
     return map;
   }, [myPaymentClaims]);
@@ -727,10 +727,10 @@ export default function CustomerWalletPage() {
   // Stable per-payment key (content-based, not array position) so a
   // customer's own note keeps attaching to the same payment across refetches.
   const loanPayments = useMemo(() => {
-    const rows: { date: number; amount: number; currency: string; note: string | null; ref: string | null; addedByCustomer: boolean }[] = [];
+    const rows: { date: number; amount: number; currency: string; note: string | null; ref: string | null; paymentId: string | null; addedByCustomer: boolean }[] = [];
     for (const s of loanStatements) {
       for (const p of s.payments) {
-        rows.push({ date: p.date, amount: p.amount, currency: s.currency, note: stripSystemNotePrefix(p.note), ref: p.ref, addedByCustomer: isCustomerReportedNote(p.note) });
+        rows.push({ date: p.date, amount: p.amount, currency: s.currency, note: stripSystemNotePrefix(p.note), ref: p.ref, paymentId: p.paymentId ?? null, addedByCustomer: isCustomerReportedNote(p.note) });
       }
     }
     return uniquePaymentKeys(rows).sort((a, b) => b.date - a.date);
@@ -829,6 +829,11 @@ export default function CustomerWalletPage() {
   /* eslint-enable @typescript-eslint/no-explicit-any */
   const [giverPicker, setGiverPicker] = useState<{ key: string; current: string | null } | null>(null);
   const claimPaymentKey = (c: { currency: string; paidAt: string; amount: number }) => `${c.currency}:${new Date(c.paidAt).getTime()}:${c.amount}`;
+  /** The payment row's opaque reference, used when a legacy claim has no applied batch id. */
+  const claimPaymentRef = (c: { currency: string; paidAt: string; amount: number; appliedBatchId: string | null }) =>
+    c.appliedBatchId
+      ?? loanPayments.find(p => paymentBucketKey(p.currency, p.date, p.amount) === paymentBucketKey(c.currency, c.paidAt, c.amount))?.paymentId
+      ?? undefined;
 
   // Month filter. Payments are historical (they predate the portal for most
   // buyers), so defaulting to the calendar's current month — which the
@@ -881,6 +886,7 @@ export default function CustomerWalletPage() {
       amount: p.amount,
       currency: p.currency,
       note: p.note,
+      paymentId: p.paymentId,
       addedByCustomer: p.addedByCustomer,
     })),
     [filteredLoanPayments],
@@ -1167,17 +1173,17 @@ export default function CustomerWalletPage() {
                         ? {
                             changeRequest: ownClaim.changeRequest,
                             onEdit: () => setEditingClaimId(ownClaim.id),
-                            onRequestDelete: () => requestChange.mutate({ id: ownClaim.id, kind: "delete" }),
+                            onRequestDelete: () => requestChange.mutate({ id: ownClaim.id, kind: "delete", batchId: ownClaim.appliedBatchId ?? p.paymentId ?? undefined }),
                             onCancelRequest: () => requestChange.mutate({ id: ownClaim.id, kind: null }),
                           }
                         : merchantSingle && merchantLink
                         ? {
                             changeRequest: merchantRequest?.changeRequest ?? null,
-                            onEdit: () => setEditingMerchantPayment({ bucket: p.bucket, currency: p.currency, amount: merchantSingle.amount, date: merchantSingle.date, note: merchantSingle.note }),
+                            onEdit: () => setEditingMerchantPayment({ bucket: p.bucket, currency: p.currency, amount: merchantSingle.amount, date: merchantSingle.date, note: merchantSingle.note, paymentId: merchantSingle.paymentId }),
                             onRequestDelete: () => requestMerchantPaymentChange.mutate({
                               merchantUserId: merchantLink.merchantUserId, customerId: merchantLink.customerId,
                               currency: p.currency, amount: merchantSingle.amount, paidAt: merchantSingle.date,
-                              kind: "delete",
+                              kind: "delete", batchId: merchantSingle.paymentId ?? undefined,
                             }),
                             onCancelRequest: () => merchantRequest && cancelMerchantPaymentChange.mutate(merchantRequest.id),
                           }
@@ -2146,7 +2152,7 @@ export default function CustomerWalletPage() {
             if (input.giver && input.giver !== oldGiver) assignGiver.mutate({ key: claimPaymentKey(editingClaim), giver: editingClaim.status === "accepted" ? input.giver : null });
             if (editingClaim.status === "accepted") {
               requestChange.mutate(
-                { id: editingClaim.id, kind: "edit", amount: input.amount, note: input.note, paidAt: input.paidAt },
+                { id: editingClaim.id, kind: "edit", amount: input.amount, note: input.note, paidAt: input.paidAt, batchId: claimPaymentRef(editingClaim) },
                 { onSuccess: () => setEditingClaimId(null) },
               );
               return;
@@ -2184,6 +2190,7 @@ export default function CustomerWalletPage() {
               {
                 merchantUserId: link.merchantUserId, customerId: link.customerId, currency: editingMerchantPayment.currency,
                 amount: editingMerchantPayment.amount, paidAt: editingMerchantPayment.date,
+                batchId: editingMerchantPayment.paymentId ?? undefined,
                 kind: "edit", changeAmount: input.amount, changeNote: input.note, changePaidAt: input.paidAt,
               },
               { onSuccess: () => setEditingMerchantPayment(null) },

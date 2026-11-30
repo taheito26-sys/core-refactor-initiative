@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findGiverInNotes, giverAccent, giverPaymentNumbers, GIVER_COLORS, NO_GIVER_COLOR, normalizeGiverText, resolveGiver, typedPaymentNumber, uniquePaymentKeys } from './cash-givers';
+import { findGiverInNotes, giverAccent, giverPaymentNumbers, GIVER_COLORS, NO_GIVER_COLOR, normalizeGiverText, paymentBucketKey, resolveGiver, typedPaymentNumber, uniquePaymentKeys } from './cash-givers';
 
 describe('findGiverInNotes', () => {
   const givers = ['Hassan', 'Damrawi', 'حسن'];
@@ -160,6 +160,24 @@ describe('uniquePaymentKeys', () => {
     expect(rows.map(r => r.key)).toEqual(['QAR:1:17500', 'QAR:1:40000', 'QAR:1:17500#2']);
     expect(rows.map(r => r.base)).toEqual(['QAR:1:17500', 'QAR:1:40000', 'QAR:1:17500']);
     expect(new Set(rows.map(r => r.key)).size).toBe(3);
+  });
+});
+
+describe('paymentBucketKey', () => {
+  it('matches a claim ISO timestamp with the statement row milliseconds', () => {
+    const ts = Date.UTC(2026, 10, 30, 12, 0, 0);
+    expect(paymentBucketKey('QAR', new Date(ts).toISOString(), 50_000)).toBe(paymentBucketKey('QAR', ts, 50_000));
+  });
+
+  it('matches the exact key the payment list uses to find an accepted claim', () => {
+    const ts = Date.UTC(2026, 10, 30, 12, 0, 0);
+    const [row] = uniquePaymentKeys([{ currency: 'QAR', date: ts, amount: 50_000 }]);
+    expect(paymentBucketKey('QAR', new Date(ts).toISOString(), 50_000)).toBe(row.base);
+  });
+
+  it('uses the same rounded amount the statement prints', () => {
+    const ts = Date.UTC(2026, 10, 30, 12, 0, 0);
+    expect(paymentBucketKey('QAR', ts, 50_000.4)).toBe(paymentBucketKey('QAR', ts, 50_000));
   });
 });
 

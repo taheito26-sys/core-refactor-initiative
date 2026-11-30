@@ -7,6 +7,8 @@ export interface PublicPayment {
   amount: number;
   note: string | null;
   ref: string | null;
+  /** Opaque id of this physical payment, used to target a correction without exposing loan splits. */
+  paymentId?: string | null;
   method?: 'cash' | 'bank' | null;
 }
 

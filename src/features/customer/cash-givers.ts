@@ -132,6 +132,16 @@ export function uniquePaymentKeys<T extends { currency: string; date: number; am
   });
 }
 
+/**
+ * The identity of one physical payment, shared by the customer's payment list
+ * and the claim that produced it. Both sides must use this: a claim stores
+ * `paidAt` as an ISO string while a statement row carries milliseconds, and
+ * the two spellings used to produce different keys.
+ */
+export function paymentBucketKey(currency: string, paidAt: number | string, amount: number): string {
+  return `${currency}:${new Date(paidAt).getTime()}:${Math.round(amount)}`;
+}
+
 /** Colours a giver's payments can take, none of them the red a waiting payment uses or the grey of a cancelled one. */
 export const GIVER_COLORS = ['#16a34a', '#7c3aed', '#0ea5e9', '#f59e0b', '#db2777', '#0d9488', '#ea580c', '#4f46e5'] as const;
 /** Payments with no giver. */

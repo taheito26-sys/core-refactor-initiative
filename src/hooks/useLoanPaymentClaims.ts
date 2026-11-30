@@ -236,13 +236,14 @@ export function useLoanPaymentClaims(role: 'customer' | 'merchant') {
    * `kind: null` cancels an outstanding request.
    */
   const requestChange = useMutation({
-    mutationFn: async (input: { id: string; kind: 'edit' | 'delete' | null; amount?: number; note?: string; paidAt?: number }) => {
+    mutationFn: async (input: { id: string; kind: 'edit' | 'delete' | null; amount?: number; note?: string; paidAt?: number; batchId?: string }) => {
       const { error } = await supabase.rpc('request_loan_payment_claim_change' as any, {
         p_claim_id: input.id,
         p_kind: input.kind,
         p_amount: input.amount ?? null,
         p_note: input.note ?? null,
         p_paid_at: input.paidAt ? new Date(input.paidAt).toISOString() : null,
+        p_batch_id: input.batchId ?? null,
       });
       if (error) throw error;
     },
@@ -262,6 +263,7 @@ export function useLoanPaymentClaims(role: 'customer' | 'merchant') {
     mutationFn: async (input: {
       merchantUserId: string; customerId: string; currency: string;
       amount: number; paidAt: number;
+      batchId?: string;
       kind: 'edit' | 'delete'; changeAmount?: number; changeNote?: string; changePaidAt?: number;
     }) => {
       const { error } = await supabase.rpc('request_merchant_payment_correction' as any, {
@@ -274,6 +276,7 @@ export function useLoanPaymentClaims(role: 'customer' | 'merchant') {
         p_change_amount: input.changeAmount ?? null,
         p_change_note: input.changeNote ?? null,
         p_change_paid_at: input.changePaidAt ? new Date(input.changePaidAt).toISOString() : null,
+        p_batch_id: input.batchId ?? null,
       });
       if (error) throw error;
     },

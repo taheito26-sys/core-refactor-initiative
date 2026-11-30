@@ -1242,7 +1242,7 @@ const translations = {
   plLedgerGiven: { en: 'Loan given to', ar: 'قرض مُعطى إلى' },
   plLedgerRepaid: { en: 'Loan repayment from', ar: 'سداد قرض من' },
   claimPickerTitle: { en: 'Which payment does this request mean?', ar: 'أي دفعة يقصدها هذا الطلب؟' },
-  claimPickerHint: { en: 'The payment could not be matched automatically. Tick the recorded payment(s) it refers to; applying will change or remove exactly those.', ar: 'تعذر مطابقة الدفعة تلقائيًا. حدّد الدفعة (أو الدفعات) المسجّلة التي يقصدها الطلب؛ سيتم تعديلها أو حذفها هي فقط.' },
+  claimPickerHint: { en: 'The payment could not be matched automatically. Pick the recorded payment this request refers to; applying changes or removes it without touching any other payment.', ar: 'تعذر مطابقة الدفعة تلقائيًا. اختر الدفعة المسجّلة التي يقصدها الطلب؛ سيتم تعديلها أو حذفها فقط دون المساس بأي دفعة أخرى.' },
   claimPickerSelected: { en: 'Selected', ar: 'المحدد' },
   mloanDecideThese: { en: 'Decide these in Loans', ar: 'قرّر بشأنها في القروض' },
   mloanImportPurchaseHint: { en: 'Import it from the exchange list in the Add batch form.', ar: 'استورده من قائمة المنصات في نموذج إضافة دفعة.' },
