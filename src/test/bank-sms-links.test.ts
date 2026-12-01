@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSmsLink, encodeSmsLink, planSmsReconciliation, unlinkedCandidates, type SmsLink } from '@/features/bank-sms/links';
+import { decodeSmsLink, encodeSmsLink, officialBankName, planSmsReconciliation, unlinkedCandidates, upgradeSmsKey, type SmsLink } from '@/features/bank-sms/links';
 import { accountToRow, rowToAccount } from '@/lib/cash-sync';
 import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
 import type { ParsedBalance } from '@/features/bank-sms/parser';
@@ -41,8 +41,8 @@ describe('planSmsReconciliation', () => {
     expect(plan).toEqual({ accountId: 'b1', appliedSmsAt: 100 });
   });
 
-  it('uses the newest SMS of the linked account only', () => {
-    const [plan] = planSmsReconciliation([bank()], [], [sms(50, 100), sms(80, 300), sms(999, 400, { last4: '8100' })], 500);
+  it('uses the newest SMS of the linked bank only', () => {
+    const [plan] = planSmsReconciliation([bank()], [], [sms(50, 100), sms(80, 300), sms(999, 400, { sender: 'QNB' })], 500);
     expect(plan.entry).toMatchObject({ direction: 'in', amount: 80 });
   });
 
@@ -60,12 +60,32 @@ describe('planSmsReconciliation', () => {
 });
 
 describe('unlinkedCandidates', () => {
-  it('lists each unlinked, not ignored bank account once, newest first', () => {
+  it('lists each unlinked, not ignored bank once with its newest balance', () => {
     const list = unlinkedCandidates(
-      [sms(1, 10), sms(2, 20, { last4: '8100' }), sms(3, 30, { sender: 'DukhanBank', last4: '079' }), sms(4, 40, { last4: '9456' })],
+      [sms(1, 10, { sender: 'QNB', last4: '1' }), sms(2, 20, { sender: 'QNB', last4: '2' }), sms(3, 30, { sender: 'DukhanBank', last4: '079' }), sms(4, 40)],
       [bank()],
-      ['dukhanbank|079|QAR'],
+      ['dukhanbank|QAR'],
     );
-    expect(list.map(c => c.last4)).toEqual(['9456', '8100']);
+    expect(list.map(c => [c.sender, c.balance])).toEqual([['QNB', 2]]);
+  });
+});
+
+describe('one bank, one balance', () => {
+  it('takes the newest SMS of a bank whatever digits each message mentions', () => {
+    const [plan] = planSmsReconciliation([bank()], [deposit(13265.6)], [sms(13265.6, 100, { last4: '9456' }), sms(13268.1, 200, { last4: '8100' }), sms(13190.6, 300, { last4: '6719' })], 500);
+    expect(plan.appliedSmsAt).toBe(300);
+    expect(plan.entry).toMatchObject({ direction: 'out', amount: 75 });
+  });
+
+  it('upgrades keys saved with message digits', () => {
+    expect(upgradeSmsKey('AL-RAYAN|9456|QAR')).toBe('al-rayan|QAR');
+    expect(upgradeSmsKey('al-rayan|QAR')).toBe('al-rayan|QAR');
+  });
+
+  it('uses the official bank name', () => {
+    expect(officialBankName('AL-RAYAN')).toBe('Masraf Al Rayan');
+    expect(officialBankName('DukhanBank')).toBe('Dukhan Bank');
+    expect(officialBankName('QNB')).toBe('QNB');
+    expect(officialBankName('Some-Bank')).toBe('Some Bank');
   });
 });

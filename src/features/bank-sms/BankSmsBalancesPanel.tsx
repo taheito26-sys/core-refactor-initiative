@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import type { CashAccount } from '@/lib/tracker-helpers';
 import { useBankSmsBalances } from './useBankSmsBalances';
-import { smsLinkKey, unlinkedCandidates } from './links';
+import { officialBankName, smsLinkKey, unlinkedCandidates } from './links';
 import type { ParsedBalance } from './parser';
 
 /** Currencies a cash account can hold. */
@@ -36,7 +36,11 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
 
   const latestByKey = useMemo(() => {
     const map = new Map<string, ParsedBalance>();
-    for (const b of sms.balances) map.set(smsLinkKey(b), b);
+    for (const b of sms.balances) {
+      const key = smsLinkKey(b);
+      const seen = map.get(key);
+      if (!seen || b.smsTimestamp > seen.smsTimestamp) map.set(key, b);
+    }
     return map;
   }, [sms.balances]);
   const candidates = useMemo(
@@ -49,7 +53,7 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
   if (!sms.supported) return null;
   const locale = t.lang === 'ar' ? 'ar' : 'en';
   const money = (n: number, cur: string) => `${n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
-  const label = (b: Pick<ParsedBalance, 'sender' | 'last4'>) => `${b.sender}${b.last4 ? ` •••• ${b.last4}` : ''}`;
+  const label = (b: Pick<ParsedBalance, 'sender'>) => officialBankName(b.sender);
 
   const confirm = (c: ParsedBalance) => {
     onLink(c, target === 'new' ? { kind: 'new' } : { kind: 'existing', accountId: target });
@@ -94,8 +98,8 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
                         <span className="truncate">{a.name}</span>
                       </div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {label(link)}
-                        {last ? ` · ${t('smsBalAsOf')} ${new Date(last.smsTimestamp).toLocaleString(locale)}` : ''}
+                        {[a.name !== label(link) ? label(link) : '', last ? `${t('smsBalAsOf')} ${new Date(last.smsTimestamp).toLocaleString(locale)}` : '']
+                          .filter(Boolean).join(' · ')}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">

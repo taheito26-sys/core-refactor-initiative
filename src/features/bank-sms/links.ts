@@ -16,8 +16,44 @@ export interface SmsLink {
   appliedSmsAt?: number;
 }
 
-export function smsLinkKey(p: Pick<SmsLink, 'sender' | 'last4' | 'currency'>): string {
-  return [p.sender.toLowerCase(), p.last4, p.currency].join('|');
+/**
+ * One bank, one balance. The digits a bank SMS mentions (card, reference,
+ * masked account) change from message to message, so they are not part of the
+ * identity: every balance from the same sender and currency is the same account.
+ */
+export function smsLinkKey(p: Pick<SmsLink, 'sender' | 'currency'>): string {
+  return [normalizeSender(p.sender), p.currency].join('|');
+}
+
+/** Converts a key saved by an earlier version (sender|digits|currency). */
+export function upgradeSmsKey(key: string): string {
+  const parts = key.split('|');
+  return parts.length === 3 ? [normalizeSender(parts[0]), parts[2]].join('|') : key;
+}
+
+const OFFICIAL_BANK_NAMES: Record<string, string> = {
+  'al-rayan': 'Masraf Al Rayan',
+  alrayan: 'Masraf Al Rayan',
+  'masrafalrayan': 'Masraf Al Rayan',
+  dukhanbank: 'Dukhan Bank',
+  dukhan: 'Dukhan Bank',
+  qnb: 'QNB',
+  cbq: 'Commercial Bank',
+  commercialbank: 'Commercial Bank',
+  qib: 'QIB',
+  qiib: 'QIIB',
+  dohabank: 'Doha Bank',
+  ahlibank: 'Ahli Bank',
+  qdb: 'QDB',
+  hsbc: 'HSBC',
+};
+
+/** The bank's name as people say it, e.g. "AL-RAYAN" becomes "Masraf Al Rayan". */
+export function officialBankName(sender: string): string {
+  const known = OFFICIAL_BANK_NAMES[normalizeSender(sender)];
+  if (known) return known;
+  const words = (sender || '').replace(/[-_.]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().split(/\s+/);
+  return words.map(w => (w.length <= 3 && w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ') || sender;
 }
 
 export function normalizeSender(address: string): string {

@@ -3,6 +3,7 @@
 // parsed numbers are stored; the SMS text itself is never persisted.
 
 import { parseBalanceSms, type ParsedBalance, type RawSms } from './parser';
+import { smsLinkKey } from './links';
 
 export interface BankBalanceEntry extends ParsedBalance {
   key: string;
@@ -14,8 +15,9 @@ export type BankBalanceCache = Record<string, BankBalanceEntry>;
 
 const STORAGE_KEY = 'bank-sms-balance-cache:v1';
 
-export function balanceKey(p: Pick<ParsedBalance, 'sender' | 'last4' | 'currency'>): string {
-  return [p.sender.toLowerCase(), p.last4, p.currency].join('|');
+/** One entry per bank and currency; the newest SMS is that bank's balance. */
+export function balanceKey(p: Pick<ParsedBalance, 'sender' | 'currency'>): string {
+  return smsLinkKey(p);
 }
 
 /** Newest SMS wins; an older or equal-age message never overwrites a newer one. */
@@ -43,7 +45,13 @@ export function loadCache(): BankBalanceCache {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    // Earlier versions kept one entry per message digits; fold them into one per bank.
+    let cache: BankBalanceCache = {};
+    for (const entry of Object.values(parsed) as BankBalanceEntry[]) {
+      if (entry && typeof entry.sender === 'string') cache = applyBalance(cache, entry, entry.updatedAt);
+    }
+    return cache;
   } catch {
     return {};
   }

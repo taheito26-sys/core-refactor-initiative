@@ -40,14 +40,15 @@ describe('balance cache', () => {
     expect(cache[balanceKey(a)].balance).toBe(80);
   });
 
-  it('keeps separate entries per bank and account, and batches idempotently', () => {
+  it('keeps one entry per bank (the newest balance), and batches idempotently', () => {
     const batch = [
       sms('Avl bal QAR 10.00 a/c 1111', 1, 'QNB'),
       sms('Avl bal QAR 20.00 a/c 2222', 2, 'QNB'),
       sms('Avl bal EGP 30.00', 3, 'CIB'),
     ];
     const once = applySmsBatch({}, batch);
-    expect(Object.keys(once)).toHaveLength(3);
+    expect(Object.keys(once)).toHaveLength(2);
+    expect(Object.values(once).find(e => e.sender === 'QNB')?.balance).toBe(20);
     expect(applySmsBatch(once, batch)).toBe(once);
     expect(latestSmsTimestamp(once)).toBe(3);
   });

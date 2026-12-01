@@ -51,7 +51,7 @@ import { avatarTone, initialOf } from '@/features/orders/v2/orders-v2-model';
 import { useCashDesign, usesNewLayout } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
 import { BankSmsBalancesPanel, type SmsLinkTarget } from '@/features/bank-sms/BankSmsBalancesPanel';
-import { planSmsReconciliation } from '@/features/bank-sms/links';
+import { officialBankName, planSmsReconciliation } from '@/features/bank-sms/links';
 import type { ParsedBalance } from '@/features/bank-sms/parser';
 
 interface PublicStatementLink {
@@ -3214,7 +3214,17 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   // ── Bank SMS links: a linked bank account's balance follows its SMS ──
   const [smsBalances, setSmsBalances] = useState<ParsedBalance[]>([]);
   useEffect(() => {
-    if (!cloudLoaded || !smsBalances.length) return;
+    if (!cloudLoaded) return;
+    // Accounts linked by the first version were named "<sender> <digits>";
+    // give them the bank's own name once.
+    const renamed = accounts.map(a => a.smsLink && a.name === `${a.smsLink.sender} ${a.smsLink.last4}`.trim() && a.smsLink.last4
+      ? { ...a, name: officialBankName(a.smsLink.sender), bankName: officialBankName(a.smsLink.sender), smsLink: { ...a.smsLink, last4: '' } }
+      : a);
+    if (renamed.some((a, i) => a !== accounts[i])) {
+      applyState({ ...state, cashAccounts: renamed });
+      return;
+    }
+    if (!smsBalances.length) return;
     const plans = planSmsReconciliation(accounts, ledger, smsBalances, Date.now());
     if (!plans.length) return;
     const entries = plans
@@ -3228,11 +3238,12 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   }, [smsBalances, cloudLoaded, accounts, ledger, state, applyState]);
 
   const linkSmsAccount = (sms: ParsedBalance, target: SmsLinkTarget) => {
-    const link = { sender: sms.sender, last4: sms.last4, currency: sms.currency };
+    const link = { sender: sms.sender, last4: '', currency: sms.currency };
     if (target.kind === 'new') {
+      const name = officialBankName(sms.sender);
       const account: CashAccount = {
-        id: uid(), name: `${sms.sender}${sms.last4 ? ` ${sms.last4}` : ''}`, type: 'bank',
-        currency: sms.currency as CashCurrency, status: 'active', bankName: sms.sender, createdAt: Date.now(), smsLink: link,
+        id: uid(), name, type: 'bank',
+        currency: sms.currency as CashCurrency, status: 'active', bankName: name, createdAt: Date.now(), smsLink: link,
       };
       applyState({ ...state, cashAccounts: [...accounts, account] });
     } else {

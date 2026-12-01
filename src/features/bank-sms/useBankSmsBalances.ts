@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { applySmsBatch, latestSmsTimestamp, loadCache, saveCache, type BankBalanceCache } from './cache';
+import { upgradeSmsKey } from './links';
 import { fetchBalanceSms, getSmsPermission, isSmsBalanceSupported, onSmsReceived, requestSmsPermission, setLinkedSenders } from './native';
 
 // A bank search looks back this far for balance messages.
@@ -31,7 +32,7 @@ export function useBankSmsBalances(linkedSenders: string[]) {
   const [cache, setCache] = useState<BankBalanceCache>(() => loadCache());
   const [permission, setPermission] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');
   const [syncing, setSyncing] = useState(false);
-  const [ignored, setIgnored] = useState<string[]>(() => readList(IGNORED_KEY));
+  const [ignored, setIgnored] = useState<string[]>(() => [...new Set(readList(IGNORED_KEY).map(upgradeSmsKey))]);
   const cacheRef = useRef(cache);
   cacheRef.current = cache;
   const sendersKey = useMemo(() => [...new Set(linkedSenders)].sort().join('\n'), [linkedSenders]);
