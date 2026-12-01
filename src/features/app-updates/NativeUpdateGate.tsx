@@ -7,6 +7,8 @@ import {
   type AndroidRelease, type NativeDownloadProgress,
 } from '@/lib/native-app-update';
 
+const VERSION_CODE_LONG_OFFSET = 2 ** 32;
+
 type Phase = 'idle' | 'available' | 'downloading' | 'ready' | 'installing' | 'error';
 
 /**
@@ -111,7 +113,11 @@ export function NativeUpdateGate() {
     try {
       const result = await AppUpdater.downloadAndInstall({
         url: release.apkUrl,
-        versionCode: release.versionCode,
+        // Raseed 1.9 and older read this with PluginCall.getLong, which only
+        // accepts values that arrive as Java longs; a small number arrives as
+        // an Integer and was rejected as invalid. Adding 2^32 makes it a long;
+        // 2.1+ reads the low 32 bits, so both get the real version code.
+        versionCode: release.versionCode + VERSION_CODE_LONG_OFFSET,
         versionName: release.versionName,
         sha256: release.sha256,
       });

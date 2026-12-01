@@ -112,7 +112,7 @@ public class AppUpdaterPlugin extends Plugin {
         JSObject result = new JSObject();
         File file = downloadedFile();
         int status = downloadId == -1L ? DownloadManager.STATUS_FAILED : downloadStatus(downloadId);
-        long pendingCode = prefs.getLong(KEY_VERSION_CODE, 0L);
+        long pendingCode = prefs.getLong(KEY_VERSION_CODE, 0L) & VERSION_CODE_MASK;
         if (file != null && file.exists() && file.length() > 0
             && pendingCode > installedVersionCode() && status == DownloadManager.STATUS_SUCCESSFUL) {
             result.put("status", "ready");
@@ -129,7 +129,7 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         String url = call.getString("url");
-        long versionCode = call.getLong("versionCode", 0L);
+        long versionCode = readVersionCode(call);
         String versionName = call.getString("versionName", "");
         String sha256 = call.getString("sha256", "");
 
@@ -157,7 +157,7 @@ public class AppUpdaterPlugin extends Plugin {
 
         // Reuse a finished download instead of downloading the same APK twice.
         File existing = downloadedFile();
-        long storedCode = prefs.getLong(KEY_VERSION_CODE, 0L);
+        long storedCode = prefs.getLong(KEY_VERSION_CODE, 0L) & VERSION_CODE_MASK;
         if (existing != null && existing.exists() && existing.length() > 0
             && storedCode == versionCode
             && downloadStatus(downloadId) == DownloadManager.STATUS_SUCCESSFUL) {
@@ -234,6 +234,20 @@ public class AppUpdaterPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("status", "installing");
         call.resolve(result);
+    }
+
+    /**
+     * Android version codes fit in 32 bits. The web layer adds 2^32 so that
+     * Raseed 1.9, which used PluginCall.getLong (it only accepts values that
+     * arrive as Java longs), could read it; keep the low 32 bits here, which is
+     * the real version code whether or not the offset was added.
+     */
+    private static final long VERSION_CODE_MASK = 0xFFFFFFFFL;
+
+    private long readVersionCode(PluginCall call) {
+        Object value = call.getData().opt("versionCode");
+        if (!(value instanceof Number)) return 0L;
+        return ((Number) value).longValue() & VERSION_CODE_MASK;
     }
 
     private long installedVersionCode() {
