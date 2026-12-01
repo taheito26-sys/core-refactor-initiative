@@ -100,5 +100,28 @@ describe('buyer statement loading', () => {
       state.customerLoans = original;
     }
   });
+
+  it('shows the buyer only the EGP amount of an order, never its USDT quantity or rate', async () => {
+    const { client } = fakeClient();
+    const original = { loans: state.customerLoans, trades: state.trades };
+    state.customerLoans = [
+      { id: 'o1', customerId: 'c1', currency: 'QAR', principal: 11055.98, ts: 1, createdAt: 1, status: 'open', tradeId: 't1', note: 'Loan from order — 2,886 USDT @ 3.83', repayments: [] },
+      { id: 'o2', customerId: 'c1', currency: 'QAR', principal: 500, ts: 2, createdAt: 2, status: 'open', tradeId: 't2', note: 'Loan from order — 130 USDT @ 3.83', repayments: [] },
+      { id: 'm1', customerId: 'c1', currency: 'QAR', principal: 100, ts: 3, createdAt: 3, status: 'open', note: 'Cash advance', repayments: [] },
+    ];
+    state.trades = [
+      { id: 't1', customerId: 'c1', ts: 1, amountUSDT: 2886, sellPriceQAR: 3.83, originalFiat: 'EGP', originalFiatAmount: 155844 },
+      { id: 't2', customerId: 'c1', ts: 2, amountUSDT: 130, sellPriceQAR: 3.83 },
+    ];
+    try {
+      const result = await buildLoanStatementResponse(client, { user_id: 'm1', customer_id: 'c1', currency: 'QAR' }, false);
+      const notes = result!.orders.map(o => o.note);
+      expect(notes).toEqual(['155,844 EGP', null, 'Cash advance']);
+      expect(JSON.stringify(result!.orders)).not.toMatch(/USDT/);
+    } finally {
+      state.customerLoans = original.loans;
+      state.trades = original.trades;
+    }
+  });
 });
 

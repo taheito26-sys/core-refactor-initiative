@@ -10,6 +10,22 @@ import { canonicalizeName } from "../../../src/lib/text-normalize.ts";
  */
 const toCents = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
 
+/**
+ * What a buyer reads next to an order on their statement: only the amount they
+ * received in the order's own currency (e.g. "128,000 EGP"). The merchant's
+ * auto note ("Loan from order — 2,886 USDT @ 3.83") carries the USDT quantity
+ * and rate, which a buyer must never see, so it is never passed through.
+ */
+export function buyerOrderNote(
+  loan: { tradeId?: string | null; note?: string | null },
+  fiat: { fiat: string; fiatAmount: number } | undefined,
+): string | null {
+  if (fiat) return `${fiat.fiatAmount.toLocaleString("en-US")} ${fiat.fiat}`;
+  if (loan.tradeId) return null;
+  const note = (loan.note || "").trim();
+  return !note || /usdt|loan from order|قرض من طلب/i.test(note) ? null : note;
+}
+
 // deno-lint-ignore no-explicit-any
 type AnySupabaseClient = any;
 // deno-lint-ignore no-explicit-any
@@ -276,6 +292,10 @@ export async function buildLoanStatementResponse(
   const profileNameEn: string | null = profile?.display_name ?? null;
   const profileNameAr: string | null = profile?.display_name_ar ?? null;
 
+  // The money the buyer actually received for each order (e.g. the EGP
+  // total), exactly as the merchant's orders page shows it.
+  const fiatByTrade = new Map(binanceOrders.filter((o) => o.fiat && o.fiatAmount > 0).map((o) => [o.tradeId, o]));
+
   return {
     customerName: statement.customerName,
     customerNameEn: profileNameEn ?? linkedCustomer?.nameEn ?? null,
@@ -293,7 +313,9 @@ export async function buildLoanStatementResponse(
       paid: toCents(row.repaid),
       remaining: toCents(row.remaining),
       settled: row.settled,
-      note: row.loan.note || null,
+      note: buyerOrderNote(row.loan, fiatByTrade.get(row.loan.tradeId ?? "")),
+      fiatAmount: fiatByTrade.get(row.loan.tradeId ?? "")?.fiatAmount ?? null,
+      fiatCurrency: fiatByTrade.get(row.loan.tradeId ?? "")?.fiat ?? null,
       emergency: row.loan.emergency === true,
     })),
     // One physical payment applied across several loans/orders (shared
