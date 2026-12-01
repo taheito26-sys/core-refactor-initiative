@@ -105,7 +105,7 @@ function previousMonthLabel(month: string): string {
 }
 
 function fmtAmount(n: number): string {
-  return Math.round(n).toLocaleString('en-US');
+  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 /** `2026/8/30` — Western digits, no zero-padding, matching the exported document exactly. */
@@ -502,14 +502,14 @@ export async function exportMonthlyStatementXlsx(data: MonthlyStatementData, opt
     const row = paySheet.addRow({
       seq: i + 1,
       date: fmtDate(p.date),
-      amount: Math.round(p.amount),
+      amount: Math.round(p.amount * 100) / 100,
       note: p.note || '—',
     });
     row.getCell('amount').numFmt = '#,##0';
     if (i % 2 === 1) row.eachCell(cell => { cell.fill = altFill; });
   });
   if (data.payments.length > 0) {
-    const total = paySheet.addRow({ seq: '', date: 'الإجمالي', amount: Math.round(data.payments.reduce((s, p) => s + p.amount, 0)), note: '' });
+    const total = paySheet.addRow({ seq: '', date: 'الإجمالي', amount: Math.round(data.payments.reduce((s, p) => s + p.amount, 0) * 100) / 100, note: '' });
     total.font = { bold: true };
     total.getCell('amount').numFmt = '#,##0';
   }

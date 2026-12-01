@@ -69,7 +69,7 @@ function currencySuffix(code: string): string {
 }
 
 function fmtAmount(n: number): string {
-  return Math.round(n).toLocaleString('en-US');
+  return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 function fmtDate(value: number | string): string {

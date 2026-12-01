@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildLoanStatementResponse, loadStatementState, type StatementState } from '../../supabase/functions/_shared/buildLoanStatement.ts';
+import { eventsFromPublicStatement } from '@/features/stock/utils/accountHistory';
 
 const state: StatementState = {
   customers: [{ id: 'c1', name: 'Buyer' }],
@@ -83,4 +84,21 @@ describe('buyer statement loading', () => {
     const client = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) };
     expect(await buildLoanStatementResponse(client, { user_id: 'm', customer_id: 'c', currency: 'QAR' }, false)).toBeNull();
   });
+
+  it('keeps amounts to the halala so the rows add up to the unpaid total with no rounding line', async () => {
+    const { client } = fakeClient();
+    const original = state.customerLoans;
+    // Three orders that each round up by 0.4: rounded per row they sum to 3 more than the total rounded once.
+    state.customerLoans = [24184.62, 34549.6, 11055.71].map((principal, i) => ({ id: `f${i}`, customerId: 'c1', currency: 'QAR', principal, ts: i + 1, createdAt: i + 1, status: 'open', repayments: [] }));
+    try {
+      const result = await buildLoanStatementResponse(client, { user_id: 'm1', customer_id: 'c1', currency: 'QAR' }, true);
+      expect(result?.orders.map(o => o.amount)).toEqual([24184.62, 34549.6, 11055.71]);
+      expect(result?.outstanding).toBe(69789.93);
+      const events = eventsFromPublicStatement(result!, 'Rounding');
+      expect(events.some(e => e.id === 'rounding')).toBe(false);
+    } finally {
+      state.customerLoans = original;
+    }
+  });
 });
+

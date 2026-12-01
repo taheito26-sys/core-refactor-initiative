@@ -2,6 +2,14 @@ import { buildBuyerStatements, groupPayments } from "../../../src/features/stock
 import { customerNameVariants } from "../../../src/lib/tracker-helpers.ts";
 import { canonicalizeName } from "../../../src/lib/text-normalize.ts";
 
+/**
+ * Statement money is kept to the halala. Rounding every order and payment to
+ * whole riyals separately made the rows add up to a different figure than the
+ * unpaid total (rounded once), and the statement then showed a "Rounding" line
+ * for the difference.
+ */
+const toCents = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
+
 // deno-lint-ignore no-explicit-any
 type AnySupabaseClient = any;
 // deno-lint-ignore no-explicit-any
@@ -273,17 +281,17 @@ export async function buildLoanStatementResponse(
     customerNameEn: profileNameEn ?? linkedCustomer?.nameEn ?? null,
     customerNameAr: profileNameAr ?? linkedCustomer?.nameAr ?? null,
     currency: statement.currency,
-    totalLoaned: Math.round(statement.totalLoaned),
-    totalRepaid: Math.round(statement.totalRepaid),
-    outstanding: Math.round(statement.outstanding),
+    totalLoaned: toCents(statement.totalLoaned),
+    totalRepaid: toCents(statement.totalRepaid),
+    outstanding: toCents(statement.outstanding),
     issueDate: new Date().toISOString().slice(0, 10),
     orders: statement.loans.map((row) => ({
       ref: row.ref,
       tradeId: row.loan.tradeId ?? null,
       date: row.loan.ts,
-      amount: Math.round(row.principal),
-      paid: Math.round(row.repaid),
-      remaining: Math.round(row.remaining),
+      amount: toCents(row.principal),
+      paid: toCents(row.repaid),
+      remaining: toCents(row.remaining),
       settled: row.settled,
       note: row.loan.note || null,
       emergency: row.loan.emergency === true,
@@ -298,7 +306,7 @@ export async function buildLoanStatementResponse(
       // ever seeing which loans it settled.
       paymentId: g.id,
       date: g.ts,
-      amount: Math.round(g.credit),
+      amount: toCents(g.credit),
       note: g.description || null,
       method: g.method ?? null,
       // Order references identify which specific orders a payment settled —
@@ -473,8 +481,8 @@ export async function buildMonthlyStatementResponse(
   // running totals from buildLoanStatementResponse.
   const monthPayments = base.payments.filter((p) => inMonth(Number(p.date) || 0));
   const monthOrders = base.orders.filter((o) => inMonth(Number(o.date) || 0));
-  const totalLoaned = Math.round(monthOrders.reduce((sum, o) => sum + o.amount, 0));
-  const totalRepaid = Math.round(monthPayments.reduce((sum, p) => sum + p.amount, 0));
+  const totalLoaned = toCents(monthOrders.reduce((sum, o) => sum + o.amount, 0));
+  const totalRepaid = toCents(monthPayments.reduce((sum, p) => sum + p.amount, 0));
 
   // Derived from the same all-time outstanding balance the tracker itself
   // shows (base.outstanding), not by re-filtering individual orders/payments
@@ -485,7 +493,7 @@ export async function buildMonthlyStatementResponse(
   // whatever is left after backing out this month's own net movement —
   // guarantees outstanding always reconciles to base.outstanding exactly,
   // the same number the merchant's tracker displays for this buyer.
-  const previousBalance = Math.round(base.outstanding - totalLoaned + totalRepaid);
+  const previousBalance = toCents(base.outstanding - totalLoaned + totalRepaid);
 
   return {
     customerName: base.customerName,
