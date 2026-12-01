@@ -1,4 +1,5 @@
 import { encodeCustodyAccountNotes, decodeCustodyAccountNotes } from '@/features/cash/custody-account-link';
+import { decodeSmsLink, encodeSmsLink } from '@/features/bank-sms/links';
 import { encodeOverdraftFlag, decodeOverdraftFlag } from '@/features/cash/account-overdraft';
 import { trackAppSave } from './app-update-saves';
 import { supabase } from '@/integrations/supabase/client';
@@ -80,7 +81,7 @@ export function accountToRow(a: CashAccount, userId: string) {
     status: a.status,
     bank_name: a.bankName ?? null,
     branch: a.branch ?? null,
-    notes: encodeOverdraftFlag(encodeCustodyAccountNotes(a), a.allowNegative),
+    notes: encodeSmsLink(encodeOverdraftFlag(encodeCustodyAccountNotes(a), a.allowNegative), a.smsLink),
     last_reconciled: a.lastReconciled ?? null,
     is_merchant_account: a.isMerchantAccount ?? a.type === 'merchant_custody',
     created_at: a.createdAt,
@@ -90,7 +91,8 @@ export function accountToRow(a: CashAccount, userId: string) {
 
 export function rowToAccount(row: Record<string, unknown>): CashAccount {
   const isMerchantAccount = (row.is_merchant_account as boolean | null) ?? false;
-  const overdraft = decodeOverdraftFlag(row.notes as string | null);
+  const sms = decodeSmsLink(row.notes as string | null);
+  const overdraft = decodeOverdraftFlag(sms.notes);
   const decoded: ReturnType<typeof decodeCustodyAccountNotes> = isMerchantAccount ? decodeCustodyAccountNotes(overdraft.notes) : { notes: overdraft.notes ?? undefined, link: {} };
 
   return {
@@ -108,6 +110,7 @@ export function rowToAccount(row: Record<string, unknown>): CashAccount {
     purpose: (row.purpose as CashAccount['purpose']) ?? decoded.link.purpose ?? 'custody',
     isMerchantAccount,
     allowNegative: overdraft.allowNegative || undefined,
+    ...(sms.link ? { smsLink: sms.link } : {}),
     createdAt: row.created_at as number,
   };
 }

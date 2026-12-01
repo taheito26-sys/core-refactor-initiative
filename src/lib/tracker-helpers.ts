@@ -201,6 +201,8 @@ export interface CashAccount {
   isMerchantAccount?: boolean;
   /** When true the balance may go below zero: the negative amount is what the merchant owes the account owner. */
   allowNegative?: boolean;
+  /** Bank account read from SMS whose reported balance this account follows. */
+  smsLink?: import('@/features/bank-sms/links').SmsLink;
 }
 
 /** True when `amount` may be taken out of an account holding `balance`; only an overdraft-enabled account may go below zero. */
@@ -331,6 +333,12 @@ export interface Batch {
   fundingAccountId?: string;
   /** ID of the CashLedgerEntry for this batch's purchase */
   fundingLedgerEntryId?: string;
+  /**
+   * True when the funding bank account had already paid this purchase before it
+   * was recorded: no ledger entry is written, because the bank's own SMS balance
+   * (smsLink) brings the account down instead.
+   */
+  fundingDeductedByBank?: boolean;
   /** Custody location tracking */
   custodyType?: 'self' | 'merchant';
   custodyMerchantId?: string;

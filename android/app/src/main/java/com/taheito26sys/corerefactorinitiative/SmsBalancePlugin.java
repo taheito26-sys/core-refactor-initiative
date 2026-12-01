@@ -15,6 +15,10 @@ import com.getcapacitor.annotation.Permission;
 
 import org.json.JSONException;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 @CapacitorPlugin(
     name = "SmsBalance",
     permissions = {
@@ -57,6 +61,20 @@ public class SmsBalancePlugin extends Plugin {
             return;
         }
         long since = call.getLong("sinceMs", 0L);
+        // With `senders`, only those banks are read; without it (a bank search),
+        // every balance-looking message is returned so banks can be offered.
+        Set<String> senders = null;
+        JSArray senderArray = call.getArray("senders");
+        if (senderArray != null) {
+            senders = new HashSet<>();
+            try {
+                List<String> list = senderArray.toList();
+                for (String s : list) senders.add(SmsBalanceStore.normalizeSender(s));
+            } catch (JSONException e) {
+                call.reject("Invalid senders");
+                return;
+            }
+        }
         int limit = Math.min(Math.max(call.getInt("limit", DEFAULT_LIMIT), 1), MAX_LIMIT);
 
         JSArray messages = new JSArray();
@@ -71,10 +89,12 @@ public class SmsBalancePlugin extends Plugin {
             if (cursor != null) {
                 int taken = 0;
                 while (cursor.moveToNext() && taken < limit) {
+                    String address = cursor.getString(0) == null ? "" : cursor.getString(0);
+                    if (senders != null && !senders.contains(SmsBalanceStore.normalizeSender(address))) continue;
                     String body = cursor.getString(1);
                     if (!SmsBalanceStore.looksLikeBalanceNotice(body)) continue;
                     JSObject item = new JSObject();
-                    item.put("address", cursor.getString(0) == null ? "" : cursor.getString(0));
+                    item.put("address", address);
                     item.put("body", body);
                     item.put("date", cursor.getLong(2));
                     messages.put(item);
@@ -89,6 +109,24 @@ public class SmsBalancePlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("messages", messages);
         call.resolve(result);
+    }
+
+    /** Stores the linked banks so the receiver queues only their messages. */
+    @PluginMethod
+    public void setLinkedSenders(PluginCall call) {
+        JSArray senderArray = call.getArray("senders");
+        Set<String> senders = new HashSet<>();
+        if (senderArray != null) {
+            try {
+                List<String> list = senderArray.toList();
+                senders.addAll(list);
+            } catch (JSONException e) {
+                call.reject("Invalid senders");
+                return;
+            }
+        }
+        SmsBalanceStore.setLinkedSenders(getContext(), senders);
+        call.resolve();
     }
 
     /** Messages queued by SmsReceiver while the web layer was not running. */

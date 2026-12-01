@@ -185,6 +185,11 @@ export default function StockPage() {
   const [v2Oldest, setV2Oldest] = useState(false);
   const [v2View, setV2View] = useState<'list' | 'grid'>('list');
   const [fundingAccountId, setFundingAccountId] = useState<string>('');
+  // A bank account linked to its SMS has usually paid the order already (pay
+  // first, then release on Binance); its SMS balance takes the money out, so
+  // recording the purchase must not take it out a second time.
+  const [bankAlreadyPaid, setBankAlreadyPaid] = useState(true);
+  const [editBankAlreadyPaid, setEditBankAlreadyPaid] = useState(true);
   // ── Mobile Add Batch Sheet ────────────────────────────────────────
   const [addBatchSheetOpen, setAddBatchSheetOpen] = useState(false);
   const batchSavingRef = useRef(false);
@@ -612,39 +617,45 @@ export default function StockPage() {
     let nextCashLedger = [...(state.cashLedger || [])];
     let fundingLedgerEntryId: string | undefined;
     let selectedFundingAccountId: string | undefined;
+    let fundedByBank = false;
 
     if (activeAccounts.length > 0 && fundingAccountId && fundingAccountId !== 'none') {
       const selectedAcc = activeAccounts.find(a => a.id === fundingAccountId);
       if (!selectedAcc) { setBatchMsg(t('fundingAccNotFound')); return; }
       const availBal = accountBalances.get(fundingAccountId) || 0;
-      if (!canSpendFromAccount(selectedAcc, availBal, batchCostQAR)) {
+      if (selectedAcc.smsLink && bankAlreadyPaid) {
+        selectedFundingAccountId = fundingAccountId;
+        fundedByBank = true;
+      } else if (!canSpendFromAccount(selectedAcc, availBal, batchCostQAR)) {
         setBatchMsg(`⚠ ${t('insufficientInAcc')} "${selectedAcc.name}". ${t('availableLbl')}: ${fmtTotal(availBal)} ${selectedAcc.currency}, ${t('requiredLbl')}: ${fmtTotal(batchCostQAR)} ${selectedAcc.currency}`);
         return;
       }
-      const entryId = await batchPurchaseId(`${purchaseKey}:funding`);
-      // Auto-deduct the physical notes largest-first so the Notes Details
-      // tally moves with the balance instead of staying stuck at whatever
-      // was last manually counted/deposited.
-      const noteTotals = getAccountNoteTotals(fundingAccountId, state.cashLedger || []);
-      const withdrawnBreakdown = selectedAcc.currency === 'QAR'
-        ? allocateBanknoteWithdrawal(noteTotals, batchCostQAR)
-        : undefined;
-      const purchaseEntry: CashLedgerEntry = {
-        id: entryId,
-        ts: Date.now(),
-        type: 'stock_purchase',
-        accountId: fundingAccountId,
-        direction: 'out',
-        amount: batchCostQAR,
-        currency: selectedAcc.currency,
-        linkedEntityType: 'batch',
-        linkedEntityId: batchId,
-        note: `Stock purchase: ${fmtU(totalUSDT)} USDT @ ${fmtP(px)} from ${source}`,
-        ...(withdrawnBreakdown ? { banknoteBreakdown: withdrawnBreakdown } : {}),
-      };
-      nextCashLedger = [...nextCashLedger, purchaseEntry];
-      fundingLedgerEntryId = entryId;
-      selectedFundingAccountId = fundingAccountId;
+      if (!fundedByBank) {
+        const entryId = await batchPurchaseId(`${purchaseKey}:funding`);
+        // Auto-deduct the physical notes largest-first so the Notes Details
+        // tally moves with the balance instead of staying stuck at whatever
+        // was last manually counted/deposited.
+        const noteTotals = getAccountNoteTotals(fundingAccountId, state.cashLedger || []);
+        const withdrawnBreakdown = selectedAcc.currency === 'QAR'
+          ? allocateBanknoteWithdrawal(noteTotals, batchCostQAR)
+          : undefined;
+        const purchaseEntry: CashLedgerEntry = {
+          id: entryId,
+          ts: Date.now(),
+          type: 'stock_purchase',
+          accountId: fundingAccountId,
+          direction: 'out',
+          amount: batchCostQAR,
+          currency: selectedAcc.currency,
+          linkedEntityType: 'batch',
+          linkedEntityId: batchId,
+          note: `Stock purchase: ${fmtU(totalUSDT)} USDT @ ${fmtP(px)} from ${source}`,
+          ...(withdrawnBreakdown ? { banknoteBreakdown: withdrawnBreakdown } : {}),
+        };
+        nextCashLedger = [...nextCashLedger, purchaseEntry];
+        fundingLedgerEntryId = entryId;
+        selectedFundingAccountId = fundingAccountId;
+      }
     }
 
     // ── Legacy cashQAR backward-compat deduction ────────────────────
@@ -656,7 +667,7 @@ export default function StockPage() {
       id: await batchPurchaseId(`${purchaseKey}:cash-history`),
       ts: Date.now(),
       type: 'batch_purchase',
-      amount: Math.min(batchCostQAR, currentCash),
+      amount: fundedByBank ? 0 : Math.min(batchCostQAR, currentCash),
       balanceAfter: newCashFromLedger,
       owner: state.cashOwner || '',
       bankAccount: activeAccounts.find(a => a.id === fundingAccountId)?.name || '',
@@ -682,6 +693,7 @@ export default function StockPage() {
           revisions: [],
           fundingAccountId: selectedFundingAccountId,
           fundingLedgerEntryId,
+          ...(fundedByBank ? { fundingDeductedByBank: true } : {}),
           importedFrom: pendingImport?.exchange,
         },
       ],
@@ -736,7 +748,9 @@ export default function StockPage() {
         setAddBatchSheetOpen(false);
       }, 2500);
     } else {
-      const deductMsg = fundingAccName
+      const deductMsg = fundedByBank
+         ? ` · ${t('paidByBankDone')} "${fundingAccName}"`
+         : fundingAccName
          ? ` · ${fmtTotal(batchCostQAR)} ${activeBatchFiat} ${t('deductedFromAccount')} "${fundingAccName}"`
          : currentCash > 0 ? ` · ${fmtTotal(Math.min(batchCostQAR, currentCash))} ${activeBatchFiat} ${t('deductedFromCash')}` : '';
       setBatchMsg(t('batchAdded') + deductMsg);
@@ -747,6 +761,21 @@ export default function StockPage() {
       batchSavingRef.current = false;
       setBatchSaving(false);
     }
+  };
+
+  /** Checkbox under the funding account when that account follows its bank SMS. */
+  const renderPaidByBank = (accountId: string, checked: boolean, onChange: (v: boolean) => void) => {
+    const acc = activeAccounts.find(a => a.id === accountId);
+    if (!acc?.smsLink) return null;
+    return (
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8, fontSize: 12, cursor: 'pointer' }}>
+        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ marginTop: 2, width: 16, height: 16, flexShrink: 0 }} />
+        <span>
+          <strong>{t('paidByBankLbl')}</strong>
+          <span style={{ display: 'block', color: 'var(--muted)', fontSize: 11, marginTop: 2 }}>{checked ? t('paidByBankOnHint') : t('paidByBankOffHint')}</span>
+        </span>
+      </label>
+    );
   };
 
   const openEdit = (id: string) => {
@@ -760,6 +789,7 @@ export default function StockPage() {
     setEditPrice(String(b.buyPriceQAR));
     setEditNote(b.note || '');
     setEditFundingAccountId(b.fundingAccountId || 'none');
+    setEditBankAlreadyPaid(b.fundingDeductedByBank ?? true);
   };
 
   const saveBatchEdit = () => {
@@ -779,10 +809,14 @@ export default function StockPage() {
 
     const oldFundingId = existingBatch?.fundingAccountId;
     const newFundingId = editFundingAccountId && editFundingAccountId !== 'none' ? editFundingAccountId : undefined;
+    // Paid-by-bank purchases never touched the ledger: the bank SMS balance
+    // carries them, so an edit neither refunds nor charges those accounts.
+    const oldByBank = Boolean(oldFundingId && existingBatch?.fundingDeductedByBank);
+    const newByBank = Boolean(newFundingId && (state.cashAccounts || []).find(a => a.id === newFundingId)?.smsLink && editBankAlreadyPaid);
 
     // A higher cost, or a new funding account, spends cash: refuse it when the account cannot cover it and may not go negative.
-    const extraSpend = oldFundingId === newFundingId ? delta : newCost;
-    if (newFundingId && extraSpend > 0.01) {
+    const extraSpend = oldFundingId === newFundingId && !oldByBank ? delta : newCost;
+    if (newFundingId && !newByBank && extraSpend > 0.01) {
       const spendAcc = (state.cashAccounts || []).find(a => a.id === newFundingId);
       const spendBal = accountBalances.get(newFundingId) || 0;
       if (!canSpendFromAccount(spendAcc, spendBal, extraSpend)) {
@@ -794,9 +828,9 @@ export default function StockPage() {
     // ── Ledger adjustment: consume/refund cash to reflect the edit ─────
     const nextCashLedger = [...(state.cashLedger || [])];
 
-    if (oldFundingId === newFundingId) {
+    if (oldFundingId === newFundingId && oldByBank === newByBank) {
       // Same funding account (or both unfunded) — adjust by the cost delta only.
-      if (Math.abs(delta) > 0.01 && oldFundingId) {
+      if (Math.abs(delta) > 0.01 && oldFundingId && !oldByBank) {
         const fundingAcc = (state.cashAccounts || []).find(a => a.id === oldFundingId);
         nextCashLedger.push({
           id: uid(),
@@ -814,7 +848,7 @@ export default function StockPage() {
     } else {
       // Funding account changed — fully refund the old account (if any) and
       // charge the new one (if any) for the batch's new cost.
-      if (oldFundingId && oldCost > 0.01) {
+      if (oldFundingId && !oldByBank && oldCost > 0.01) {
         const oldAcc = (state.cashAccounts || []).find(a => a.id === oldFundingId);
         nextCashLedger.push({
           id: uid(),
@@ -829,7 +863,7 @@ export default function StockPage() {
           note: `Batch edit: funding source changed, refunded ${fmtTotal(oldCost)} ${oldAcc?.currency || baseFiat}`,
         } as CashLedgerEntry);
       }
-      if (newFundingId && newCost > 0.01) {
+      if (newFundingId && !newByBank && newCost > 0.01) {
         const newAcc = (state.cashAccounts || []).find(a => a.id === newFundingId);
         nextCashLedger.push({
           id: uid(),
@@ -857,6 +891,7 @@ export default function StockPage() {
         initialUSDT: qty,
         buyPriceQAR: px,
         fundingAccountId: newFundingId,
+        fundingDeductedByBank: newByBank || undefined,
         revisions: [
           { at: Date.now(), before: { ts: b.ts, source: b.source, note: b.note, initialUSDT: b.initialUSDT, buyPriceQAR: b.buyPriceQAR } },
           ...b.revisions,
@@ -980,7 +1015,7 @@ export default function StockPage() {
 
     // ── Multi-account refund (new system) ─────────────────────────
     let nextCashLedger = [...(state.cashLedger || [])];
-    if (batch.fundingAccountId && (state.cashAccounts || []).length > 0) {
+    if (batch.fundingAccountId && !batch.fundingDeductedByBank && (state.cashAccounts || []).length > 0) {
       const fundingAcc = (state.cashAccounts || []).find(a => a.id === batch.fundingAccountId);
       const refundEntry: CashLedgerEntry = {
         id: uid(),
@@ -2089,6 +2124,7 @@ export default function StockPage() {
                       </div>
                     );
                   })()}
+                  {renderPaidByBank(fundingAccountId, bankAlreadyPaid, setBankAlreadyPaid)}
                 </div>
               )}
               {activeAccounts.length === 0 && (
@@ -2323,6 +2359,7 @@ export default function StockPage() {
                         const bal = accountBalances.get(fundingAccountId) || 0;
                         return <div style={{ fontSize: 11, marginTop: 4, color: 'var(--muted)' }}>{t('availableLbl')}: <strong style={{ color: bal < 10000 ? 'var(--warn)' : 'var(--good)' }}>{fmtTotal(bal)} {acc?.currency}</strong></div>;
                       })()}
+                  {renderPaidByBank(fundingAccountId, bankAlreadyPaid, setBankAlreadyPaid)}
                     </div>
                   )}
                   {activeAccounts.length === 0 && (
@@ -2458,6 +2495,7 @@ export default function StockPage() {
                     const bal = accountBalances.get(editFundingAccountId) || 0;
                     return <div style={{ fontSize: 11, marginTop: 4, color: 'var(--muted)' }}>{t('availableLbl')}: <strong style={{ color: bal < 10000 ? 'var(--warn)' : 'var(--good)' }}>{fmtTotal(bal)} {acc?.currency}</strong></div>;
                   })()}
+                  {renderPaidByBank(editFundingAccountId, editBankAlreadyPaid, setEditBankAlreadyPaid)}
                 </div>
               )}
 

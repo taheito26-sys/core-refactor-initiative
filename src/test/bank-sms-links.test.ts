@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { decodeSmsLink, encodeSmsLink, planSmsReconciliation, unlinkedCandidates, type SmsLink } from '@/features/bank-sms/links';
+import { accountToRow, rowToAccount } from '@/lib/cash-sync';
+import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
+import type { ParsedBalance } from '@/features/bank-sms/parser';
+
+const link: SmsLink = { sender: 'AL-RAYAN', last4: '6719', currency: 'QAR' };
+const bank = (over: Partial<CashAccount> = {}): CashAccount => ({ id: 'b1', name: 'Rayan', type: 'bank', currency: 'QAR', status: 'active', createdAt: 1, smsLink: link, ...over });
+const sms = (balance: number, at: number, over: Partial<ParsedBalance> = {}): ParsedBalance => ({ sender: 'AL-RAYAN', last4: '6719', currency: 'QAR', balance, smsTimestamp: at, ...over });
+const deposit = (amount: number): CashLedgerEntry => ({ id: `d${amount}`, ts: 1, type: 'deposit', accountId: 'b1', direction: 'in', amount, currency: 'QAR' });
+
+describe('sms link persistence', () => {
+  it('round-trips through the notes column next to other markers', () => {
+    const notes = encodeSmsLink('main account [[allow-negative]]', { ...link, appliedSmsAt: 42 });
+    expect(decodeSmsLink(notes)).toEqual({ notes: 'main account [[allow-negative]]', link: { ...link, appliedSmsAt: 42 } });
+    expect(decodeSmsLink('plain')).toEqual({ notes: 'plain' });
+  });
+
+  it('survives the cash_accounts row adapters with the overdraft flag', () => {
+    const account = bank({ notes: 'n', allowNegative: true, smsLink: { ...link, appliedSmsAt: 7 } });
+    const back = rowToAccount({ ...accountToRow(account, 'u'), is_merchant_account: false });
+    expect(back.smsLink).toEqual({ ...link, appliedSmsAt: 7 });
+    expect(back.allowNegative).toBe(true);
+    expect(back.notes).toBe('n');
+  });
+});
+
+describe('planSmsReconciliation', () => {
+  it('sets a linked account to the newer SMS balance', () => {
+    const [plan] = planSmsReconciliation([bank()], [deposit(10000)], [sms(7256.1, 100)], 500);
+    expect(plan.appliedSmsAt).toBe(100);
+    expect(plan.entry).toMatchObject({ type: 'reconcile', accountId: 'b1', direction: 'out', amount: 2743.9, ts: 500 });
+  });
+
+  it('ignores an SMS that is not newer than the one already applied', () => {
+    expect(planSmsReconciliation([bank({ smsLink: { ...link, appliedSmsAt: 100 } })], [deposit(1)], [sms(5, 100)], 500)).toEqual([]);
+  });
+
+  it('only moves the applied time when the balance already matches', () => {
+    const [plan] = planSmsReconciliation([bank()], [deposit(7256.1)], [sms(7256.1, 100)], 500);
+    expect(plan).toEqual({ accountId: 'b1', appliedSmsAt: 100 });
+  });
+
+  it('uses the newest SMS of the linked account only', () => {
+    const [plan] = planSmsReconciliation([bank()], [], [sms(50, 100), sms(80, 300), sms(999, 400, { last4: '8100' })], 500);
+    expect(plan.entry).toMatchObject({ direction: 'in', amount: 80 });
+  });
+
+  it('skips unlinked, inactive and currency-mismatched accounts', () => {
+    const accounts = [bank({ id: 'x', smsLink: undefined }), bank({ id: 'y', status: 'inactive' }), bank({ id: 'z', currency: 'EGP' })];
+    expect(planSmsReconciliation(accounts, [], [sms(5, 100)], 500)).toEqual([]);
+  });
+
+  it('a purchase marked as already paid by the bank is not taken twice', () => {
+    // Bank paid 2,000 before the batch was recorded: the SMS shows 8,000 and
+    // the paid-by-bank batch wrote no ledger entry, so nothing is corrected.
+    const [plan] = planSmsReconciliation([bank({ smsLink: { ...link, appliedSmsAt: 100 } })], [deposit(8000)], [sms(8000, 200)], 500);
+    expect(plan.entry).toBeUndefined();
+  });
+});
+
+describe('unlinkedCandidates', () => {
+  it('lists each unlinked, not ignored bank account once, newest first', () => {
+    const list = unlinkedCandidates(
+      [sms(1, 10), sms(2, 20, { last4: '8100' }), sms(3, 30, { sender: 'DukhanBank', last4: '079' }), sms(4, 40, { last4: '9456' })],
+      [bank()],
+      ['dukhanbank|079|QAR'],
+    );
+    expect(list.map(c => c.last4)).toEqual(['9456', '8100']);
+  });
+});

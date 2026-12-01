@@ -50,7 +50,9 @@ import { OrdersV2Card, OrdersV2Kpis, OrdersV2Months, OrdersV2SearchBar, OrdersV2
 import { avatarTone, initialOf } from '@/features/orders/v2/orders-v2-model';
 import { useCashDesign, usesNewLayout } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
-import { BankSmsBalancesPanel } from '@/features/bank-sms/BankSmsBalancesPanel';
+import { BankSmsBalancesPanel, type SmsLinkTarget } from '@/features/bank-sms/BankSmsBalancesPanel';
+import { planSmsReconciliation } from '@/features/bank-sms/links';
+import type { ParsedBalance } from '@/features/bank-sms/parser';
 
 interface PublicStatementLink {
   id: string;
@@ -3209,6 +3211,40 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
 
   const balances = useMemo(() => getAllAccountBalances(accounts, ledger), [accounts, ledger]);
 
+  // ── Bank SMS links: a linked bank account's balance follows its SMS ──
+  const [smsBalances, setSmsBalances] = useState<ParsedBalance[]>([]);
+  useEffect(() => {
+    if (!cloudLoaded || !smsBalances.length) return;
+    const plans = planSmsReconciliation(accounts, ledger, smsBalances, Date.now());
+    if (!plans.length) return;
+    const entries = plans
+      .filter(p => p.entry)
+      .map(p => ({ ...p.entry!, id: `sms-${p.accountId}-${p.appliedSmsAt}` }) as CashLedgerEntry)
+      .filter(e => !ledger.some(x => x.id === e.id));
+    const applied = new Map(plans.map(p => [p.accountId, p.appliedSmsAt]));
+    const nextAccounts = accounts.map(a => applied.has(a.id) && a.smsLink ? { ...a, smsLink: { ...a.smsLink, appliedSmsAt: applied.get(a.id) } } : a);
+    const nextLedger = [...ledger, ...entries];
+    applyState({ ...state, cashAccounts: nextAccounts, cashLedger: nextLedger, cashQAR: deriveCashQAR(nextAccounts, nextLedger) });
+  }, [smsBalances, cloudLoaded, accounts, ledger, state, applyState]);
+
+  const linkSmsAccount = (sms: ParsedBalance, target: SmsLinkTarget) => {
+    const link = { sender: sms.sender, last4: sms.last4, currency: sms.currency };
+    if (target.kind === 'new') {
+      const account: CashAccount = {
+        id: uid(), name: `${sms.sender}${sms.last4 ? ` ${sms.last4}` : ''}`, type: 'bank',
+        currency: sms.currency as CashCurrency, status: 'active', bankName: sms.sender, createdAt: Date.now(), smsLink: link,
+      };
+      applyState({ ...state, cashAccounts: [...accounts, account] });
+    } else {
+      applyState({ ...state, cashAccounts: accounts.map(a => a.id === target.accountId ? { ...a, smsLink: link } : a) });
+    }
+    toast.success(t('smsLinked'));
+  };
+  const unlinkSmsAccount = (accountId: string) => {
+    applyState({ ...state, cashAccounts: accounts.map(a => (a.id === accountId ? { ...a, smsLink: undefined } : a)) });
+    toast.success(t('smsUnlinked'));
+  };
+
   const activeAccounts = accounts.filter(a => a.status === 'active');
   const totalQAR = useMemo(() => deriveCashQAR(accounts, ledger), [accounts, ledger]);
   const inHandQAR = useMemo(() => {
@@ -4288,7 +4324,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
           else setShowDeposit({ account, mode: action });
         }}
       />}
-      <BankSmsBalancesPanel />
+      <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} />
 
       {!redesigned && <>
 
