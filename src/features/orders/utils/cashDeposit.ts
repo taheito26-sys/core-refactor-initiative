@@ -11,6 +11,12 @@ export interface ApplyOrderCashDepositInput {
   tradeId?: string;
   baseFiatCurrency?: 'QAR' | 'EGP';
   now?: number;
+  /**
+   * The buyer paid into a bank account that follows its SMS (smsLink) before
+   * the order was released, so the bank's own balance already holds the money:
+   * crediting it again here would count it twice.
+   */
+  alreadyCreditedByBank?: boolean;
 }
 
 export function applyOrderCashDeposit({
@@ -24,6 +30,7 @@ export function applyOrderCashDeposit({
   tradeId,
   baseFiatCurrency = 'QAR',
   now = Date.now(),
+  alreadyCreditedByBank = false,
 }: ApplyOrderCashDepositInput): TrackerState {
   if (cashDepositMode === 'none') return nextState;
 
@@ -39,6 +46,7 @@ export function applyOrderCashDeposit({
   const selectedActiveFiatAccount = activeFiatAccounts.find(a => a.id === cashDepositAccountId);
   const fallbackActiveFiatAccount = activeFiatAccounts[0];
   const targetAccount = selectedActiveFiatAccount || fallbackActiveFiatAccount;
+  if (alreadyCreditedByBank && selectedActiveFiatAccount?.smsLink) return nextState;
 
   if (targetAccount) {
     const ledgerEntry: CashLedgerEntry = {

@@ -354,6 +354,11 @@ export default function OrdersPage() {
   const [cashDepositMode, setCashDepositMode] = useState<'none' | 'full' | 'partial'>('none');
   const [cashDepositAmount, setCashDepositAmount] = useState('');
   const [cashDepositAccountId, setCashDepositAccountId] = useState('');
+  // A bank account linked to its SMS usually already holds the buyer's payment
+  // (they pay first, then the order is released), so by default it is not credited again.
+  const [proceedsAlreadyCredited, setProceedsAlreadyCredited] = useState(true);
+  const depositAccountFollowsSms = Boolean(state.cashAccounts?.find(a => a.id === cashDepositAccountId)?.smsLink);
+  const skipBankCredit = depositAccountFollowsSms && proceedsAlreadyCredited;
   const [stockOverrideEnabled, setStockOverrideEnabled] = useState(false);
   const [stockOverrideConfirmed, setStockOverrideConfirmed] = useState(false);
 
@@ -1787,6 +1792,7 @@ export default function OrdersPage() {
       tradeId,
       baseFiatCurrency: baseFiat,
       note: `${t('saleProceeds')}: ${fmtU(amountUSDT)} ${localCur('USDT', t.lang)} @ ${fmtP(sell)}`,
+      alreadyCreditedByBank: skipBankCredit,
     });
   };
 
@@ -1800,7 +1806,7 @@ export default function OrdersPage() {
   }) => {
     const { amountUSDT, sell, net, partnerName, isApproval } = opts;
     const revenue = amountUSDT * sell;
-    const depositAmt = cashDepositMode === 'full'
+    const depositAmt = skipBankCredit ? 0 : cashDepositMode === 'full'
       ? revenue
       : cashDepositMode === 'partial' ? Math.min(parseFloat(cashDepositAmount) || 0, revenue) : 0;
     const depositAccName = cashDepositMode !== 'none'
@@ -2617,7 +2623,7 @@ export default function OrdersPage() {
         baseFiatCurrency: baseFiat,
         note: `${t('saleProceeds')}: ${fmtU(trade.amountUSDT)} ${localCur('USDT', t.lang)} @ ${fmtP(trade.sellPriceQAR)}`,
       });
-      next = depositFor(primaryTrade, cashDepositMode, cashDepositAmount, cashDepositAccountId);
+      next = skipBankCredit ? next : depositFor(primaryTrade, cashDepositMode, cashDepositAmount, cashDepositAccountId);
       next = depositFor(secondTrade, newSaleSplitCashMode, newSaleSplitCashAmount, newSaleSplitCashAccountId);
       await applyStateAndCommit(next, { restoreBuyerIds: [primaryTrade.customerId, secondTrade.customerId] });
       latestStateRef.current = next;
@@ -6263,6 +6269,15 @@ export default function OrdersPage() {
                         </div>
                       </div>
                     )}
+                    {cashDepositMode !== 'none' && depositAccountFollowsSms && (
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8, fontSize: isMobile ? 12 : 11, cursor: 'pointer', color: 'var(--text)' }}>
+                        <input type="checkbox" checked={proceedsAlreadyCredited} onChange={e => setProceedsAlreadyCredited(e.target.checked)} style={{ marginTop: 2, width: 16, height: 16, flexShrink: 0 }} />
+                        <span>
+                          <strong>{t('creditedByBankLbl')}</strong>
+                          <span style={{ display: 'block', color: 'var(--muted)', fontSize: isMobile ? 11 : 10, marginTop: 2 }}>{proceedsAlreadyCredited ? t('creditedByBankOnHint') : t('creditedByBankOffHint')}</span>
+                        </span>
+                      </label>
+                    )}
                     {cashDepositMode !== 'none' && (
                       <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 4 }}>
                         {(() => {
@@ -6271,7 +6286,7 @@ export default function OrdersPage() {
                             const bal = (state.cashLedger || [])
                               .filter(e => e.accountId === selectedAcc.id)
                               .reduce((s, e) => s + (e.direction === 'in' ? e.amount : -e.amount), 0);
-                            const deposit = parseFloat(cashDepositAmount) || 0;
+                            const deposit = skipBankCredit ? 0 : parseFloat(cashDepositAmount) || 0;
                             return `${selectedAcc.name}: ${fmtC(bal)} → ${fmtC(bal + deposit)}`;
                           }
                           return `${t('cashBalanceLbl')}: ${fmtC(state.cashQAR || 0)} → ${fmtC((state.cashQAR || 0) + (parseFloat(cashDepositAmount) || 0))} QAR`;
