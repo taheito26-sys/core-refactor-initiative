@@ -60,6 +60,7 @@ import { ImportedBadge, ManualBadge } from '@/features/exchanges/components/Impo
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mapConnectedCustomers, materializeListedCustomer, mergeListedCustomers, type ListedCustomer } from '@/features/merchants/lib/customer-listing';
 import { insertCustomerOrderWithFallback } from '@/features/customer/customer-portal';
+import { dealLegAfterSaleEdit, dealLegOfSale } from '@/features/orders/utils/dealShare';
 import { buildDealRowModel, parseDealMeta } from '@/features/orders/utils/dealRowModel';
 import { applyOrderCashDeposit } from '@/features/orders/utils/cashDeposit';
 import { syncOrderLoan } from '@/features/orders/utils/orderLoan';
@@ -2260,6 +2261,8 @@ export default function OrdersPage() {
           const familyLabel = alloc.family === 'profit_share' ? t('profitShareLabel') : t('salesDealLabel');
           const ratioStr = `${alloc.partnerSharePct}/${alloc.merchantSharePct}`;
           const title = `${familyLabel} · ${customerName} · ${ratioStr}`;
+          // This deal's share of the sale's fee and FIFO cost, not the whole sale's.
+          const leg = dealLegOfSale({ quantity: amountUSDT, fee, fifoCost }, usdt);
 
           const noteLines = [
             `template: ${alloc.family}_family`,
@@ -2268,9 +2271,9 @@ export default function OrdersPage() {
             `trade_date: ${new Date(ts).toISOString()}`,
             `quantity: ${usdt}`,
             `sell_price: ${sell}`,
-            `fifo_cost: ${fifoCost}`,
+            `fifo_cost: ${leg.fifoCost}`,
             `avg_buy: ${avgBuy}`,
-            `fee: ${fee}`,
+            `fee: ${leg.fee}`,
             ...(isInsufficientStock && canSubmitSale
               ? [
                   'manual_cost_basis: true',
@@ -2302,7 +2305,7 @@ export default function OrdersPage() {
                 quantity: usdt,
                 sell_price: sell,
                 avg_buy: avgBuy,
-                fee,
+                fee: leg.fee,
                 merchant_cost: costPerUsdt,
                 partner_ratio: alloc.partnerSharePct,
                 merchant_ratio: alloc.merchantSharePct,
@@ -3277,30 +3280,44 @@ export default function OrdersPage() {
     // Propagate edits to linked server deal and trigger re-approval
     if (existingTrade.linkedDealId && !editLinkEnabled) {
       try {
-        const existingDeal = allMerchantDeals.find(d => d.id === existingTrade.linkedDealId);
-        const oldMeta = parseDealMeta(existingDeal?.notes);
         const updatedCalc = computeFIFO(state.batches, nextTrades, state.usdtTransfers).tradeCalc.get(editingTradeId!);
-        const updatedAvgBuy = updatedCalc?.ok ? updatedCalc.avgBuyQAR : (existingTrade.manualBuyPrice || Number(oldMeta.avg_buy) || 0);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updatedFifoCost = updatedCalc?.ok ? updatedCalc.slices.reduce((s: number, x: any) => s + x.cost, 0) : 0;
-        const preservedKeys = ['template', 'customer', 'local_trade', 'merchant_cost', 'partner_ratio', 'merchant_ratio', 'counterparty_share', 'merchant_share'];
-        const preserved = preservedKeys
-          .filter(k => oldMeta[k] != null)
-          .map(k => `${k}: ${oldMeta[k]}`);
-        const dealNoteLines = [
-          ...preserved,
-          `trade_date: ${new Date(ts).toISOString()}`,
-          `quantity: ${qty}`,
-          `sell_price: ${sell}`,
-          `fifo_cost: ${updatedFifoCost}`,
-          `avg_buy: ${updatedAvgBuy}`,
-          `fee: ${fee}`,
-        ].join(' | ');
-        await supabase.from('merchant_deals').update({
-          amount: qty * sell,
-          notes: dealNoteLines,
-          status: 'pending',
-        }).eq('id', existingTrade.linkedDealId);
+        // Every live deal made from this sale (one per partner it was shared
+        // with) follows the edit, each keeping its own share of the sale.
+        const saleDeals = allMerchantDeals.filter(d =>
+          (d.id === existingTrade.linkedDealId || parseDealMeta(d.notes).local_trade === existingTrade.id)
+          && isCreatorInMyMerchant(d.created_by)
+          && d.status !== 'cancelled' && (d.status as string) !== 'voided');
+        for (const existingDeal of saleDeals) {
+          const oldMeta = parseDealMeta(existingDeal.notes);
+          const updatedAvgBuy = updatedCalc?.ok ? updatedCalc.avgBuyQAR : (existingTrade.manualBuyPrice || Number(oldMeta.avg_buy) || 0);
+          const leg = dealLegAfterSaleEdit(
+            { saleQuantity: existingTrade.amountUSDT, dealQuantity: Number(oldMeta.quantity) || existingTrade.amountUSDT },
+            { quantity: qty, fee, fifoCost: updatedFifoCost },
+          );
+          const preservedKeys = ['template', 'customer', 'local_trade', 'merchant_cost', 'partner_ratio', 'merchant_ratio', 'counterparty_share', 'merchant_share'];
+          const preserved = preservedKeys
+            .filter(k => oldMeta[k] != null)
+            .map(k => `${k}: ${oldMeta[k]}`);
+          const dealNoteLines = [
+            ...preserved,
+            `trade_date: ${new Date(ts).toISOString()}`,
+            `quantity: ${leg.quantity}`,
+            `sell_price: ${sell}`,
+            `fifo_cost: ${leg.fifoCost}`,
+            `avg_buy: ${updatedAvgBuy}`,
+            `fee: ${leg.fee}`,
+          ].join(' | ');
+          const { error: dealUpdateError } = await supabase.from('merchant_deals').update({
+            amount: leg.quantity * sell,
+            notes: dealNoteLines,
+            status: 'pending',
+          }).eq('id', existingDeal.id);
+          if (dealUpdateError) throw dealUpdateError;
+          // Same as editing the deal itself: stored allocations hold the old figures.
+          await supabase.from('order_allocations').delete().eq('order_id', existingDeal.id);
+        }
         const resetTrades = nextTrades.map(tr =>
           tr.id === editingTradeId ? { ...tr, approvalStatus: 'pending_approval' as LinkedTradeStatus } : tr
         );
