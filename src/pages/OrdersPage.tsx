@@ -708,6 +708,17 @@ export default function OrdersPage() {
     }
   }, [isInsufficientStock]);
 
+  /**
+   * After a sale is recorded the next one starts from stock (FIFO) again. A
+   * manual price turns stock use off, and without this it stayed off for
+   * every later sale, so those sales never took their USDT out of stock.
+   */
+  const resetSalePricing = () => {
+    setPriceMode('fifo');
+    setUseStock(true);
+    setManualBuyPrice('');
+  };
+
   useEffect(() => {
     setSaleMode((current) => (current === 'USDT' ? current : baseFiat));
   }, [baseFiat]);
@@ -2420,6 +2431,7 @@ export default function OrdersPage() {
         setLinkedRelId('');
         setSelectedTemplateId(null);
         setAllocations([]);
+        resetSalePricing();
         if (isMobile || design === 'taheito') setNewSaleSheetOpen(false);
         return;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2705,6 +2717,7 @@ export default function OrdersPage() {
     setCashDepositAccountId('');
     setStockOverrideEnabled(false);
     setStockOverrideConfirmed(false);
+    resetSalePricing();
     resetNewSaleSplit();
     // Close mobile sheet after successful submission
     if (isMobile || design === 'taheito') setNewSaleSheetOpen(false);
