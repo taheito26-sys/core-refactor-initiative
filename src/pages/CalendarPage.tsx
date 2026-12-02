@@ -36,11 +36,18 @@ function Metric({ icon, tone, label, children, className = '' }: { icon: LucideI
   return <article className={`tc-card tc-metric ${className}`}><IconBadge icon={icon} tone={tone} /><div className="tc-metric-body"><h2>{label}</h2>{children}</div></article>;
 }
 
+type TrackerView = ReturnType<typeof useTrackerState>;
+
+/** The standalone route; the Orders page embeds CalendarView with its own tracker state instead. */
 export default function CalendarPage() {
   const { settings } = useTheme();
+  const { state, derived } = useTrackerState({ lowStockThreshold: settings.lowStockThreshold, priceAlertThreshold: settings.priceAlertThreshold, range: settings.range, currency: settings.currency });
+  return <CalendarView state={state} derived={derived} />;
+}
+
+export function CalendarView({ state, derived }: { state: TrackerView['state']; derived: TrackerView['derived'] }) {
   const t = useT();
   const [netHidden] = useHiddenNetProfit();
-  const { state, derived } = useTrackerState({ lowStockThreshold: settings.lowStockThreshold, priceAlertThreshold: settings.priceAlertThreshold, range: settings.range, currency: settings.currency });
   const [today] = useState(() => new Date());
   const [cal, setCal] = useState(() => ({ year: today.getFullYear(), month: today.getMonth(), day: today.getDate() }));
   const [filter, setFilter] = useState<DayFilter>('all');

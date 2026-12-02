@@ -18,7 +18,8 @@ describe('merchant mobile bottom navigation', () => {
     expect(container.contains(nav)).toBe(false);
     expect(nav?.parentElement).toBe(document.body);
     expect(nav?.getAttribute('dir')).toBe('rtl');
-    expect(nav?.querySelectorAll('.mobile-bottom-nav__item').length).toBe(6);
+    // Dashboard, Orders, Stock, Cash and More: the calendar is a tab of the Orders page.
+    expect(nav?.querySelectorAll('.mobile-bottom-nav__item').length).toBe(5);
   });
 
   it('is pinned to the bottom edge of the screen', () => {

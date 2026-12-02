@@ -198,7 +198,6 @@ const StockPage = React.lazy(() => import('./pages/StockPage'));
 const CashPage = React.lazy(() => import('./pages/CashPage'));
 const P2PTrackerPage = React.lazy(() => import('./pages/P2PTrackerPage'));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
-const CalendarPage = React.lazy(() => import('./pages/CalendarPage'));
 const MerchantsPage = React.lazy(() => import('./pages/MerchantsPage'));
 const RelationshipPage = React.lazy(() => import('./pages/RelationshipPage'));
 const ChatPage = React.lazy(() => import('./pages/ChatPage'));
@@ -433,7 +432,8 @@ const App = () => (
                   <Route path="/trading/stock" element={<StockPage />} />
                   <Route path="/trading/cash" element={<CashPage />} />
                   <Route path="/trading/net-position" element={<Navigate to="/trading/cash?tab=net-position" replace />} />
-                  <Route path="/trading/calendar" element={<CalendarPage />} />
+                  {/* The calendar is now a tab of the Orders page. */}
+                  <Route path="/trading/calendar" element={<Navigate to="/trading/orders?tab=calendar" replace />} />
                   <Route path="/trading/p2p" element={<P2PTrackerPage />} />
                   <Route path="/merchants" element={<MerchantsPage />} />
                   <Route path="/merchants/:relationshipId" element={<RelationshipPage />} />

@@ -10,7 +10,6 @@ import {
   Wallet,
   Banknote,
   MessageCircle,
-  Calendar,
   Settings,
   Bell,
   LogOut,
@@ -44,7 +43,6 @@ export const tradingNav: NavItem[] = [
   { labelKey: 'stock', fallback: 'Stock', icon: Wallet, path: '/trading/stock' },
   { labelKey: 'cashManagement', fallback: 'Cash', icon: Banknote, path: '/trading/cash' },
   { labelKey: 'messages', fallback: 'Chat', icon: MessageCircle, path: '/chat' },
-  { labelKey: 'calendar', fallback: 'Calendar', icon: Calendar, path: '/trading/calendar' },
   { labelKey: 'p2pTracker', fallback: 'P2P Market', icon: Globe, path: '/trading/p2p' },
 ];
 
@@ -70,14 +68,12 @@ export function MobileBottomNav({ onMoreClick }: { onMoreClick: () => void }) {
     { labelKey: 'mloanTab', fallback: 'Loans', icon: Database, path: '/trading/orders?tab=usdt' },
     { ...tradingNav[2], icon: Box },
     { labelKey: 'add', fallback: 'Add', icon: Plus, path: '#new-loan' },
-    tradingNav[5],
     { labelKey: 'loansReports', fallback: 'Reports', icon: BarChart3, path: '#loan-reports' },
-  ] : isP2P ? [tradingNav[0], { ...tradingNav[6], icon: ArrowLeftRight }, tradingNav[1], { ...tradingNav[3], icon: Wallet, labelKey: 'pmWallet' }, tradingNav[5]] : [
+  ] : isP2P ? [tradingNav[0], { ...tradingNav[5], icon: ArrowLeftRight }, tradingNav[1], { ...tradingNav[3], icon: Wallet, labelKey: 'pmWallet' }] : [
     tradingNav[0], // Dashboard
     tradingNav[1], // Orders
     tradingNav[2], // Stock
     tradingNav[3], // Cash
-    tradingNav[5], // Chat
   ].filter(Boolean) as NavItem[];
 
   const { settings } = useTheme();

@@ -1,7 +1,7 @@
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
 import { isFullBuyerName, isMeaningfulBuyerName, normalizeBuyerName } from '@/lib/buyer-name';
 import { canSaveOrderBuyer, materializeOrderBuyer, hasSavedOrderBuyer, resolveSavedOrderBuyer } from '@/features/orders/utils/order-buyer';
-import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTrackerState } from '@/lib/useTrackerState';
@@ -73,7 +73,7 @@ import {
   AUTO_MIRROR_TRADES_TO_PORTAL, ensureStatementLinks, isMissingFunctionError, mirrorAction, portalSignature, reconcileTradeInPortal, syncTradeToPortal,
 } from '@/features/customers/portal-order-sync';
 import {
-  ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, FileText as FileTextIcon, Layers, ListChecks, Plus as PlusIcon, TrendingUp, Users as UsersIcon, ArrowLeftRight as ArrowLeftRightIcon, ShoppingCart, Handshake,
+  ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, FileText as FileTextIcon, Layers, ListChecks, Plus as PlusIcon, TrendingUp, Users as UsersIcon, ArrowLeftRight as ArrowLeftRightIcon, ShoppingCart, Handshake, CalendarDays as CalendarDaysIcon,
 } from 'lucide-react';
 import {
   MerchantHero, ThBox, ThChips, ThEmpty, ThHead, ThList, ThMain, ThSearch, ThSheet, ThTabs, ThTiles, ThTools, ThCard,
@@ -136,6 +136,9 @@ function resolveOpNames(
 
   return { operatorName, lenderName };
 }
+
+// Loaded only when the Calendar tab opens, so its charts do not weigh on the orders list.
+const CalendarView = lazy(() => import('@/pages/CalendarPage').then(m => ({ default: m.CalendarView })));
 
 export default function OrdersPage() {
   const { settings, update } = useTheme();
@@ -492,7 +495,7 @@ export default function OrdersPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [settleImmediately, setSettleImmediately] = useState(false);
   const routerLocation = useLocation();
-  const [activeTab, setActiveTab] = useState<'my' | 'incoming' | 'outgoing' | 'customers' | 'usdt'>('my');
+  const [activeTab, setActiveTab] = useState<'my' | 'incoming' | 'outgoing' | 'customers' | 'usdt' | 'calendar'>('my');
   // The redesigned phone layout; the switch at the top of the home page picks it (see features/orders/v2/design).
   const [design] = useOrdersDesign();
   const v2 = isMobile && design === 'v2';
@@ -1201,9 +1204,9 @@ export default function OrdersPage() {
   // URL-driven tab sync: read ?tab= and switch activeTab before focus
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['my', 'incoming', 'outgoing', 'customers', 'usdt', 'deals'].includes(tabParam)) {
-      setActiveTab((tabParam === 'deals' ? 'incoming' : tabParam) as 'my' | 'incoming' | 'outgoing' | 'customers' | 'usdt');
-      if (tabParam !== 'my' && tabParam !== 'customers' && tabParam !== 'usdt') {
+    if (tabParam && ['my', 'incoming', 'outgoing', 'customers', 'usdt', 'deals', 'calendar'].includes(tabParam)) {
+      setActiveTab((tabParam === 'deals' ? 'incoming' : tabParam) as 'my' | 'incoming' | 'outgoing' | 'customers' | 'usdt' | 'calendar');
+      if (tabParam !== 'my' && tabParam !== 'customers' && tabParam !== 'usdt' && tabParam !== 'calendar') {
         setMerchantOrderEnabled(true);
       }
     }
@@ -4055,12 +4058,12 @@ export default function OrdersPage() {
   }), [availableMonths, t.lang]);
 
   /** Incoming and outgoing merchant deals share one tab; a small switch inside it picks the direction. */
-  const tabGroup: 'my' | 'deals' | 'usdt' | 'customers' = activeTab === 'incoming' || activeTab === 'outgoing' ? 'deals' : activeTab;
-  const selectTabGroup = (id: 'my' | 'deals' | 'usdt' | 'customers') => {
+  const tabGroup: 'my' | 'deals' | 'usdt' | 'customers' | 'calendar' = activeTab === 'incoming' || activeTab === 'outgoing' ? 'deals' : activeTab;
+  const selectTabGroup = (id: 'my' | 'deals' | 'usdt' | 'customers' | 'calendar') => {
     setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('tab', id); return next; });
     setThShown(40);
     if (id === 'my') { setActiveTab('my'); setMerchantOrderEnabled(false); }
-    else if (id === 'customers' || id === 'usdt') { setActiveTab(id); setMerchantOrderEnabled(false); }
+    else if (id === 'customers' || id === 'usdt' || id === 'calendar') { setActiveTab(id); setMerchantOrderEnabled(false); }
     else { setActiveTab(activeTab === 'outgoing' ? 'outgoing' : 'incoming'); setMerchantOrderEnabled(true); setLinkedRelId(''); setSelectedTemplateId(null); setSaleAmount(''); }
   };
   const waitingInDeals = filteredIncomingMerchantDeals.filter(d => d.status === 'pending').length;
@@ -4086,7 +4089,7 @@ export default function OrdersPage() {
 
   const v2KpiSource = activeTab === 'incoming' ? inKpi : activeTab === 'outgoing' ? outKpi : myKpi;
   const v2Kpis: V2Kpi[] = (() => {
-    if (!(v2 || taheito) || activeTab === 'customers' || activeTab === 'usdt') return [];
+    if (!(v2 || taheito) || activeTab === 'customers' || activeTab === 'usdt' || activeTab === 'calendar') return [];
     const isMy = activeTab === 'my';
     const rows = isMy ? subFilteredMy.filter(tr => !tr.agreementFamily && !tr.linkedDealId && !tr.linkedRelId) : [];
     const sparkOf = (pick: (tr: Trade) => number) => bucketSeries(rows.map(tr => ({ ts: tr.ts, value: pick(tr) })));
@@ -4109,7 +4112,7 @@ export default function OrdersPage() {
   })();
   const v2Extras = !(v2 || taheito) ? [] : [
     ...(activeTab === 'my' && buyerFilter && myKpi.egpTotal != null ? [{ key: 'egp', label: t('ov2TotalEgp'), value: fmtTotal(myKpi.egpTotal) }] : []),
-    ...(activeTab !== 'my' && activeTab !== 'customers' && activeTab !== 'usdt' && v2KpiSource.count > 0 ? [{ key: 'avg', label: t('ov2AvgDeal'), value: stripUnit(fmtC(v2KpiSource.vol / v2KpiSource.count)) }] : []),
+    ...(activeTab !== 'my' && activeTab !== 'customers' && activeTab !== 'usdt' && activeTab !== 'calendar' && v2KpiSource.count > 0 ? [{ key: 'avg', label: t('ov2AvgDeal'), value: stripUnit(fmtC(v2KpiSource.vol / v2KpiSource.count)) }] : []),
   ];
 
   const tradeFigures = (tr: Trade) => {
@@ -4386,12 +4389,13 @@ export default function OrdersPage() {
                 { id: 'deals', label: t('tabMerchantDeals'), icon: ArrowLeftRightIcon, count: waitingIn },
                 { id: 'usdt', label: t('tabUsdtTransfers'), icon: Handshake },
                 { id: 'customers', label: t('customers'), icon: UsersIcon },
+                { id: 'calendar', label: t('calendar'), icon: CalendarDaysIcon },
               ]}
             />
           }
         >
           {dealDirectionSwitch}
-          {activeTab !== 'customers' && activeTab !== 'usdt' && (
+          {activeTab !== 'customers' && activeTab !== 'usdt' && activeTab !== 'calendar' && (
             <>
               <div className="th-bar">
               <ThChips chips={chips} selected={selectedMonth} onSelect={k => { setThShown(40); if (k === 'all') selectAllMonths(); else selectMonth(k); }} />
@@ -4421,6 +4425,7 @@ export default function OrdersPage() {
         </ThMain>
         {activeTab === 'customers'
           ? <div className="th-embed th-customers"><CustomersPanel state={state} applyState={applyState} derived={derived} /></div>
+          : activeTab === 'calendar' ? <div className="th-embed"><Suspense fallback={null}><CalendarView state={state} derived={derived} /></Suspense></div>
           : activeTab === 'usdt' ? usdtTransfersTab : renderTaheitoList()}
       </ThRoot>
     );
@@ -4497,6 +4502,7 @@ export default function OrdersPage() {
               { id: 'deals', label: t('tabMerchantDeals'), Icon: ArrowLeftRightIcon },
               { id: 'usdt', label: t('tabUsdtTransfers'), Icon: Handshake },
               { id: 'customers', label: t('customers'), Icon: UsersIcon },
+              { id: 'calendar', label: t('calendar'), Icon: CalendarDaysIcon },
             ]}
           />
           {dealDirectionSwitch}
@@ -4516,7 +4522,7 @@ export default function OrdersPage() {
         </>
       ) : (
         <>
-      {activeTab !== 'usdt' && <ExchangeReferenceSearch state={state} scope="orders" compact />}
+      {activeTab !== 'usdt' && activeTab !== 'calendar' && <ExchangeReferenceSearch state={state} scope="orders" compact />}
 
       {/* ─── TAB BAR ─── */}
       <div className="orders-tab-bar">
@@ -4544,6 +4550,12 @@ export default function OrdersPage() {
         >
           👥 {t('customers')}
         </button>
+        <button
+          onClick={() => selectTabGroup('calendar')}
+          className={`orders-tab-btn ${activeTab === 'calendar' ? 'active' : ''}`}
+        >
+          📅 {t('calendar')}
+        </button>
       </div>
       {dealDirectionSwitch}
         </>
@@ -4552,12 +4564,15 @@ export default function OrdersPage() {
       {/* ── USDT TRANSFERS TAB ── */}
       {!taheito && activeTab === 'usdt' && usdtTransfersTab}
 
+      {/* ── CALENDAR TAB — moved here from its own page ── */}
+      {!taheito && activeTab === 'calendar' && <Suspense fallback={null}><CalendarView state={state} derived={derived} /></Suspense>}
+
       {/* ── CUSTOMERS TAB — moved here from the old combined CRM page ── */}
       {!taheito && activeTab === 'customers' && (
         <CustomersPanel state={state} applyState={applyState} derived={derived} />
       )}
 
-      <div className="twoColPage orders-two-col" style={activeTab === 'customers' || activeTab === 'usdt' ? { display: 'none' } : undefined}>
+      <div className="twoColPage orders-two-col" style={activeTab === 'customers' || activeTab === 'usdt' || activeTab === 'calendar' ? { display: 'none' } : undefined}>
 
         {/* ═══════════ LEFT PANEL ═══════════ */}
         <div>
