@@ -5,12 +5,14 @@ import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount } from '@/lib/tracker-helpers';
 import type { CashAccountAction } from './CashOverview';
 
-export function CashAccountActions({ account, balance, canTransfer, onAction, onStatement }: {
+export function CashAccountActions({ account, balance, canTransfer, onAction, onStatement, compact = false }: {
   account: CashAccount;
   balance: number;
   canTransfer: boolean;
   onAction: (account: CashAccount, action: CashAccountAction) => void;
   onStatement: (account: CashAccount) => void;
+  /** Only the ⋯ button; its sheet holds every action, Add and Remove cash included. */
+  compact?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -32,10 +34,12 @@ export function CashAccountActions({ account, balance, canTransfer, onAction, on
   ];
   const select = (run: () => void) => { setOpen(false); run(); };
   return <>
-    <div className="ca-actions" aria-label={account.name}>
+    {compact ? (
+      <button type="button" className="lx-more" aria-label={`${t('cmManageAccount')} · ${account.name}`} title={t('cmManageAccount')} onClick={() => setOpen(true)}><MoreHorizontal /></button>
+    ) : <div className="ca-actions" aria-label={account.name}>
       {active && <><button type="button" className="ca-act ca-add" onClick={add}><Plus />{t('cmAddCash')}</button><button type="button" className="ca-act ca-remove" onClick={remove}><Minus />{custody ? t('saleProceeds') : t('cmRemoveCash')}</button></>}
       <button type="button" className="ca-act ca-more" aria-label={`${t('cmManageAccount')} · ${account.name}`} title={t('cmManageAccount')} onClick={() => setOpen(true)}><MoreHorizontal /></button>
-    </div>
+    </div>}
     <Sheet open={open} onOpenChange={setOpen}><SheetContent side="bottom" className="tracker-root cm-account-sheet" dir={t.isRTL ? 'rtl' : 'ltr'}>
       <SheetHeader><SheetTitle>{account.name}</SheetTitle><SheetDescription>{fmtTotal(balance)} {account.currency} · {t('cmManageAccount')}</SheetDescription></SheetHeader>
       <div className="cm-sheet-actions">{actions.map(({ label, Icon, run, disabled }) => <button type="button" key={label} disabled={disabled} onClick={() => select(run)}><Icon size={21} /><span>{label}</span></button>)}</div>

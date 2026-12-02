@@ -3268,6 +3268,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     applyState({ ...state, cashAccounts: accounts.map(a => (a.id === accountId ? { ...a, smsLink: undefined } : a)) });
     toast.success(t('smsUnlinked'));
   };
+  const smsPanel = <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} />;
 
   const activeAccounts = accounts.filter(a => a.status === 'active');
   const totalQAR = useMemo(() => deriveCashQAR(accounts, ledger), [accounts, ledger]);
@@ -4329,6 +4330,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     <div className={`tracker-root${redesigned ? ' cash-reference-root' : v2 ? ' ov2 cv2' : ''}`} dir={v2 ? (t.isRTL ? 'rtl' : 'ltr') : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: isMobile ? 'max(8px, env(safe-area-inset-bottom))' : undefined }}>
 
       {redesigned && <CashOverview
+        smsPanel={smsPanel}
         state={state}
         section={innerTab}
         onSection={setInnerTab}
@@ -4348,7 +4350,8 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
           else setShowDeposit({ account, mode: action });
         }}
       />}
-      <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} />
+      {/* On the redesigned Accounts tab the SMS card sits inside the overview; elsewhere it stays here so linked balances keep updating. */}
+      {(!redesigned || innerTab !== 'accounts') && smsPanel}
 
       {!redesigned && <>
 

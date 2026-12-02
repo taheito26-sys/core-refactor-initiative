@@ -38,9 +38,12 @@ describe('cash management reference layout', () => {
     show(); const card = screen.getByRole('article', { name: 'Cash' });
     fireEvent.click(within(card).getByRole('button', { name: 'View Ledger' }));
     expect(onAccountAction).toHaveBeenLastCalledWith(state.cashAccounts[0], 'ledger');
-    fireEvent.click(within(card).getByRole('button', { name: 'Add Cash' }));
+    // Add, Remove and Transfer live in the account's ⋯ menu.
+    fireEvent.click(within(card).getByRole('button', { name: 'Manage · Cash' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Cash' }));
     expect(onAccountAction).toHaveBeenLastCalledWith(state.cashAccounts[0], 'deposit');
-    fireEvent.click(within(card).getByRole('button', { name: 'Remove Cash' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Manage · Cash' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove Cash' }));
     expect(onAccountAction).toHaveBeenLastCalledWith(state.cashAccounts[0], 'withdrawal');
     fireEvent.click(within(card).getByRole('button', { name: 'Manage · Cash' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Transfer' }));
@@ -59,6 +62,7 @@ describe('cash management reference layout', () => {
   it('opens the original loan and cash actions', () => {
     show(); fireEvent.click(within(screen.getByRole('navigation', { name: 'Cash Management' })).getByRole('button', { name: 'Loans' }));
     expect(onSection).toHaveBeenCalledWith('loans');
+    fireEvent.click(screen.getByRole('button', { name: 'Quick Actions' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add Account' })); expect(onAddAccount).toHaveBeenCalledOnce();
   });
 });

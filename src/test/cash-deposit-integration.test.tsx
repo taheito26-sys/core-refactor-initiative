@@ -219,7 +219,9 @@ it('routes Add Cash on a custody card into the shared request workflow without a
   const state = makeState({ cashAccounts: [{ id: 'zakaria', name: 'Zakaria', type: 'merchant_custody', merchantId: 'zakaria', currency: 'QAR', status: 'active', createdAt: 1 }] });
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CashManagement redesigned state={state} applyState={applyState} /></MemoryRouter></QueryClientProvider>);
   const card = screen.getByRole('article', { name: 'Zakaria' });
-  fireEvent.click(within(card).getByRole('button', { name: 'cmAddCash' }));
+  // Add Cash is in the account's ⋯ menu.
+  fireEvent.click(within(card).getByRole('button', { name: 'cmManageAccount · Zakaria' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'cmAddCash' }));
   expect(screen.getByText('custodyRequestDesc')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'sendCustodyRequest' })).toBeTruthy();
   expect(applyState).not.toHaveBeenCalled();

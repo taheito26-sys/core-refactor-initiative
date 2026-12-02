@@ -1,16 +1,15 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, CalendarDays, ChevronRight, ClipboardList, Clock3, Coins, Layers, CheckCircle2, ChevronDown, FileText, Filter, HandCoins, Landmark, LayoutGrid, List, MoreVertical, PieChart, Plus, Scale, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, BarChart3, CalendarDays, ChevronDown, Coins, Database, FileText, Filter, HandCoins, Landmark, Layers, LayoutGrid, List, PieChart, Plus, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
 import { CashAccountActions } from './CashAccountActions';
 import { useTheme } from '@/lib/theme-context';
-import { CashInsights, CashQuickActions } from './CashInsights';
+import { CashFlowCard, CashQuickActions, RecentActivityCard } from './CashInsights';
+import { Coins as CoinsArt, GoldLines, Shield, Skyline, Wave } from './CashArt';
+import '@/styles/cash-lux.css';
 import { cashFlowWindow } from './cash-flow-model';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashAccountType, type TrackerState } from '@/lib/tracker-helpers';
 import { csvCell, downloadTextFile } from '@/features/stock/utils/loanStatementExport';
-import { useNetPositionDays, useNetPositionSettings, usePersonalLoans } from '@/features/net-position/api';
-import { computePosition } from '@/features/net-position/position';
-import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
 import { buildCashOverview } from './cash-overview-model';
 import '@/styles/cash-overview.css';
 
@@ -28,36 +27,14 @@ interface Props {
   onAccountAction: (account: CashAccount, action: CashAccountAction) => void;
   loaded: boolean;
   now?: number;
+  /** The bank-SMS card, shown between the cash flow and recent activity. */
+  smsPanel?: ReactNode;
 }
 const TYPE_ICONS: Record<CashAccountType, LucideIcon> = { hand: Wallet, bank: Landmark, vault: ShieldCheck, merchant_custody: HandCoins };
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtTotal(Math.abs(n))}`;
 const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+\s*/u, '');
 
-function Trend({ values, bars = false }: { values: number[]; bars?: boolean }) {
-  const id = useId().replace(/:/g, '');
-  const low = Math.min(...values, 0), high = Math.max(...values, 1), span = high - low || 1;
-  const points = values.map((n, i) => `${i * 100 / Math.max(1, values.length - 1)},${39 - (n - low) / span * 35}`).join(' ');
-  return <svg viewBox="0 0 100 42" className="cm-spark" aria-hidden="true" preserveAspectRatio="none"><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".75" /><stop offset="1" stopColor="currentColor" stopOpacity=".04" /></linearGradient></defs>{bars ? values.map((n, i) => <rect key={i} x={i * 10 + 2} y={39 - (n - low) / span * 35} width="6" height={Math.max(1, (n - low) / span * 35)} rx="2" fill={`url(#${id})`} />) : <><polygon points={`0,42 ${points} 100,42`} fill={`url(#${id})`} /><polyline points={points} stroke="currentColor" fill="none" strokeWidth="2" strokeLinejoin="round" /></>}</svg>;
-}
-function Badge({ icon: Icon }: { icon: LucideIcon }) { return <span className="cm-icon"><Icon size={17} strokeWidth={2} /></span>; }
-
-function NetPosition({ state, onOpen }: { state: TrackerState; onOpen: () => void }) {
-  const t = useT();
-  const { settings, loaded, unavailable } = useNetPositionSettings();
-  const { loans, loaded: loansLoaded, unavailable: loansUnavailable } = usePersonalLoans();
-  const exchange = useExchangeBalances();
-  const { days } = useNetPositionDays();
-  const history = days.filter(d => Number.isFinite(d.net)).slice(-30);
-  const position = useMemo(() => {
-    if (!loaded || !loansLoaded || !exchange.isSuccess || unavailable || loansUnavailable) return null;
-    const sums = { binance: 0, okx: 0 };
-    for (const b of exchange.data || []) if (b.asset === 'USDT') sums[b.exchange] += b.free + b.locked;
-    return computePosition({ accounts: state.cashAccounts || [], ledger: state.cashLedger || [], includedAccountIds: new Set(settings?.includedAccounts || []), customerLoans: state.customerLoans || [], deletedLoanIds: state.deletedLoanIds, customerName: id => id, personalLoans: loans, exchange: sums, batches: state.batches || [], trades: state.trades || [], usdtTransfers: state.usdtTransfers, usdRateOverride: settings?.usdRate, egpRateOverride: settings?.egpRate });
-  }, [state, settings, loaded, unavailable, loans, loansLoaded, loansUnavailable, exchange.data, exchange.isSuccess]);
-  return <button className="cm-net" type="button" onClick={onOpen}><Badge icon={Scale} /><span><small>{t('cmNetPosition')}</small><strong className={position && position.netQAR < 0 ? 'cm-bad' : 'cm-good'}>{position ? signed(position.netQAR) : '—'} <em>QAR</em></strong></span>{history.length > 1 ? <span className="cm-net-history" aria-label={t('cmSavedHistory')}><Trend values={history.map(d => d.net)} /></span> : <Scale className="cm-net-watermark" aria-hidden="true" />}<ChevronRight size={15} /></button>;
-}
-
-export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now() }: Props) {
+export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel }: Props) {
   const t = useT(); const navigate = useNavigate();
   const { settings, update } = useTheme();
   const range = settings.range || '30d';
@@ -75,13 +52,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
   const hasFilters = type !== 'all' || currency !== 'all' || status !== 'all';
   const change = (n: number | null) => n === null ? '—' : `${n > 0 ? '+' : ''}${Math.round(n)}%`;
   const tabs: { id: CashSection; label: string; Icon: LucideIcon }[] = [
-    { id: 'accounts', label: clean(t('cashAccountsTab')), Icon: Landmark }, { id: 'flow', label: clean(t('cashFlowTab')), Icon: ArrowLeftRight }, { id: 'loans', label: clean(t('cashLoansTab')), Icon: HandCoins }, { id: 'position', label: clean(t('cashPositionTab')), Icon: Scale }, { id: 'statements', label: clean(t('cashStatementsTab')), Icon: FileText },
-  ];
-  const kpis = [
-    { key: 'total', label: t('totalCashLbl'), Icon: Wallet, tone: 'brand', ...data.total, currency: 'QAR' },
-    { key: 'hand', label: t('inHandLbl'), Icon: Coins, tone: 'blue', ...data.hand, currency: 'QAR' },
-    { key: 'bank', label: t('banksLbl'), Icon: Landmark, tone: 'purple', ...data.banks, currency: 'QAR' },
-    { key: 'loans', label: t('kpiLoansOut'), Icon: ArrowDown, tone: 'red', balance: data.loan.remaining, change: data.loan.change, trend: data.loan.trend, currency: data.loan.currency },
+    { id: 'accounts', label: clean(t('cashAccountsTab')), Icon: Wallet }, { id: 'flow', label: clean(t('cashFlowTab')), Icon: ArrowLeftRight }, { id: 'loans', label: clean(t('cashLoansTab')), Icon: Database }, { id: 'statements', label: clean(t('cashStatementsTab')), Icon: BarChart3 }, { id: 'position', label: clean(t('cashPositionTab')), Icon: PieChart },
   ];
   const exportStatement = (account: CashAccount) => {
     const entries = (state.cashLedger || []).filter(e => e.accountId === account.id).sort((a, b) => a.ts - b.ts);
@@ -91,45 +62,87 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
   };
 
 
-  return <div className="cm-overview" dir={t.isRTL ? 'rtl' : 'ltr'}>
-    <header className="cm-heading"><span className="cm-heading-icon"><Coins /></span><div><h1>{t('cashManagement')}</h1><p>{t('cmSubtitle')}</p></div><label className="cm-period"><CalendarDays size={20} /><span><select aria-label={t('cmPeriod')} value={range} onChange={e => update({ range: e.target.value as typeof settings.range })}>{Object.entries(rangeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small>{dateLabel(window.start)} – {dateLabel(window.end)}</small></span><ChevronDown size={14} /></label></header>
-    <section className="cm-kpis" aria-label={t('cashManagement')}><NetPosition state={state} onOpen={() => onSection('position')} />{kpis.map(k => <button type="button" key={k.key} className={`cm-kpi cm-tone-${k.tone}`} onClick={() => onSection(k.key === 'loans' ? 'loans' : 'accounts')}><div className="cm-kpi-heading"><Badge icon={k.Icon} /><div><span>{k.label}</span><strong>{fmtTotal(k.balance)} <small>{k.currency}</small></strong></div></div><p className={k.change !== null && k.change < 0 ? 'cm-bad' : 'cm-good'}>{k.change !== null && (k.change < 0 ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}{change(k.change)} <span>{k.change === null ? t('cmNoBaseline') : t('cmLastMonth')}</span></p></button>)}</section>
-    <section className="cm-repayments" aria-label={t('kpiLoansRepaid')}><div><span><Coins size={15} />{t('kpiLoansGiven')} <b>{fmtTotal(data.loan.given)} {data.loan.currency}</b></span><span><CheckCircle2 size={15} />{t('kpiLoansRepaid')} <b>{fmtTotal(data.loan.repaid)} {data.loan.currency}</b> <em>({Math.round(data.loan.percent)}%)</em></span><span><Clock3 size={15} />{t('cmRemaining')} <b>{fmtTotal(data.loan.remaining)} {data.loan.currency}</b></span></div><div className="cm-progress" role="progressbar" aria-label={t('kpiLoansRepaid')} aria-valuenow={Math.round(data.loan.percent)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${data.loan.percent}%` }} /></div>{data.otherLoans.map(l => <p key={l.currency}>{l.currency} · {t('kpiLoansGiven')} {fmtTotal(l.given)} · {t('kpiLoansRepaid')} {fmtTotal(l.repaid)} · {t('cmRemaining')} {fmtTotal(l.remaining)}</p>)}</section>
-    <nav className="cm-tabs" aria-label={t('cashManagement')}>{tabs.map(({ id, label, Icon }) => <button key={id} type="button" className={section === id ? 'is-active' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => onSection(id)}><Icon size={15} />{label}</button>)}<button type="button" onClick={() => navigate('/settings')}><Settings size={15} />{t('settings')}</button></nav>
+  const [quickOpen, setQuickOpen] = useState(false);
+  const activeLoans = (state.customerLoans || []).filter(l => !(state.deletedLoanIds || []).includes(l.id) && l.currency === data.loan.currency && l.principal > (l.repayments || []).reduce((sum, r) => sum + r.amount, 0)).length;
+  const pill = (n: number | null) => n === null ? null : <span className={`lx-pill ${n < 0 ? 'is-down' : 'is-up'}`}>{n < 0 ? <ArrowDown /> : <ArrowUp />}{change(n)}</span>;
+  const kpiCards = [
+    { key: 'hand', label: t('lxCashInHand'), Icon: Wallet, ...data.hand, currency: 'QAR', showChange: true, go: 'accounts' as CashSection },
+    { key: 'bank', label: t('banksLbl'), Icon: Landmark, ...data.banks, currency: 'QAR', showChange: false, go: 'accounts' as CashSection },
+    { key: 'loans', label: t('kpiLoansOut'), Icon: Coins, balance: data.loan.remaining, change: data.loan.change, trend: data.loan.trend, currency: data.loan.currency, showChange: true, go: 'loans' as CashSection },
+    { key: 'total', label: t('lxInHandTotal'), Icon: Layers, ...data.total, currency: 'QAR', showChange: false, go: 'accounts' as CashSection },
+  ];
+  const kindOf = (type: CashAccountType) => type === 'hand' ? 'cash' : type === 'bank' ? 'bank' : 'custody';
+
+  return <div className="cm-overview lx-root" dir={t.isRTL ? 'rtl' : 'ltr'}>
+    <header className="lx-hero">
+      <Skyline />
+      <div className="lx-hero-top">
+        <span className="lx-logo"><Layers /></span>
+        <div className="lx-title"><h1>{t('cashManagement')}</h1><p>{t('lxSubtitle')}</p></div>
+        <button type="button" className="lx-hero-btn" aria-label={t('cmSearch')} aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search /></button>
+      </div>
+      <div className="lx-hero-pills">
+        <label className="lx-hero-pill"><CalendarDays /><span>{dateLabel(window.start)} – {dateLabel(window.end)}</span><ChevronDown /><select aria-label={t('cmPeriod')} value={range} onChange={e => update({ range: e.target.value as typeof settings.range })}>{Object.entries(rangeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <span className="lx-hero-pill"><span className="lx-flag" aria-hidden="true" />QAR</span>
+      </div>
+    </header>
+
+    <section className="lx-kpis" aria-label={t('cashManagement')}>
+      {kpiCards.map(k => <button type="button" key={k.key} className={`lx-kpi lx-kpi-${k.key}`} onClick={() => onSection(k.go)}>
+        {k.key === 'hand' && <GoldLines />}
+        <span className="lx-kpi-head"><span className="lx-kpi-icon"><k.Icon /></span><span>{k.label}</span></span>
+        <strong>{fmtTotal(k.balance)} <small>{k.currency}</small></strong>
+        {k.showChange && pill(k.change)}
+        <Wave values={k.trend} />
+      </button>)}
+    </section>
+
+    <nav className="lx-tabs" aria-label={t('cashManagement')}>{tabs.map(({ id, label, Icon }) => <button key={id} type="button" className={section === id ? 'is-active' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => onSection(id)}><Icon />{label}</button>)}<button type="button" onClick={() => navigate('/settings')}><Settings />{t('settings')}</button></nav>
+
     {section === 'accounts' && <>
-      <CashQuickActions state={state} onSection={onSection} onAddAccount={onAddAccount} onAddCash={onAddCash} onTransfer={onTransfer} onCustody={onCustody} onNewLoan={onNewLoan} />
-      <div className="cm-workspace"><section className="cm-accounts-panel">
       {data.owed.length > 0 && <p className="cm-owed-total" role="status">{t('youOweAmount')} {data.owed.map(o => `${fmtTotal(o.amount)} ${o.currency}`).join(' · ')}</p>}
-      <div className="cm-accounts-toolbar"><h2><Layers size={18} />{clean(t('cashAccountsTab'))} ({data.rows.length + (data.loan.given > 0 ? 1 : 0)})</h2><div className="cm-view-toggle"><button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}><LayoutGrid size={14} />{t('cmCards')}</button><button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} />{t('cmList')}</button></div><button type="button" className="cm-filter cm-search-toggle" aria-label={t('cmSearch')} aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search size={16} /></button>{searchOpen && <><label className="cm-search"><Search size={15} /><input data-update-passive type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label={t('cmSearch')} placeholder={t('cmSearch')} /></label><button type="button" className={`cm-filter ${hasFilters ? 'is-active' : ''}`} onClick={() => setFiltersOpen(v => !v)} aria-expanded={filtersOpen} aria-label={t('cmFilter')}><Filter size={16} /></button></>}</div>
+      <div className="lx-acc-head">
+        <h2><Layers />{clean(t('cashAccountsTab'))} ({data.rows.length + (data.loan.given > 0 ? 1 : 0)})</h2>
+        <button type="button" className="lx-add" aria-label={t('cmQuickActions')} aria-expanded={quickOpen} onClick={() => setQuickOpen(v => !v)}><Plus /></button>
+        <div className="lx-toggle"><button type="button" aria-label={t('cmCards')} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><LayoutGrid /></button><button type="button" aria-label={t('cmList')} aria-pressed={view === 'list'} onClick={() => setView('list')}><List /></button></div>
+      </div>
+      {quickOpen && <CashQuickActions state={state} onSection={onSection} onAddAccount={onAddAccount} onAddCash={onAddCash} onTransfer={onTransfer} onCustody={onCustody} onNewLoan={onNewLoan} />}
+      {searchOpen && <div className="lx-search-row"><label className="cm-search"><Search size={15} /><input data-update-passive type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label={t('cmSearch')} placeholder={t('cmSearch')} /></label><button type="button" className={`cm-filter ${hasFilters ? 'is-active' : ''}`} onClick={() => setFiltersOpen(v => !v)} aria-expanded={filtersOpen} aria-label={t('cmFilter')}><Filter size={16} /></button></div>}
       {filtersOpen && <div className="cm-filters"><label>{t('cmAccountType')}<select data-update-passive value={type} onChange={e => setType(e.target.value)}><option value="all">{t('cmAllTypes')}</option>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>{t('currency')}<select data-update-passive value={currency} onChange={e => setCurrency(e.target.value)}><option value="all">{t('cmAllCurrencies')}</option>{[...new Set(data.rows.map(r => r.account.currency))].map(c => <option key={c}>{c}</option>)}</select></label><label>{t('cmStatus')}<select data-update-passive value={status} onChange={e => setStatus(e.target.value)}><option value="all">{t('cmAllStatuses')}</option><option value="active">{t('cv2Active')}</option><option value="inactive">{t('cv2Inactive')}</option></select></label></div>}
-      {!loaded && !data.rows.length ? <p className="cm-empty" role="status">{t('cmLoading')}</p> : !data.rows.length ? <div className="cm-empty"><Wallet size={25} /><h3>{t('noCashAccountsTitle')}</h3><p>{t('noCashAccountsDesc')}</p><button type="button" className="is-primary" onClick={onAddAccount}><Plus size={14} />{t('addFirstAccountBtn')}</button></div> : !visible.length ? <p className="cm-empty">{t('cmNoResults')}</p> : <div className={`ca-list ${view === 'list' ? 'cm-list-view' : ''}`}>{visible.map(row => {
-        const { account: a } = row; const Icon = TYPE_ICONS[a.type]; const tone = a.type === 'hand' ? 'brand' : a.type === 'bank' ? (data.rows.filter(r => r.account.type === 'bank').findIndex(r => r.account.id === a.id) % 2 ? 'purple' : 'blue') : 'purple';
+      {!loaded && !data.rows.length ? <p className="cm-empty" role="status">{t('cmLoading')}</p> : !data.rows.length ? <div className="cm-empty"><Wallet size={25} /><h3>{t('noCashAccountsTitle')}</h3><p>{t('noCashAccountsDesc')}</p><button type="button" className="is-primary" onClick={onAddAccount}><Plus size={14} />{t('addFirstAccountBtn')}</button></div> : !visible.length ? <p className="cm-empty">{t('cmNoResults')}</p> : <div className={`lx-accounts ${view === 'list' ? 'cm-list-view lx-list-view' : ''}`}>{visible.map(row => {
+        const { account: a } = row; const Icon = TYPE_ICONS[a.type]; const kind = kindOf(a.type);
         const share = row.share === null ? null : Math.max(0, Math.min(100, row.share));
-        return <article key={a.id} className={`ca-card cm-tone-${tone} ${a.status === 'inactive' ? 'is-inactive' : ''}`} aria-label={a.name}>
-          <button type="button" className="ca-main" aria-label={t('cmViewLedger')} onClick={() => onAccountAction(a, 'ledger')}>
-            <span className="ca-icon"><Icon /></span>
-            <span className="ca-id"><span className="ca-name">{a.name}</span><span className="ca-sub">{[typeLabels[a.type], a.bankName, a.branch].filter(Boolean).join(' · ')}{a.status === 'inactive' && <em className="ca-tag">{t('cv2Inactive')}</em>}</span></span>
-            <span className="ca-amount cm-balance"><strong className={row.balance < 0 ? 'cm-bad' : ''}>{fmtTotal(row.balance)} <small>{a.currency}</small></strong>{row.balance < 0 ? <small className="ca-change cm-bad">{t('youOweAmount')} {fmtTotal(Math.abs(row.balance))} {a.currency}</small> : row.change !== null && <small className={`ca-change ${row.change < 0 ? 'cm-bad' : 'cm-good'}`}>{row.change < 0 ? <ArrowDown /> : <ArrowUp />}{change(row.change)} <span>{t('cmLastMonth')}</span></small>}</span>
-            <ChevronRight className="ca-chev" aria-hidden="true" />
-          </button>
-          {share !== null && <div className="ca-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>}
-          <div className="ca-foot">
-            <span className="ca-meta"><span>{row.batches} {t('caBatches')}</span>{share !== null && <span>{t('cv2Share')} {Math.round(share)}%</span>}{row.movement !== 0 && <span className={row.movement < 0 ? 'cm-bad' : 'cm-good'}>{t('caLast24h')} {signed(row.movement)}</span>}</span>
-            <CashAccountActions account={a} balance={row.balance} canTransfer={(state.cashAccounts || []).filter(a => a.status === 'active').length > 1} onAction={onAccountAction} onStatement={exportStatement} />
+        return <article key={a.id} className={`lx-acc lx-acc-${kind} ${a.status === 'inactive' ? 'is-inactive' : ''}`} aria-label={a.name}>
+          {kind === 'cash' && <CoinsArt />}{kind === 'custody' && <Shield />}
+          <div className="lx-acc-top">
+            <button type="button" className="lx-acc-open" aria-label={t('cmViewLedger')} onClick={() => onAccountAction(a, 'ledger')}>
+              <span className="lx-acc-icon"><Icon /></span>
+              <span className="lx-acc-id"><b>{a.name}</b><small>{[typeLabels[a.type], a.bankName && a.bankName !== a.name ? a.bankName : '', a.branch].filter(Boolean).join(' · ')}{a.status === 'inactive' && <em className="lx-tag">{t('cv2Inactive')}</em>}</small></span>
+            </button>
+            <CashAccountActions compact account={a} balance={row.balance} canTransfer={(state.cashAccounts || []).filter(a => a.status === 'active').length > 1} onAction={onAccountAction} onStatement={exportStatement} />
           </div>
+          <div className="lx-acc-amount cm-balance"><strong className={row.balance < 0 ? 'cm-bad' : ''}>{fmtTotal(row.balance)} <small>{a.currency}</small></strong>{row.balance < 0 ? <small className="lx-owe cm-bad">{t('youOweAmount')} {fmtTotal(Math.abs(row.balance))} {a.currency}</small> : kind !== 'bank' && pill(row.change)}</div>
+          {share !== null && <div className="lx-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>}
+          <p className="lx-acc-meta"><span>{row.batches} {t('caBatches')}</span>{share !== null && <span>{t('cv2Share')} {Math.round(share)}%</span>}</p>
         </article>;
       })}</div>}
-      {data.loan.given > 0 && !query && !hasFilters && <div className={`ca-list ca-loans ${view === 'list' ? 'cm-list-view' : ''}`}><article className="ca-card cm-tone-gold" aria-label={t('cmLoanPortfolio')}>
-        <button type="button" className="ca-main" aria-label={t('cashLoansTab')} onClick={() => onSection('loans')}>
-          <span className="ca-icon"><HandCoins /></span>
-          <span className="ca-id"><span className="ca-name">{t('cmLoanPortfolio')}</span><span className="ca-sub">{t('kpiLoansOut')}</span></span>
-          <span className="ca-amount"><strong>{fmtTotal(data.loan.remaining)} <small>{data.loan.currency}</small></strong>{data.loan.change !== null && <small className={`ca-change ${data.loan.change < 0 ? 'cm-bad' : 'cm-good'}`}>{data.loan.change < 0 ? <ArrowDown /> : <ArrowUp />}{change(data.loan.change)} <span>{t('cmLastMonth')}</span></small>}</span>
-          <ChevronRight className="ca-chev" aria-hidden="true" />
-        </button>
-        <div className="ca-bar" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, data.loan.percent))}%` }} /></div>
-        <div className="ca-foot"><span className="ca-meta"><span>{(state.customerLoans || []).filter(l => !(state.deletedLoanIds || []).includes(l.id) && l.currency === data.loan.currency && l.principal > (l.repayments || []).reduce((sum, r) => sum + r.amount, 0)).length} {t('cmActiveLoans')}</span><span>{t('kpiLoansRepaid')} {Math.round(data.loan.percent)}%</span></span></div>
-      </article></div>}
-      </section><CashInsights state={state} now={now} range={range} rangeLabel={rangeLabels[range]} onSection={onSection} /></div>
+      <div className="lx-duo">
+        {data.loan.given > 0 && !query && !hasFilters && <article className="lx-loan" aria-label={t('cmLoanPortfolio')}>
+          <GoldLines />
+          <button type="button" className="lx-loan-open" aria-label={t('cashLoansTab')} onClick={() => onSection('loans')}>
+            <span className="lx-loan-icon"><Coins /></span>
+            <span className="lx-loan-id"><b>{t('cmLoanPortfolio')}</b><small>{t('kpiLoansOut')}</small></span>
+          </button>
+          <div className="lx-loan-amount"><strong>{fmtTotal(data.loan.remaining)} <small>{data.loan.currency}</small></strong>{pill(data.loan.change)}</div>
+          <div className="lx-loan-foot">
+            <span><FileText /><span><b>{activeLoans}</b><small>{t('cmActiveLoans')}</small></span></span>
+            <span><span className="lx-ring" style={{ ['--p' as string]: `${Math.round(data.loan.percent)}` }} aria-hidden="true" /><span><b>{Math.round(data.loan.percent)}%</b><small>{t('kpiLoansRepaid')}</small></span></span>
+          </div>
+        </article>}
+        <CashFlowCard state={state} now={now} range={range} rangeLabel={rangeLabels[range]} />
+      </div>
+      {smsPanel}
+      <RecentActivityCard state={state} now={now} range={range} onSection={onSection} />
     </>}
   </div>;
 }
