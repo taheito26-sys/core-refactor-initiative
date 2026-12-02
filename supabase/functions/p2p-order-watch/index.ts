@@ -70,6 +70,7 @@ async function binanceOrders(apiKey: string, apiSecret: string, tradeType: "BUY"
 }
 
 let pushSecret: string | null = null;
+const pushText = (value: unknown) => value == null ? "" : String(value);
 async function sendPush(userId: string, alert: Any, order: AlertOrder, pushCount: number) {
   if (!pushSecret) {
     const { data } = await admin.from("push_dispatch_config").select("webhook_secret").eq("id", true).maybeSingle();
@@ -88,9 +89,19 @@ async function sendPush(userId: string, alert: Any, order: AlertOrder, pushCount
       data: {
         category: "p2p_order_alert",
         path: "/trading/orders",
+        title,
+        body,
         p2p_alert_id: alert.id,
         p2p_ack_token: alert.ack_token,
         order_number: order.order_number,
+        side: order.side,
+        amount: pushText(order.amount),
+        asset: pushText(order.asset),
+        fiat: pushText(order.fiat),
+        total: pushText(order.total),
+        counterparty: pushText(order.counterparty),
+        order_status: pushText(order.order_status),
+        reminder: pushCount > 0 ? "1" : "0",
         functions_url: `${SUPABASE_URL}/functions/v1`,
       },
     }),

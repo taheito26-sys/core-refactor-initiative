@@ -2,4 +2,28 @@
 <resources>
     <string name="app_name">رصيد</string>
     <string name="title_activity_main">رصيد</string>
+
+    <string name="p2p_alert_channel_name">تنبيهات طلبات P2P</string>
+    <string name="p2p_alert_channel_description">تنبيهات صوتية بملء الشاشة لطلبات Binance P2P الجديدة</string>
+    <string name="p2p_alert_default_title">طلب Binance P2P جديد</string>
+    <string name="p2p_alert_default_body">افتح Binance للتعامل مع الطلب، ثم أكّد استلامه هنا.</string>
+    <string name="p2p_alert_kicker">طلب P2P جديد</string>
+    <string name="p2p_alert_buy">شراء</string>
+    <string name="p2p_alert_sell">بيع</string>
+    <string name="p2p_alert_total">الإجمالي</string>
+    <string name="p2p_alert_counterparty">الطرف الآخر</string>
+    <string name="p2p_alert_order">الطلب</string>
+    <string name="p2p_alert_ack">تم الاستلام</string>
+    <string name="p2p_alert_acknowledging">جارٍ تأكيد الاستلام…</string>
+    <string name="p2p_alert_open">فتح في Binance</string>
+    <string name="p2p_alert_stop">إيقاف التنبيه</string>
+    <string name="p2p_alert_dismiss">إغلاق</string>
+    <string name="p2p_alert_instruction">أكّد استلام الطلب لإيقاف التنبيه. يتكرر التذكير كل دقيقتين حتى تؤكد الاستلام.</string>
+    <string name="p2p_alert_alarm_stopped">تم إيقاف التنبيه. أكّد استلام الطلب عندما تكون جاهزاً.</string>
+    <string name="p2p_alert_ack_first">أكّد استلام الطلب أولاً.</string>
+    <string name="p2p_alert_error">تعذر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="p2p_alert_open_failed">تعذر فتح Binance.</string>
+    <string name="p2p_alert_test_title">تجربة: طلب P2P جديد</string>
+    <string name="p2p_alert_test_body">هكذا سيبدو التنبيه بملء الشاشة والصوت عند وصول طلب Binance P2P جديد.</string>
+    <string name="p2p_alert_test_instruction">هذه تجربة. أغلقها بعد رؤية التنبيه وسماع الصوت.</string>
 </resources>

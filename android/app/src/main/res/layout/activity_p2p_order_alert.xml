@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/p2p_alert_bg"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="32dp">
+
+        <ImageView
+            android:layout_width="88dp"
+            android:layout_height="88dp"
+            android:contentDescription="@string/p2p_alert_kicker"
+            android:src="@drawable/ic_p2p_alert" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:letterSpacing="0.12"
+            android:text="@string/p2p_alert_kicker"
+            android:textColor="@color/p2p_alert_accent"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/p2p_alert_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:textColor="@color/p2p_alert_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/p2p_alert_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:textColor="@color/p2p_alert_muted"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/p2p_alert_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@color/p2p_alert_card"
+            android:lineSpacingExtra="8dp"
+            android:padding="18dp"
+            android:textColor="@color/p2p_alert_text"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/p2p_alert_instruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/p2p_alert_instruction"
+            android:textColor="@color/p2p_alert_muted"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/p2p_alert_ack"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="22dp"
+            android:backgroundTint="@color/p2p_alert_green"
+            android:text="@string/p2p_alert_ack"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/p2p_alert_open"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="@color/p2p_alert_card"
+            android:text="@string/p2p_alert_open"
+            android:textAllCaps="false"
+            android:textColor="@color/p2p_alert_accent"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/p2p_alert_stop"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:text="@string/p2p_alert_stop"
+            android:textAllCaps="false"
+            android:textColor="@color/p2p_alert_muted"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/p2p_alert_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:textColor="@color/p2p_alert_red"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

@@ -2,8 +2,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { getNativePlugin, isAndroid } from '@/platform/runtime';
 
 export const NATIVE_PUSH_TOKEN_KEY = 'push_device_token';
-/** Must match the channel id in the FCM payload and the raw sound resource. */
-export const P2P_ALARM_CHANNEL_ID = 'p2p_alerts_v1';
+/** Must match P2POrderNotifier.CHANNEL_ID and the raw sound resource. */
+export const P2P_ALARM_CHANNEL_ID = 'p2p_alerts_v2';
 export const P2P_ALARM_SOUND = 'p2p_alarm';
 
 type AlarmChannelPlugin = {

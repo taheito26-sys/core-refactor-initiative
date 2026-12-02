@@ -35,7 +35,7 @@ const APNS_BUNDLE_ID = Deno.env.get('APNS_BUNDLE_ID') ?? 'com.taheito26sys.corer
 const APNS_USE_SANDBOX = (Deno.env.get('APNS_USE_SANDBOX') ?? '').toLowerCase() === 'true';
 const APNS_CONFIGURED = Boolean(APNS_KEY_ID && APNS_TEAM_ID && APNS_PRIVATE_KEY);
 /** Must match ensureNativeP2PAlarmChannel() and res/raw/p2p_alarm.wav. */
-const P2P_ALARM_CHANNEL_ID = 'p2p_alerts_v1';
+const P2P_ALARM_CHANNEL_ID = 'p2p_alerts_v2';
 const P2P_ALARM_SOUND = 'p2p_alarm';
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -386,30 +386,41 @@ async function sendFcm(
 
   for (const { token, platform } of tokens) {
     const p2pAlarm = data.category === 'p2p_order_alert';
-    const message: Record<string, unknown> = {
-      token,
-      notification: { title, body },
-      data,
-      android: {
-        priority: 'high',
-        notification: {
-          channel_id: p2pAlarm ? P2P_ALARM_CHANNEL_ID : 'default',
-          sound: p2pAlarm ? P2P_ALARM_SOUND : 'default',
-          ...(p2pAlarm ? {
-            default_vibrate_timings: true,
-            notification_priority: 'PRIORITY_MAX',
-            visibility: 'PUBLIC',
-          } : {}),
+    let message: Record<string, unknown>;
+    if (p2pAlarm && platform === 'android') {
+      // A notification payload would be drawn by Android before the app sees
+      // it, which cannot carry a full-screen intent. Data-only lets
+      // RaseedMessagingService build the full-screen acknowledgment alert.
+      message = {
+        token,
+        data: { ...data, title, body },
+        android: { priority: 'high', ttl: '300s' },
+      };
+    } else {
+      message = {
+        token,
+        notification: { title, body },
+        data,
+        android: {
+          priority: 'high',
+          notification: {
+            channel_id: p2pAlarm ? P2P_ALARM_CHANNEL_ID : 'default',
+            sound: p2pAlarm ? P2P_ALARM_SOUND : 'default',
+            ...(p2pAlarm ? {
+              default_vibrate_timings: true,
+              notification_priority: 'PRIORITY_MAX',
+              visibility: 'PUBLIC',
+            } : {}),
+          },
         },
-      },
-      apns: {
-        headers: { 'apns-priority': '10' },
-        payload: { aps: { sound: 'default', badge: Math.max(1, badge), 'content-available': 1 } },
-      },
-    };
-
-    if (platform === 'ios') delete message.android;
-    if (platform === 'android') delete message.apns;
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default', badge: Math.max(1, badge), 'content-available': 1 } },
+        },
+      };
+      if (platform === 'ios') delete message.android;
+      if (platform === 'android') delete message.apns;
+    }
 
     try {
       const res = await fetch(url, {

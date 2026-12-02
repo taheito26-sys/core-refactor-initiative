@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="p2p_alert_bg">#0B0F19</color>
+    <color name="p2p_alert_card">#151B2B</color>
+    <color name="p2p_alert_accent">#F59E0B</color>
+    <color name="p2p_alert_red">#DC2626</color>
+    <color name="p2p_alert_green">#16A34A</color>
+    <color name="p2p_alert_text">#F8FAFC</color>
+    <color name="p2p_alert_muted">#94A3B8</color>
+</resources>

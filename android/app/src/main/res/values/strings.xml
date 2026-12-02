@@ -4,4 +4,28 @@
     <string name="title_activity_main">Raseed</string>
     <string name="package_name">com.taheito26sys.corerefactorinitiative</string>
     <string name="custom_url_scheme">com.taheito26sys.corerefactorinitiative</string>
+
+    <string name="p2p_alert_channel_name">P2P order alerts</string>
+    <string name="p2p_alert_channel_description">Full-screen, loud alerts for new Binance P2P orders</string>
+    <string name="p2p_alert_default_title">New Binance P2P order</string>
+    <string name="p2p_alert_default_body">Open Binance to handle the order, then acknowledge it here.</string>
+    <string name="p2p_alert_kicker">NEW P2P ORDER</string>
+    <string name="p2p_alert_buy">BUY</string>
+    <string name="p2p_alert_sell">SELL</string>
+    <string name="p2p_alert_total">Total</string>
+    <string name="p2p_alert_counterparty">Counterparty</string>
+    <string name="p2p_alert_order">Order</string>
+    <string name="p2p_alert_ack">Acknowledge</string>
+    <string name="p2p_alert_acknowledging">Acknowledging…</string>
+    <string name="p2p_alert_open">Open in Binance</string>
+    <string name="p2p_alert_stop">Stop alarm</string>
+    <string name="p2p_alert_dismiss">Dismiss</string>
+    <string name="p2p_alert_instruction">Acknowledge the order to stop the alarm. Reminders repeat every 2 minutes until you acknowledge.</string>
+    <string name="p2p_alert_alarm_stopped">Alarm stopped. Acknowledge the order when you are ready.</string>
+    <string name="p2p_alert_ack_first">Acknowledge the order first.</string>
+    <string name="p2p_alert_error">Could not reach the server. Check your connection and try again.</string>
+    <string name="p2p_alert_open_failed">Could not open Binance.</string>
+    <string name="p2p_alert_test_title">Test: new P2P order</string>
+    <string name="p2p_alert_test_body">This is the full-screen alert and alarm a new Binance P2P order will trigger.</string>
+    <string name="p2p_alert_test_instruction">This is a test. Dismiss it when you have seen and heard the alert.</string>
 </resources>

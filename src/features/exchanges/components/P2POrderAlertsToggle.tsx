@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, Music, Play, Square } from 'lucide-react';
+import { AlertTriangle, BellRing, Music, Play, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
+import {
+  getNativeP2PAlertPermissions,
+  requestNativeP2PFullScreenPermission,
+  requestNativeP2POverlayPermission,
+  testNativeP2PAlert,
+  type P2PAlertPermissions,
+} from '@/lib/native-p2p-alert';
+import { isAndroid } from '@/platform/runtime';
 import { useExchangeCredentials } from '../hooks/useExchangeCredentials';
 import { useP2POrderWatch, useSetP2POrderWatch } from '../hooks/useP2POrderAlerts';
 import { p2pWatchHealth } from '../p2p-order-alerts';
@@ -20,6 +28,7 @@ export function P2POrderAlertsToggle() {
   const [now, setNow] = useState(() => Date.now());
   const [soundName, setSoundName] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  const [nativePermissions, setNativePermissions] = useState<P2PAlertPermissions | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useAlarm(testing);
 
@@ -52,6 +61,27 @@ export function P2POrderAlertsToggle() {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!watch?.enabled || !isAndroid()) {
+      setNativePermissions(null);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      const next = await getNativeP2PAlertPermissions();
+      if (active) setNativePermissions(next);
+    };
+    void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [watch?.enabled]);
 
   const hasBinance = (creds ?? []).some((c) => c.exchange === 'binance');
   if (!hasBinance && !watch?.enabled) return null;
@@ -100,6 +130,39 @@ export function P2POrderAlertsToggle() {
     </div>
     {watch?.enabled && (
       <div className="flex flex-wrap items-center gap-2 text-xs">
+        {isAndroid() && nativePermissions
+          && (!nativePermissions.overlay || !nativePermissions.fullScreenIntent) && (
+          <div className="w-full rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{t('p2pFullScreenBlocked')}</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {!nativePermissions.overlay && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 border-amber-400 bg-white px-2 text-xs text-amber-900"
+                      onClick={() => void requestNativeP2POverlayPermission()}
+                    >
+                      {t('p2pFullScreenOverlay')}
+                    </Button>
+                  )}
+                  {!nativePermissions.fullScreenIntent && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 border-amber-400 bg-white px-2 text-xs text-amber-900"
+                      onClick={() => void requestNativeP2PFullScreenPermission()}
+                    >
+                      {t('p2pFullScreenAllow')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         <Music className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-muted-foreground">
           {t('p2pAlarmSound')}: {soundName ?? t('p2pAlarmDefault')}
@@ -127,12 +190,18 @@ export function P2POrderAlertsToggle() {
           variant="outline"
           className="h-7 px-2 text-xs"
           onClick={() => {
+            if (isAndroid()) {
+              void testNativeP2PAlert().then((ok) => {
+                if (!ok) toast.error(t('p2pAlarmTestFailed'));
+              });
+              return;
+            }
             if (!testing) void unlockP2PAlarmAudio();
             setTesting((v) => !v);
           }}
         >
-          {testing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {testing ? t('p2pAlarmStop') : t('p2pAlarmTest')}
+          {!isAndroid() && testing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+          {!isAndroid() && testing ? t('p2pAlarmStop') : t('p2pAlarmTest')}
         </Button>
       </div>
     )}
