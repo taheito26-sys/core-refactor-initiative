@@ -1,4 +1,5 @@
 import { registeredOrderAmount } from '../order-coverage';
+import { qarImportPrice } from '@/features/exchanges/tracker-import';
 import { summarizeTransferSelection } from '../transfer-selection';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -427,7 +428,7 @@ export function ExchangeInbox({
                     orderTotalUSDT: f.amount,
                     ts: f.order_time ? new Date(f.order_time).getTime() : Date.now(),
                     assigneeName: isPartial ? undefined : (f.counterparty ?? undefined),
-                    priceFiat: needsQarRate ? 0 : f.price,
+                    priceFiat: needsQarRate ? 0 : qarImportPrice(f),
                     needsQarRate,
                     ...(needsQarRate
                       // f.total is the fiat amount the exchange itself reported for this

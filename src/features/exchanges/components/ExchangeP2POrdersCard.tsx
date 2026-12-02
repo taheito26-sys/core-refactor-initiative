@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useExchangeP2POrders } from '../hooks/useExchangeP2POrders';
 import { useExchangeOrderLinks, sumLinkedAmount } from '../hooks/useExchangeOrderLinks';
 import { EXCHANGE_LABELS } from '../types';
-import { stashTrackerImportPrefill } from '../tracker-import';
+import { stashTrackerImportPrefill, qarImportPrice } from '../tracker-import';
 
 /** Amounts within this margin of each other are treated as fully matched (floating-point/rounding noise from the exchange). */
 const AMOUNT_EPSILON = 0.01;
@@ -47,7 +47,7 @@ export function ExchangeP2POrdersCard() {
       // A split continuation is going to a different customer, so the
       // original counterparty name is no longer a safe default.
       assigneeName: amountOverride == null ? (order.counterparty ?? undefined) : undefined,
-      priceFiat: needsQarRate ? 0 : order.price,
+      priceFiat: needsQarRate ? 0 : qarImportPrice(order),
       needsQarRate,
       ...(needsQarRate
         // order.total is the fiat amount Binance itself reported for this order —

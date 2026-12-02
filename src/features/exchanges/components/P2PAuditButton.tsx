@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, SearchCheck } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { extractImportedReference } from '@/features/exchanges/tracker-import';
+import { extractImportedReference, qarImportPrice } from '@/features/exchanges/tracker-import';
 import type { TrackerState } from '@/lib/tracker-helpers';
 import { useExchangeP2POrders } from '../hooks/useExchangeP2POrders';
 import { useExchangeOrderLinks } from '../hooks/useExchangeOrderLinks';
@@ -99,7 +99,7 @@ export function P2PAuditButton({
         orderTotalUSDT: Number(o.amount),
         ts: r.ts || Date.now(),
         assigneeName: isPartial ? undefined : (o.counterparty ?? undefined),
-        priceFiat: needsQarRate ? 0 : Number(o.price),
+        priceFiat: needsQarRate ? 0 : qarImportPrice(o),
         needsQarRate,
         ...(needsQarRate ? { originalFiat: o.fiat, originalPriceFiat: Number(o.price), originalTotalFiat: Number(o.total) } : {}),
       };

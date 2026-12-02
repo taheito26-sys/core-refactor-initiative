@@ -21,6 +21,23 @@ export interface TrackerImportPrefill {
   originalTotalFiat?: number;
 }
 
+/**
+ * QAR per USDT to prefill for a P2P order settled in QAR. On a Binance SELL the
+ * stored quantity is everything that left the wallet (the sold amount plus the
+ * exchange commission) while the buyer paid only for the sold amount, so the
+ * listed price times that quantity overstates what reached the bank. The
+ * exchange's own fiat total is what was actually received; dividing it by the
+ * quantity keeps the full USDT leaving stock and the sale total equal to that
+ * receipt. A BUY is already stored at total / net quantity.
+ */
+export function qarImportPrice(order: { side: 'buy' | 'sell'; price: number | string; total: number | string; amount: number | string }): number {
+  const price = Number(order.price) || 0;
+  const total = Number(order.total) || 0;
+  const amount = Number(order.amount) || 0;
+  if (order.side !== 'sell' || !(total > 0) || !(amount > 0)) return price;
+  return Math.round((total / amount) * 1e8) / 1e8;
+}
+
 export function stashTrackerImportPrefill(prefill: TrackerImportPrefill) {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(prefill));
 }
