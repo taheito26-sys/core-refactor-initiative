@@ -30,3 +30,18 @@ describe('parseAndroidRelease', () => {
     expect(parseAndroidRelease({ android: { ...valid.android, versionName: '  ' } })).toBeNull();
   });
 });
+
+describe('Raseed Lite updates', () => {
+  const manifest = {
+    android: { versionCode: 14, versionName: '2.3', apkUrl: 'https://example.com/raseed-v2.3-debug.apk' },
+    android_lite: { versionCode: 14, versionName: '2.3', apkUrl: 'https://example.com/raseed-v2.3-lite.apk' },
+  };
+  it('a Lite install is offered only the Lite APK, never the SMS-reading one', () => {
+    expect(parseAndroidRelease(manifest, 'lite')?.apkUrl).toContain('-lite.apk');
+    expect(parseAndroidRelease({ android: manifest.android }, 'lite')).toBeNull();
+  });
+  it('the full app keeps getting the full APK', () => {
+    expect(parseAndroidRelease(manifest)?.apkUrl).toContain('-debug.apk');
+    expect(parseAndroidRelease(manifest, 'full')?.apkUrl).toContain('-debug.apk');
+  });
+});

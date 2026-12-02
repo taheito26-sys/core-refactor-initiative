@@ -4,6 +4,8 @@ export interface NativeAppVersion {
   versionCode: number;
   versionName: string;
   packageName: string;
+  /** 'lite' for Raseed Lite (built without SMS permissions); absent on APKs older than 2.3. */
+  variant?: 'full' | 'lite';
 }
 
 export interface AndroidRelease {
@@ -68,9 +70,12 @@ export function isAndroidApp(): boolean {
 const DEFAULT_MANIFEST_URL = 'https://qtrp2ptracker.vercel.app/app-version.json';
 
 /** Validate the hosted manifest so a malformed or insecure URL is never downloaded. */
-export function parseAndroidRelease(value: unknown): AndroidRelease | null {
+export function parseAndroidRelease(value: unknown, variant: 'full' | 'lite' = 'full'): AndroidRelease | null {
   if (!value || typeof value !== 'object') return null;
-  const android = (value as { android?: unknown }).android;
+  // Lite updates only to Lite: the full APK can read SMS, which Play Protect blocks on a friend's phone.
+  const android = variant === 'lite'
+    ? (value as { android_lite?: unknown }).android_lite
+    : (value as { android?: unknown }).android;
   if (!android || typeof android !== 'object') return null;
   const raw = android as Record<string, unknown>;
   const versionCode = Number(raw.versionCode);
@@ -87,7 +92,7 @@ export function parseAndroidRelease(value: unknown): AndroidRelease | null {
   };
 }
 
-export async function fetchAndroidRelease(): Promise<AndroidRelease | null> {
+export async function fetchAndroidRelease(variant: 'full' | 'lite' = 'full'): Promise<AndroidRelease | null> {
   const configured = import.meta.env.VITE_APP_UPDATE_URL;
   const manifestUrl = typeof configured === 'string' && configured.trim()
     ? configured.trim()
@@ -100,7 +105,7 @@ export async function fetchAndroidRelease(): Promise<AndroidRelease | null> {
       signal: controller.signal,
     });
     if (!response.ok) return null;
-    return parseAndroidRelease(await response.json());
+    return parseAndroidRelease(await response.json(), variant);
   } finally {
     window.clearTimeout(timeout);
   }

@@ -29,13 +29,15 @@ export default defineConfig(({ mode }) => {
   // The Android app checks this manifest from the deployed site. Only publish
   // an APK block when the file matches the Gradle version, so a half-finished
   // local build can never advertise a version it does not host.
-  const androidRelease = (() => {
+  // Raseed Lite (no SMS permissions, for friends) is published beside the
+  // full APK as raseed-v<version>-lite.apk and updates only to Lite.
+  const androidRelease = (variant: "debug" | "lite" = "debug") => {
     try {
       const gradle = readFileSync(path.resolve(__dirname, "android/app/build.gradle"), "utf8");
       const versionCode = Number(/versionCode\s+(\d+)/.exec(gradle)?.[1] || 0);
       const versionName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1] || "";
       if (!versionCode || !versionName) return undefined;
-      const fileName = `raseed-v${versionName}-debug.apk`;
+      const fileName = `raseed-v${versionName}-${variant}.apk`;
       const apkPath = path.resolve(__dirname, "downloads", fileName);
       if (!existsSync(apkPath)) return undefined;
       const apk = readFileSync(apkPath);
@@ -49,7 +51,7 @@ export default defineConfig(({ mode }) => {
     } catch {
       return undefined;
     }
-  })();
+  };
 
   return {
     define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
@@ -73,7 +75,7 @@ export default defineConfig(({ mode }) => {
           chunk.imports.forEach(visit);
         };
         for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
-        this.emitFile({ type: 'asset', fileName: 'app-version.json', source: JSON.stringify({ buildId, android: androidRelease }) });
+        this.emitFile({ type: 'asset', fileName: 'app-version.json', source: JSON.stringify({ buildId, android: androidRelease(), android_lite: androidRelease("lite") }) });
       } },
       react(),
       !disablePwaBuild &&

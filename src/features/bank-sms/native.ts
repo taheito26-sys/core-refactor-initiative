@@ -1,4 +1,4 @@
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { isAndroid } from '@/platform/runtime';
 import type { RawSms } from './parser';
 import { normalizeSender } from './links';
@@ -16,8 +16,8 @@ interface SmsBalancePlugin {
 
 const plugin = registerPlugin<SmsBalancePlugin>('SmsBalance');
 
-/** SMS reading exists only in the Android shell. */
-export const isSmsBalanceSupported = (): boolean => isAndroid();
+/** SMS reading exists only in the full Android app; Raseed Lite is built without it. */
+export const isSmsBalanceSupported = (): boolean => isAndroid() && Capacitor.isPluginAvailable('SmsBalance');
 
 export async function getSmsPermission(): Promise<SmsPermissionState> {
   return (await plugin.checkPermissions()).sms;

@@ -100,6 +100,7 @@ public class AppUpdaterPlugin extends Plugin {
             result.put("versionCode", code);
             result.put("versionName", info.versionName == null ? "" : info.versionName);
             result.put("packageName", getContext().getPackageName());
+            result.put("variant", AppVariant.name(getContext()));
             call.resolve(result);
         } catch (PackageManager.NameNotFoundException e) {
             call.reject("Could not read the installed app version", e);

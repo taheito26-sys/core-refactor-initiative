@@ -7,8 +7,8 @@ android {
         applicationId "com.taheito26sys.corerefactorinitiative"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 13
-        versionName "2.2"
+        versionCode 14
+        versionName "2.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,6 +20,13 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        // Raseed Lite (./gradlew assembleLite): the debug build without SMS
+        // reading (src/lite/AndroidManifest.xml), so Play Protect lets friends
+        // install it. Same key and package; it updates only to newer Lite APKs.
+        lite {
+            initWith debug
+            matchingFallbacks = ['debug']
         }
     }
 }

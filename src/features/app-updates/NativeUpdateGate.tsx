@@ -42,7 +42,7 @@ export function NativeUpdateGate() {
           setPhase('ready');
           return;
         }
-        const available = await fetchAndroidRelease();
+        const available = await fetchAndroidRelease(version.variant === 'lite' ? 'lite' : 'full');
         if (!alive || !available || available.versionCode <= version.versionCode) return;
         setRelease(available);
         setPhase('available');

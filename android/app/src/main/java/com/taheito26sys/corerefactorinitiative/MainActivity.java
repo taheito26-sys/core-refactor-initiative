@@ -11,7 +11,8 @@ public class MainActivity extends BridgeActivity {
         // builds the Capacitor bridge, and a plugin added afterwards is never
         // loaded (which left the in-app updater silently dead in 1.5 to 1.8).
         registerPlugin(PrivacyShieldPlugin.class);
-        registerPlugin(SmsBalancePlugin.class);
+        // Raseed Lite has no SMS permissions, so the SMS plugin is not offered there.
+        if (AppVariant.canReadSms(this)) registerPlugin(SmsBalancePlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(P2PAlertPlugin.class);
         super.onCreate(savedInstanceState);
