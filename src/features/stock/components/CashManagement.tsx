@@ -51,7 +51,8 @@ import { avatarTone, initialOf } from '@/features/orders/v2/orders-v2-model';
 import { useCashDesign, usesNewLayout } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
 import { BankSmsBalancesPanel, type SmsLinkTarget } from '@/features/bank-sms/BankSmsBalancesPanel';
-import { officialBankName, planSmsReconciliation } from '@/features/bank-sms/links';
+import { isSmsReconcileEntry, officialBankName, planSmsReconciliation, SMS_LINK_RULE } from '@/features/bank-sms/links';
+import { isSmsBalanceSupported } from '@/features/bank-sms/native';
 import type { ParsedBalance } from '@/features/bank-sms/parser';
 
 interface PublicStatementLink {
@@ -3224,6 +3225,18 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
       applyState({ ...state, cashAccounts: renamed });
       return;
     }
+    // Links made before card messages were told apart may have followed a
+    // card balance. Drop the adjustments SMS reconciliation wrote for them and
+    // reconcile once more from the bank account's own newest balance.
+    // Only a device that can read the SMS may do this; it rebuilds the balance right after.
+    const stale = isSmsBalanceSupported() ? accounts.filter(a => a.smsLink && (a.smsLink.rule ?? 1) < SMS_LINK_RULE) : [];
+    if (stale.length) {
+      const ids = new Set(stale.map(a => a.id));
+      const nextLedger = ledger.filter(e => !(ids.has(e.accountId) && isSmsReconcileEntry(e, e.accountId)));
+      const nextAccounts = accounts.map(a => ids.has(a.id) ? { ...a, smsLink: { ...a.smsLink!, rule: SMS_LINK_RULE, appliedSmsAt: undefined } } : a);
+      applyState({ ...state, cashAccounts: nextAccounts, cashLedger: nextLedger, cashQAR: deriveCashQAR(nextAccounts, nextLedger) });
+      return;
+    }
     if (!smsBalances.length) return;
     const plans = planSmsReconciliation(accounts, ledger, smsBalances, Date.now());
     if (!plans.length) return;
@@ -3238,7 +3251,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   }, [smsBalances, cloudLoaded, accounts, ledger, state, applyState]);
 
   const linkSmsAccount = (sms: ParsedBalance, target: SmsLinkTarget) => {
-    const link = { sender: sms.sender, last4: '', currency: sms.currency };
+    const link = { sender: sms.sender, last4: '', currency: sms.currency, rule: SMS_LINK_RULE };
     if (target.kind === 'new') {
       const name = officialBankName(sms.sender);
       const account: CashAccount = {

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { decodeSmsLink, encodeSmsLink, officialBankName, planSmsReconciliation, unlinkedCandidates, upgradeSmsKey, type SmsLink } from '@/features/bank-sms/links';
 import { accountToRow, rowToAccount } from '@/lib/cash-sync';
 import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
-import type { ParsedBalance } from '@/features/bank-sms/parser';
+import { parseBalanceSms, type ParsedBalance } from '@/features/bank-sms/parser';
+import { applySmsBatch } from '@/features/bank-sms/cache';
 
 const link: SmsLink = { sender: 'AL-RAYAN', last4: '6719', currency: 'QAR' };
 const bank = (over: Partial<CashAccount> = {}): CashAccount => ({ id: 'b1', name: 'Rayan', type: 'bank', currency: 'QAR', status: 'active', createdAt: 1, smsLink: link, ...over });
@@ -87,5 +88,27 @@ describe('one bank, one balance', () => {
     expect(officialBankName('DukhanBank')).toBe('Dukhan Bank');
     expect(officialBankName('QNB')).toBe('QNB');
     expect(officialBankName('Some-Bank')).toBe('Some Bank');
+  });
+});
+
+describe('bank account balance, not card balance', () => {
+  const account = { address: 'AL-RAYAN', date: 100, body: 'Dear Customer, An amount of QAR 15000.00 was Credited to your Savings Account *******838100 as FAWRAN Payment from NAYEF Ref: 2612021134584903 on Wed 02/12/2026 at 11.35.10. Available Balance QAR 28150.60.' };
+  const card = { address: 'AL-RAYAN', date: 200, body: 'Dear Customer, Your Card xxxxxxxxxxxx5432 has been used for EGP 99 for Purchase at Talabat Pro Cairo EG on 02/12/2026 at 12:15:34. Available Balance: QAR  10.34.' };
+
+  it('tells a card purchase from an account credit', () => {
+    expect(parseBalanceSms(account)).toMatchObject({ kind: 'account', balance: 28150.6 });
+    expect(parseBalanceSms(card)).toMatchObject({ kind: 'card', balance: 10.34 });
+  });
+
+  it('keeps the account balance even when a card SMS arrives later', () => {
+    const cache = applySmsBatch({}, [account, card]);
+    expect(Object.values(cache).map(e => e.balance)).toEqual([28150.6]);
+    const [plan] = planSmsReconciliation([bank()], [], [parseBalanceSms(account)!, parseBalanceSms(card)!], 500);
+    expect(plan.entry).toMatchObject({ direction: 'in', amount: 28150.6 });
+    expect(plan.appliedSmsAt).toBe(100);
+  });
+
+  it('keeps the rule version through the notes column', () => {
+    expect(decodeSmsLink(encodeSmsLink(null, { ...link, rule: 2, appliedSmsAt: 5 })).link).toMatchObject({ rule: 2, appliedSmsAt: 5 });
   });
 });

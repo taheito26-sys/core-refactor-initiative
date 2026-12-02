@@ -13,7 +13,9 @@ export interface BankBalanceEntry extends ParsedBalance {
 
 export type BankBalanceCache = Record<string, BankBalanceEntry>;
 
-const STORAGE_KEY = 'bank-sms-balance-cache:v1';
+// v2: card messages are no longer cached as the bank balance; the v1 cache
+// may hold a card balance as a bank's newest, so it is rebuilt from the inbox.
+const STORAGE_KEY = 'bank-sms-balance-cache:v2';
 
 /** One entry per bank and currency; the newest SMS is that bank's balance. */
 export function balanceKey(p: Pick<ParsedBalance, 'sender' | 'currency'>): string {
@@ -32,7 +34,7 @@ export function applySmsBatch(cache: BankBalanceCache, messages: RawSms[], now =
   let next = cache;
   for (const sms of messages) {
     const parsed = parseBalanceSms(sms);
-    if (parsed) next = applyBalance(next, parsed, now);
+    if (parsed && parsed.kind !== 'card') next = applyBalance(next, parsed, now);
   }
   return next;
 }

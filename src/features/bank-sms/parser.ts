@@ -16,6 +16,12 @@ export interface ParsedBalance {
   currency: string;
   balance: number;
   smsTimestamp: number;
+  /**
+   * What the balance belongs to. A bank also texts card purchases ("Your Card
+   * xxxx5432 has been used … Available Balance QAR 10.34"); that balance is the
+   * card's, not the bank account's, so only 'account' messages may drive it.
+   */
+  kind?: 'account' | 'card';
 }
 
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
@@ -74,6 +80,17 @@ export function senderLabel(address: string): string {
   return (address || '').trim().replace(/\s+/g, '');
 }
 
+const CARD_RE = /\b(?:credit\s+|debit\s+|prepaid\s+)?card\b|بطاقة|بطاقتك/i;
+const ACCOUNT_RE = /\b(?:account|a\/c|acct)\b|حساب/i;
+
+/** A message is about a card when the card is named before any account (or no account is named at all). */
+export function messageKind(body: string): 'account' | 'card' {
+  const card = CARD_RE.exec(body);
+  if (!card) return 'account';
+  const account = ACCOUNT_RE.exec(body);
+  return account && account.index < card.index ? 'account' : 'card';
+}
+
 export function parseBalanceSms(sms: RawSms): ParsedBalance | null {
   const body = normalizeDigits(sms.body || '');
   if (!body || OTP_RE.test(body)) return null;
@@ -95,6 +112,7 @@ export function parseBalanceSms(sms: RawSms): ParsedBalance | null {
   const negative = Boolean(minus) || /^dr$/i.test(trailing || '');
 
   return {
+    kind: messageKind(body),
     sender: senderLabel(sms.address),
     last4: extractLast4(body),
     currency,

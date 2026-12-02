@@ -14,6 +14,19 @@ export interface SmsLink {
   currency: string;
   /** Timestamp of the newest SMS already applied to the account balance. */
   appliedSmsAt?: number;
+  /**
+   * Version of the balance rule the link was last reconciled under. Rule 2
+   * ignores card messages; a link from before it may have followed a card
+   * balance and is reconciled again from scratch (SMS_LINK_RULE).
+   */
+  rule?: number;
+}
+
+export const SMS_LINK_RULE = 2;
+
+/** Ledger entries written by SMS reconciliation for one account. */
+export function isSmsReconcileEntry(entry: { id: string; accountId: string }, accountId: string): boolean {
+  return entry.accountId === accountId && entry.id.startsWith(`sms-${accountId}-`);
 }
 
 /**
@@ -82,6 +95,7 @@ export function decodeSmsLink(notes: string | null | undefined): { notes: string
       last4: typeof value.last4 === 'string' ? value.last4 : '',
       currency: value.currency,
       ...(Number.isFinite(value.appliedSmsAt) ? { appliedSmsAt: Number(value.appliedSmsAt) } : {}),
+      ...(Number.isFinite(value.rule) ? { rule: Number(value.rule) } : {}),
     };
     return { notes: rest, link };
   } catch {
@@ -110,6 +124,7 @@ export function planSmsReconciliation(
 ): SmsReconciliation[] {
   const latest = new Map<string, ParsedBalance>();
   for (const b of balances) {
+    if (b.kind === 'card') continue;
     const key = smsLinkKey(b);
     const seen = latest.get(key);
     if (!seen || b.smsTimestamp > seen.smsTimestamp) latest.set(key, b);
@@ -149,6 +164,7 @@ export function unlinkedCandidates(
   const skip = new Set(ignored);
   const latest = new Map<string, ParsedBalance>();
   for (const c of candidates) {
+    if (c.kind === 'card') continue;
     const key = smsLinkKey(c);
     if (linked.has(key) || skip.has(key) || !c.currency) continue;
     const seen = latest.get(key);
