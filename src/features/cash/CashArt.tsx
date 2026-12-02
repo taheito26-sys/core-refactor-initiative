@@ -19,15 +19,11 @@ const TOWERS: Array<[number, number, number, 'flat' | 'spire' | 'dome' | 'slant'
 export function Skyline() {
   const id = useId().replace(/:/g, '');
   return (
-    <svg className="lx-skyline" viewBox="0 0 360 140" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <svg className="lx-skyline" viewBox="0 0 360 122" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
       <defs>
         <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--lx-tower-top)" />
           <stop offset="1" stopColor="var(--lx-tower-bottom)" />
-        </linearGradient>
-        <linearGradient id={`${id}w`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--lx-gold-soft)" stopOpacity=".35" />
-          <stop offset="1" stopColor="var(--lx-gold-soft)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {TOWERS.map(([x, w, h, roof]) => {
@@ -48,8 +44,6 @@ export function Skyline() {
           </g>
         );
       })}
-      <rect x="0" y="120" width="360" height="20" fill={`url(#${id}w)`} />
-      {TOWERS.filter((_, i) => i % 2 === 0).map(([x, w]) => <rect key={`r${x}`} x={x + w / 3} y="122" width={w / 3} height="10" fill="var(--lx-gold-soft)" opacity=".18" />)}
     </svg>
   );
 }

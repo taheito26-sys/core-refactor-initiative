@@ -31,6 +31,22 @@
   --lx-tower-bottom: #0f1d36;
   --lx-window: #f3dfa4;
   --lx-phone-edge: #3a557f;
+  /* One side gutter for every row of cards. */
+  --lx-gutter: calc(12 * var(--u));
+}
+
+/* ─── Edge to edge ───
+   On phones the page fills the screen: the app shell's frame and the Cash
+   page's own padding are removed, so the hero touches both edges and the
+   light background runs to the bottom. On wider screens the page keeps the
+   shell's margins and gets rounded corners. */
+.app-content-scroll:has(.lx-root) { background: #eef2f8; }
+.tracker-root.cash-page-reference:has(.lx-root) { padding: 0 !important; background: transparent; }
+@media (max-width: 767px) {
+  .app-page-shell:has(.lx-root) { padding: 0 !important; }
+}
+@media (min-width: 768px) {
+  .cm-overview.lx-root { border-radius: calc(18 * var(--u)); overflow: hidden; }
 }
 
 .cm-overview.lx-root {
@@ -39,7 +55,6 @@
   gap: calc(14 * var(--u));
   padding: 0 0 calc(18 * var(--u));
   font-size: calc(13 * var(--u));
-  border-radius: calc(18 * var(--u));
 }
 .cm-overview.lx-root button { font: inherit; color: inherit; cursor: pointer; }
 .lx-kpi, .lx-tabs button, .lx-acc, .lx-card, .lx-acc-head, .lx-toggle button, .lx-add, .lx-loan-foot { color: var(--lx-ink); }
@@ -50,12 +65,12 @@
 /* ─── Hero ─── */
 .lx-hero {
   position: relative; overflow: hidden;
-  padding: calc(18 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-  border-radius: 0 0 calc(22 * var(--u)) calc(22 * var(--u));
+  padding: calc(18 * var(--u)) var(--lx-gutter) calc(18 * var(--u));
+  border-radius: 0 0 calc(24 * var(--u)) calc(24 * var(--u));
   background: radial-gradient(120% 90% at 85% 10%, var(--lx-navy-3) 0%, var(--lx-navy-2) 38%, var(--lx-navy-1) 100%);
   color: #fff;
 }
-.lx-skyline { position: absolute; inset-inline-end: 0; bottom: 0; width: 62%; height: 100%; opacity: .95; pointer-events: none; }
+.lx-skyline { position: absolute; inset-inline-end: 0; bottom: 0; width: 64%; height: 92%; opacity: .55; pointer-events: none; -webkit-mask-image: linear-gradient(to left, #000 55%, transparent); mask-image: linear-gradient(to left, #000 55%, transparent); }
 .lx-root[dir='rtl'] .lx-skyline { transform: scaleX(-1); }
 .lx-hero-top { position: relative; display: flex; align-items: center; gap: calc(10 * var(--u)); }
 .lx-logo { display: grid; place-items: center; width: calc(42 * var(--u)); height: calc(42 * var(--u)); color: var(--lx-gold); }
@@ -71,7 +86,7 @@
 .lx-flag { width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: linear-gradient(90deg, #fff 0 34%, #8a1538 34% 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
 
 /* ─── KPI cards ─── */
-.lx-kpis { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: calc(8 * var(--u)); padding: 0 calc(10 * var(--u)); }
+.lx-kpis { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: calc(8 * var(--u)); padding: 0 var(--lx-gutter); }
 .lx-kpi {
   position: relative; overflow: hidden; min-width: 0; text-align: start;
   display: flex; flex-direction: column; gap: calc(6 * var(--u));
@@ -107,7 +122,7 @@
 .lx-pill.is-down { color: #fff; background: var(--lx-red); }
 
 /* ─── Tabs ─── */
-.lx-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(7 * var(--u)); padding: 0 calc(10 * var(--u)); }
+.lx-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(7 * var(--u)); padding: 0 var(--lx-gutter); }
 .lx-tabs button {
   display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u));
   min-width: 0; padding: calc(10 * var(--u)) calc(2 * var(--u));
@@ -120,22 +135,22 @@
 .lx-tabs button.is-active::after { content: ''; position: absolute; bottom: calc(-9 * var(--u)); width: 34%; height: calc(4 * var(--u)); border-radius: 4px; background: var(--lx-gold); }
 
 /* ─── Accounts ─── */
-.lx-acc-head { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) calc(14 * var(--u)) 0; }
+.lx-acc-head { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) var(--lx-gutter) 0; }
 .lx-acc-head h2 { flex: 1; display: flex; align-items: center; gap: calc(10 * var(--u)); margin: 0; font-size: calc(19 * var(--u)); font-weight: 800; }
 .lx-root .lx-acc-head h2 svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
 .lx-add { display: grid; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; border: 1px solid var(--lx-gold); background: var(--lx-card); color: var(--lx-gold-deep); }
 .lx-toggle { display: flex; padding: calc(3 * var(--u)); border-radius: 999px; background: var(--lx-card); border: 1px solid var(--lx-line); }
 .lx-toggle button { display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(30 * var(--u)); border: 0; border-radius: 999px; background: transparent; color: var(--lx-ink); }
 .lx-toggle button[aria-pressed='true'] { color: #fff; background: linear-gradient(160deg, var(--lx-gold-light), var(--lx-gold) 60%, var(--lx-gold-deep)); }
-.lx-root .ca-quick { margin: 0 calc(10 * var(--u)); background: var(--lx-card); border-color: var(--lx-line); }
+.lx-root .ca-quick { margin: 0 var(--lx-gutter); background: var(--lx-card); border-color: var(--lx-line); }
 .lx-root .ca-quick button { color: var(--lx-ink); }
-.lx-search-row { display: flex; gap: calc(8 * var(--u)); padding: 0 calc(10 * var(--u)); }
+.lx-search-row { display: flex; gap: calc(8 * var(--u)); padding: 0 var(--lx-gutter); }
 .lx-search-row .cm-search { flex: 1; background: var(--lx-card); color: var(--lx-muted); }
-.lx-root .cm-filters, .lx-root .cm-owed-total, .lx-root .cm-empty { margin-inline: calc(10 * var(--u)); }
+.lx-root .cm-filters, .lx-root .cm-owed-total, .lx-root .cm-empty { margin-inline: var(--lx-gutter); }
 .lx-root .cm-filter { background: var(--lx-card); }
 
-.lx-accounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--u)); padding: 0 calc(10 * var(--u)); }
-@container (min-width: 900px) { .lx-accounts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lx-kpis, .lx-tabs, .lx-accounts, .lx-duo { padding-inline: calc(4 * var(--u)); } }
+.lx-accounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--u)); padding: 0 var(--lx-gutter); }
+@container (min-width: 900px) { .lx-accounts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 1250px) { .lx-accounts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .lx-acc {
   position: relative; overflow: hidden; min-width: 0;
@@ -170,7 +185,7 @@
 .lx-acc-cash .lx-bar { background: rgba(255, 255, 255, .22); }
 .lx-acc-cash .lx-bar span { background: linear-gradient(90deg, var(--lx-gold-light), var(--lx-gold)); }
 .lx-acc-cash .lx-acc-meta span + span { border-color: rgba(255, 255, 255, .25); }
-.lx-coins { position: absolute; inset-inline-end: calc(6 * var(--u)); bottom: calc(40 * var(--u)); width: 34%; max-width: calc(110 * var(--u)); pointer-events: none; opacity: .95; }
+.lx-coins { position: absolute; inset-inline-end: calc(6 * var(--u)); bottom: calc(46 * var(--u)); width: 34%; max-width: calc(110 * var(--u)); pointer-events: none; opacity: .95; }
 .lx-acc-cash .lx-acc-amount { padding-inline-end: 30%; }
 .lx-acc-custody { background: linear-gradient(160deg, var(--lx-cream), var(--lx-card) 70%); }
 .lx-acc-custody .lx-acc-icon { color: var(--lx-gold-deep); background: #f6ebd0; }
@@ -184,7 +199,7 @@
 .lx-list-view .lx-coins, .lx-list-view .lx-shield, .lx-list-view .lx-bar, .lx-list-view .lx-acc-meta { display: none; }
 
 /* ─── Loan portfolio + cash flow ─── */
-.lx-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--u)); padding: 0 calc(10 * var(--u)); align-items: stretch; }
+.lx-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--u)); padding: 0 var(--lx-gutter); align-items: stretch; }
 .lx-duo > :only-child { grid-column: 1 / -1; }
 .lx-loan {
   position: relative; overflow: hidden; min-width: 0; container-type: inline-size;
@@ -230,7 +245,7 @@
 .lx-none { margin: calc(8 * var(--u)) 0 0; font-size: calc(12 * var(--u)); color: var(--lx-muted); }
 
 /* ─── Recent activity ─── */
-.lx-recent { margin: 0 calc(10 * var(--u)); }
+.lx-recent { margin: 0 var(--lx-gutter); }
 .lx-recent h2 button { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent; font-size: calc(12.5 * var(--u)); font-weight: 700; }
 .lx-activity { width: 100%; display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(10 * var(--u)) 0; border: 0; border-bottom: 1px solid var(--lx-line); background: transparent; text-align: start; }
 .lx-activity:last-child { border-bottom: 0; }
@@ -246,7 +261,7 @@
 /* ─── Bank balances from SMS (also shown alone on the other tabs) ─── */
 .lx-sms {
   position: relative; overflow: hidden;
-  margin: 0 calc(10 * var(--u));
+  margin: 0 var(--lx-gutter);
   padding: calc(16 * var(--u)) calc(14 * var(--u));
   border-radius: calc(18 * var(--u)); color: #fff;
   font-size: calc(13 * var(--u));
