@@ -1,17 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowLeftRight, ArrowUp, BarChart3, CalendarDays, ChevronDown, Coins, Database, FileText, Filter, HandCoins, Landmark, Layers, LayoutGrid, List, PieChart, Plus, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, CalendarDays, ChevronDown, Coins, Database, FileText, Filter, Globe, HandCoins, Landmark, Layers, LayoutGrid, List, PieChart, Plus, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
 import { CashAccountActions } from './CashAccountActions';
 import { useTheme } from '@/lib/theme-context';
 import { CashFlowCard, CashQuickActions, RecentActivityCard } from './CashInsights';
-import { Coins as CoinsArt, GoldLines, Shield, Skyline, Wave } from './CashArt';
-import '@/styles/cash-lux.css';
 import { cashFlowWindow } from './cash-flow-model';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashAccountType, type TrackerState } from '@/lib/tracker-helpers';
 import { csvCell, downloadTextFile } from '@/features/stock/utils/loanStatementExport';
 import { buildCashOverview } from './cash-overview-model';
 import '@/styles/cash-overview.css';
+// Loaded after cash-overview.css so the page's own button sizes win.
+import '@/styles/cash-lux.css';
 
 export type CashSection = 'accounts' | 'flow' | 'loans' | 'position' | 'statements';
 export type CashAccountAction = 'ledger' | 'deposit' | 'withdrawal' | 'transfer' | 'notes' | 'edit' | 'clear' | 'delete' | 'funding' | 'proceeds' | 'settlement';
@@ -64,9 +64,9 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
 
   const [quickOpen, setQuickOpen] = useState(false);
   const activeLoans = (state.customerLoans || []).filter(l => !(state.deletedLoanIds || []).includes(l.id) && l.currency === data.loan.currency && l.principal > (l.repayments || []).reduce((sum, r) => sum + r.amount, 0)).length;
-  const pill = (n: number | null) => n === null ? null : <span className={`lx-pill ${n < 0 ? 'is-down' : 'is-up'}`}>{n < 0 ? <ArrowDown /> : <ArrowUp />}{change(n)}</span>;
+  const pill = (n: number | null) => n === null ? null : <span className={`lx-pill ${n < 0 ? 'is-down' : 'is-up'}`}><i aria-hidden="true">{n < 0 ? '▼' : '▲'}</i>{change(n)}</span>;
   const kpiCards = [
-    { key: 'hand', label: t('lxCashInHand'), Icon: Wallet, ...data.hand, currency: 'QAR', showChange: true, go: 'accounts' as CashSection },
+    { key: 'hand', label: t('lxCash'), Icon: Wallet, ...data.hand, currency: 'QAR', showChange: true, go: 'accounts' as CashSection },
     { key: 'bank', label: t('banksLbl'), Icon: Landmark, ...data.banks, currency: 'QAR', showChange: false, go: 'accounts' as CashSection },
     { key: 'loans', label: t('kpiLoansOut'), Icon: Coins, balance: data.loan.remaining, change: data.loan.change, trend: data.loan.trend, currency: data.loan.currency, showChange: true, go: 'loans' as CashSection },
     { key: 'total', label: t('lxInHandTotal'), Icon: Layers, ...data.total, currency: 'QAR', showChange: false, go: 'accounts' as CashSection },
@@ -75,25 +75,24 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
 
   return <div className="cm-overview lx-root" dir={t.isRTL ? 'rtl' : 'ltr'}>
     <header className="lx-hero">
-      <Skyline />
       <div className="lx-hero-top">
         <span className="lx-logo"><Layers /></span>
+        <span className="lx-divider" aria-hidden="true" />
         <div className="lx-title"><h1>{t('cashManagement')}</h1><p>{t('lxSubtitle')}</p></div>
         <button type="button" className="lx-hero-btn" aria-label={t('cmSearch')} aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search /></button>
       </div>
       <div className="lx-hero-pills">
         <label className="lx-hero-pill"><CalendarDays /><span>{dateLabel(window.start)} – {dateLabel(window.end)}</span><ChevronDown /><select aria-label={t('cmPeriod')} value={range} onChange={e => update({ range: e.target.value as typeof settings.range })}>{Object.entries(rangeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <span className="lx-hero-pill"><span className="lx-flag" aria-hidden="true" />QAR</span>
+        <button type="button" className="lx-hero-pill" aria-label={t('language')} onClick={() => update({ language: t.lang === 'ar' ? 'en' : 'ar' })}><Globe />{t.lang === 'ar' ? 'AR' : 'EN'}<ChevronDown /></button>
       </div>
     </header>
 
     <section className="lx-kpis" aria-label={t('cashManagement')}>
       {kpiCards.map(k => <button type="button" key={k.key} className={`lx-kpi lx-kpi-${k.key}`} onClick={() => onSection(k.go)}>
-        {k.key === 'hand' && <GoldLines />}
         <span className="lx-kpi-head"><span className="lx-kpi-icon"><k.Icon /></span><span>{k.label}</span></span>
         <strong>{fmtTotal(k.balance)} <small>{k.currency}</small></strong>
         {k.showChange && pill(k.change)}
-        <Wave values={k.trend} />
       </button>)}
     </section>
 
@@ -113,7 +112,6 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
         const { account: a } = row; const Icon = TYPE_ICONS[a.type]; const kind = kindOf(a.type);
         const share = row.share === null ? null : Math.max(0, Math.min(100, row.share));
         return <article key={a.id} className={`lx-acc lx-acc-${kind} ${a.status === 'inactive' ? 'is-inactive' : ''}`} aria-label={a.name}>
-          {kind === 'cash' && <CoinsArt />}{kind === 'custody' && <Shield />}
           <div className="lx-acc-top">
             <button type="button" className="lx-acc-open" aria-label={t('cmViewLedger')} onClick={() => onAccountAction(a, 'ledger')}>
               <span className="lx-acc-icon"><Icon /></span>
@@ -128,7 +126,6 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
       })}</div>}
       <div className="lx-duo">
         {data.loan.given > 0 && !query && !hasFilters && <article className="lx-loan" aria-label={t('cmLoanPortfolio')}>
-          <GoldLines />
           <button type="button" className="lx-loan-open" aria-label={t('cashLoansTab')} onClick={() => onSection('loans')}>
             <span className="lx-loan-icon"><Coins /></span>
             <span className="lx-loan-id"><b>{t('cmLoanPortfolio')}</b><small>{t('kpiLoansOut')}</small></span>

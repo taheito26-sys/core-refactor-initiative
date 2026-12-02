@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Landmark, Link2Off, Plus, RefreshCw, Search, Smartphone } from 'lucide-react';
-import { SmsPhone } from '@/features/cash/CashArt';
 import '@/styles/cash-lux.css';
 import { useT } from '@/lib/i18n';
 import type { CashAccount } from '@/lib/tracker-helpers';
@@ -64,7 +63,6 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
 
   return (
     <section className="lx-sms" aria-label={t('smsBalTitle')}>
-      <SmsPhone />
       <div className="lx-sms-head">
         <span className="lx-sms-icon"><Smartphone /></span>
         <div className="lx-sms-title">
