@@ -60,6 +60,7 @@ import { ImportedBadge, ManualBadge } from '@/features/exchanges/components/Impo
 import { useIsMobile } from '@/hooks/use-mobile';
 import { mapConnectedCustomers, materializeListedCustomer, mergeListedCustomers, type ListedCustomer } from '@/features/merchants/lib/customer-listing';
 import { insertCustomerOrderWithFallback } from '@/features/customer/customer-portal';
+import { myNetOfSale } from '@/features/orders/utils/saleShare';
 import { dealLegAfterSaleEdit, dealLegOfSale } from '@/features/orders/utils/dealShare';
 import { buildDealRowModel, parseDealMeta } from '@/features/orders/utils/dealRowModel';
 import { applyOrderCashDeposit } from '@/features/orders/utils/cashDeposit';
@@ -1191,26 +1192,6 @@ export default function OrdersPage() {
   }, [subFilteredMy, ordersPage, ORDERS_PER_PAGE, isMobile]);
 
 
-  const myKpi = useMemo(() => {
-    // Only trades in the selected month (or all)
-    const activeList = subFilteredMy.filter(tr => !tr.agreementFamily && !tr.linkedDealId && !tr.linkedRelId);
-    let qty = 0, vol = 0, netVal = 0, egpTotal = 0, hasEgp = false;
-    for (const tr of activeList) {
-      const c = derived.tradeCalc.get(tr.id);
-      qty += tr.amountUSDT;
-      vol += tr.amountUSDT * tr.sellPriceQAR;
-      if (c?.ok) {
-        netVal += c.netQAR;
-      } else if (tr.manualBuyPrice) {
-        netVal += tr.amountUSDT * tr.sellPriceQAR - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR;
-      }
-      if (tr.originalFiat === 'EGP') {
-        hasEgp = true;
-        egpTotal += tr.originalFiatAmount ?? 0;
-      }
-    }
-    return { count: activeList.length, qty, vol, net: netVal, egpTotal: hasEgp ? egpTotal : null };
-  }, [subFilteredMy, derived]);
 
 
   // URL-driven tab sync: read ?tab= and switch activeTab before focus
@@ -1316,6 +1297,45 @@ export default function OrdersPage() {
     ));
     return (byLocalTrade as MerchantDeal) || null;
   }, [allMerchantDeals, isCreatorInMyMerchant]);
+
+  // ── One rule for a sale's profit everywhere on this page (and the dashboard):
+  // the sale's own net, minus what each live partner deal on it gives the partner.
+  const saleNetOf = useCallback((tr: Trade): number => {
+    const c = derived.tradeCalc.get(tr.id);
+    if (c?.ok) return c.netQAR;
+    return tr.manualBuyPrice ? tr.amountUSDT * tr.sellPriceQAR - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR : NaN;
+  }, [derived]);
+  const partnerNetsOfSale = useCallback((tr: Trade): number[] => allMerchantDeals
+    .filter(d => (d.id === tr.linkedDealId || parseDealMeta(d.notes).local_trade === tr.id) && isCreatorInMyMerchant(d.created_by) && isDealVisible(d))
+    .map(d => {
+      const row = buildDealRowModel({ deal: d, perspective: 'outgoing', myMerchantId: merchantProfile?.merchant_id, locale: 'en', resolveAvgBuy: resolveDealAvgBuy, agreements: allAgreements });
+      return row.fullNet != null && row.myNet != null ? row.fullNet - row.myNet : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [allMerchantDeals, isCreatorInMyMerchant, merchantProfile?.merchant_id, resolveDealAvgBuy, allAgreements]);
+  /** The sale's net before sharing (falls back to its deal's figure) and my share of it. */
+  const saleProfit = useCallback((tr: Trade, fallbackNet?: number | null): { rawNet: number; net: number } => {
+    const own = saleNetOf(tr);
+    const rawNet = Number.isFinite(own) ? own : (fallbackNet ?? NaN);
+    const linked = !!(tr.agreementFamily || tr.linkedDealId || tr.linkedRelId);
+    return { rawNet, net: myNetOfSale({ saleNet: rawNet, linked, merchantPct: tr.merchantPct, partnerNets: partnerNetsOfSale(tr) }) };
+  }, [saleNetOf, partnerNetsOfSale]);
+
+  // Every listed order counts, a shared one with only my share of its profit,
+  // so these totals match the list and the dashboard.
+  const myKpi = useMemo(() => {
+    let qty = 0, vol = 0, netVal = 0, egpTotal = 0, hasEgp = false;
+    for (const tr of subFilteredMy) {
+      qty += tr.amountUSDT;
+      vol += tr.amountUSDT * tr.sellPriceQAR;
+      const { net } = saleProfit(tr);
+      if (Number.isFinite(net)) netVal += net;
+      if (tr.originalFiat === 'EGP') {
+        hasEgp = true;
+        egpTotal += tr.originalFiatAmount ?? 0;
+      }
+    }
+    return { count: subFilteredMy.length, qty, vol, net: netVal, egpTotal: hasEgp ? egpTotal : null };
+  }, [subFilteredMy, saleProfit]);
 
   const portalUsernameFor = useCallback((c: ListedCustomer): string => {
     if (c.source === 'connected') return c.portalUsername || '';
@@ -2728,9 +2748,7 @@ export default function OrdersPage() {
       const c = derived.tradeCalc.get(t.id);
       const revenue = t.amountUSDT * t.sellPriceQAR;
       const cost = c?.slices.reduce((s, x) => s + x.cost, 0) || 0;
-      let net = c?.ok ? revenue - cost - t.feeQAR : NaN;
-      const linked = !!(t.agreementFamily || t.linkedDealId || t.linkedRelId);
-      if (linked && t.merchantPct && Number.isFinite(net)) net = net * (t.merchantPct / 100);
+      const net = c?.ok ? saleProfit(t).net : NaN;
       return [new Date(t.ts).toISOString(), t.amountUSDT, t.sellPriceQAR, revenue, Number.isFinite(cost) ? cost : '', Number.isFinite(net) ? net : ''].join(',');
     });
     const lc = (c: string) => localCur(c, t.lang);
@@ -3745,13 +3763,13 @@ export default function OrdersPage() {
 
   const outKpi = useMemo(() => {
     let vol = 0, netVal = 0;
-    for (const deal of filteredOutgoingMerchantDeals) {
+    for (const deal of subFilteredOutDeals) {
       const row = buildDealRowModel({ deal, perspective: 'outgoing', myMerchantId: merchantProfile?.merchant_id, locale: t.isRTL ? 'ar' : 'en', resolveAvgBuy: resolveDealAvgBuy, agreements: allAgreements });
       vol += row.volume;
       netVal += row.myNet ?? 0;
     }
-    return { count: filteredOutgoingMerchantDeals.length, vol, net: netVal };
-  }, [filteredOutgoingMerchantDeals, resolveDealAvgBuy, t.isRTL]);
+    return { count: subFilteredOutDeals.length, vol, net: netVal };
+  }, [subFilteredOutDeals, resolveDealAvgBuy, t.isRTL]);
 
   const renderMyOrderMobileCard = useCallback((tr: Trade) => {
     const c = derived.tradeCalc.get(tr.id);
@@ -3762,8 +3780,7 @@ export default function OrdersPage() {
     const ok = !!c?.ok || !!linkedRow?.hasAvgBuy;
     const rev = linkedRow?.volume ?? (tr.amountUSDT * tr.sellPriceQAR);
     const isMerchantLinked = !!(tr.agreementFamily || tr.linkedDealId || tr.linkedRelId);
-    const rawNet = linkedRow?.fullNet ?? (c?.ok ? c.netQAR : (tr.manualBuyPrice ? rev - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR : NaN));
-    const net = isMerchantLinked && tr.merchantPct && Number.isFinite(rawNet) ? rawNet * (tr.merchantPct / 100) : rawNet;
+    const { rawNet, net } = saleProfit(tr, linkedRow?.fullNet);
     const cn = customerLabel(tr.customerId) || t('orderBuyerMissing');
     const linkedRel = isMerchantLinked ? relationships.find(r => r.id === tr.linkedRelId) : null;
     const isExpanded = !!expandedCards[tr.id];
@@ -4035,13 +4052,13 @@ export default function OrdersPage() {
 
   const inKpi = useMemo(() => {
     let vol = 0, netVal = 0;
-    for (const deal of filteredIncomingMerchantDeals) {
+    for (const deal of subFilteredInDeals) {
       const row = buildDealRowModel({ deal, perspective: 'incoming', myMerchantId: merchantProfile?.merchant_id, locale: t.isRTL ? 'ar' : 'en', resolveAvgBuy: resolveDealAvgBuy, agreements: allAgreements });
       vol += row.volume;
       netVal += row.myNet ?? 0;
     }
-    return { count: filteredIncomingMerchantDeals.length, vol, net: netVal };
-  }, [filteredIncomingMerchantDeals, resolveDealAvgBuy, t.isRTL]);
+    return { count: subFilteredInDeals.length, vol, net: netVal };
+  }, [subFilteredInDeals, resolveDealAvgBuy, t.isRTL]);
 
   // The unit is only ever QAR/EGP/USDT and is already implied by the label
   // (VOLUME, NET P&L, TOTAL EGP...) -- keeping it in the value made long
@@ -4121,12 +4138,11 @@ export default function OrdersPage() {
   const v2Kpis: V2Kpi[] = (() => {
     if (!(v2 || taheito) || activeTab === 'customers' || activeTab === 'usdt' || activeTab === 'calendar') return [];
     const isMy = activeTab === 'my';
-    const rows = isMy ? subFilteredMy.filter(tr => !tr.agreementFamily && !tr.linkedDealId && !tr.linkedRelId) : [];
+    const rows = isMy ? subFilteredMy : [];
     const sparkOf = (pick: (tr: Trade) => number) => bucketSeries(rows.map(tr => ({ ts: tr.ts, value: pick(tr) })));
     const netOf = (tr: Trade) => {
-      const c = derived.tradeCalc.get(tr.id);
-      if (c?.ok) return c.netQAR;
-      return tr.manualBuyPrice ? tr.amountUSDT * tr.sellPriceQAR - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR : 0;
+      const { net } = saleProfit(tr);
+      return Number.isFinite(net) ? net : 0;
     };
     const change = isMy ? orderCountChange(allTrades.filter(tr => !tr.voided && tr.approvalStatus !== 'cancelled').map(tr => tr.ts), selectedMonth, Date.now()) : null;
     const k = v2KpiSource as { count: number; qty?: number; vol: number; net: number };
@@ -4153,8 +4169,7 @@ export default function OrdersPage() {
       : null;
     const rev = linkedRow?.volume ?? (tr.amountUSDT * tr.sellPriceQAR);
     const isMerchantLinked = !!(tr.agreementFamily || tr.linkedDealId || tr.linkedRelId);
-    const rawNet = linkedRow?.fullNet ?? (c?.ok ? c.netQAR : (tr.manualBuyPrice ? rev - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR : NaN));
-    const net = isMerchantLinked && tr.merchantPct && Number.isFinite(rawNet) ? rawNet * (tr.merchantPct / 100) : rawNet;
+    const { rawNet, net } = saleProfit(tr, linkedRow?.fullNet);
     const name = customerLabel(tr.customerId) || t('orderBuyerMissing');
     const linkedRel = isMerchantLinked ? relationships.find(r => r.id === tr.linkedRelId) : null;
     const qty = linkedRow?.quantity ?? tr.amountUSDT;
@@ -4732,8 +4747,7 @@ export default function OrdersPage() {
                         const ok = !!c?.ok;
                         const rev = tr.amountUSDT * tr.sellPriceQAR;
                         const isMerchantLinked = !!(tr.agreementFamily || tr.linkedDealId || tr.linkedRelId);
-                        const rawNet = ok ? c!.netQAR : (tr.manualBuyPrice ? rev - tr.amountUSDT * tr.manualBuyPrice - tr.feeQAR : NaN);
-                        const net = isMerchantLinked && tr.merchantPct && Number.isFinite(rawNet) ? rawNet * (tr.merchantPct / 100) : rawNet;
+                        const { rawNet, net } = saleProfit(tr);
                         const margin = Number.isFinite(net) && rev > 0 ? net / rev : NaN;
                         const pct = Number.isFinite(margin) ? Math.min(1, Math.abs(margin) / 0.05) : 0;
                         const cn = customerLabel(tr.customerId) || t('orderBuyerMissing');
