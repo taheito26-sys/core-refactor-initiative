@@ -62,7 +62,11 @@ describe('CashStatementSheet', () => {
 
   it('reads in Arabic', () => {
     render(<CashStatementSheet open onOpenChange={() => {}} lang="ar" accountName="التوفير" currency="EGP" ledger={ledger} />);
-    expect(within(screen.getByRole('dialog')).getByText('وارد')).toBeTruthy();
+    const dialog = screen.getByRole('dialog');
+    // The ledger dates are relative to today; show all of them so the test
+    // does not fail when "this month" starts after the fixture dates.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'الكل' }));
+    expect(within(dialog).getByText('وارد')).toBeTruthy();
   });
 });
 
