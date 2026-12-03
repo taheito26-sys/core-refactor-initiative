@@ -76,6 +76,7 @@ import {
 import { avatarTone, bucketSeries, initialOf, orderReferences, splitAmount as splitMoney } from '@/features/orders/v2/orders-v2-model';
 import { useStockDesign } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
+import '@/styles/stock-lux.css';
 
 const nowInput = () => new Date().toISOString().slice(0, 16);
 const norm = (v: string) => v.trim().toLowerCase();
@@ -1362,7 +1363,7 @@ export default function StockPage() {
   };
 
   return (
-    <div className={`tracker-root${isMobile && !taheito ? ' stock-mobile-root' : ''}${v2 ? ' ov2' : ''}${taheito ? ' th-stock' : ''}`} dir={t.isRTL ? 'rtl' : 'ltr'} style={{ padding: isMobile ? '0' : '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8, minHeight: isMobile ? 'calc(100dvh - env(safe-area-inset-top))' : '100%' }}>
+    <div className={`tracker-root${isMobile && !taheito ? ' stock-mobile-root' : ''}${v2 ? ' ov2 stock-lux' : ''}${taheito ? ' th-stock' : ''}`} dir={t.isRTL ? 'rtl' : 'ltr'} style={{ padding: isMobile ? '0' : '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8, minHeight: isMobile ? 'calc(100dvh - env(safe-area-inset-top))' : '100%' }}>
 
 
       {taheito ? renderTaheitoStockPage() : v2 ? (

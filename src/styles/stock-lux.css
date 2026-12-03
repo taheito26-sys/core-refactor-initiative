@@ -1,0 +1,56 @@
+/* Stock page in the Cash Management design language.
+   Scoped to .stock-lux so the Orders page, which shares the same v2 components, is untouched.
+   Same card surface, radius, shadow, gold selected state and scale unit (--u) as cash-lux.css. */
+.tracker-root.ov2.stock-lux {
+  --u: clamp(0.8px, calc(100vw / 411 * 0.8), 0.96px);
+  --lx-gold: var(--brand);
+  --lx-gold-light: color-mix(in srgb, var(--brand) 62%, var(--card-bg));
+  --lx-gold-deep: color-mix(in srgb, var(--brand) 82%, var(--text));
+  --lx-gold-tint: color-mix(in srgb, var(--brand) 7%, var(--card-bg));
+  --lx-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) color-mix(in srgb, var(--text) 7%, transparent);
+  --lx-grad: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 55%, var(--lx-gold-deep));
+  gap: calc(12 * var(--u)) !important;
+  padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(18 * var(--u)) !important;
+}
+
+/* ── KPI cards ── */
+.stock-lux .ov2-kpis { gap: calc(8 * var(--u)); }
+.stock-lux .ov2-kpi { border-radius: calc(14 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); padding: calc(12 * var(--u)) calc(8 * var(--u)); gap: calc(6 * var(--u)); }
+.stock-lux .ov2-kpi header { gap: calc(4 * var(--u)); }
+.stock-lux .ov2-ic { width: auto; height: auto; background: transparent; border-radius: 0; color: var(--tone); }
+.stock-lux .ov2-ic svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); stroke-width: 1.8; }
+.stock-lux .ov2-kpi h3 { font-size: calc(11 * var(--u)); font-weight: 600; white-space: normal; }
+.stock-lux .ov2-kval b { font-size: calc(18 * var(--u)); font-weight: 800; letter-spacing: -.3px; }
+.stock-lux .ov2-kval small { font-size: calc(12 * var(--u)); font-weight: 600; color: var(--text); }
+.stock-lux .ov2-kdelta { align-self: flex-start; padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: 999px; font-size: calc(11 * var(--u)); font-weight: 800; }
+.stock-lux .ov2-kdelta.up { background: color-mix(in srgb, var(--good) 15%, var(--card-bg)); }
+.stock-lux .ov2-kdelta.down { background: color-mix(in srgb, var(--bad) 14%, var(--card-bg)); }
+.stock-lux .ov2-extras { gap: calc(6 * var(--u)); margin-top: calc(8 * var(--u)); }
+.stock-lux .ov2-extras span { padding: calc(6 * var(--u)) calc(10 * var(--u)); border-radius: 999px; border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); font-size: calc(11 * var(--u)); }
+.stock-lux .ov2-extras b { font-size: calc(12 * var(--u)); }
+
+/* ── Section tabs: icon above the label, gold gradient when selected ── */
+.tracker-root.ov2.stock-lux .ov2-tabs.ov2-tabs--color { gap: calc(5 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab { --tone: var(--brand); height: auto; flex-direction: column; gap: calc(4 * var(--u)); padding: calc(8 * var(--u)) calc(5 * var(--u)); border-radius: calc(12 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); color: var(--text); box-shadow: var(--lx-shadow); font-size: calc(11 * var(--u)); font-weight: 600; letter-spacing: 0; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic { width: auto; height: auto; background: transparent; border-radius: 0; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); color: var(--text); stroke-width: 1.8; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on { color: hsl(var(--primary-foreground)); border-color: var(--lx-gold-deep); background: var(--lx-grad); box-shadow: var(--lx-shadow); }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on .ov2-tab-ic { background: transparent; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on .ov2-tab-ic svg { color: hsl(var(--primary-foreground)); }
+
+/* ── Search, filter and months ── */
+.stock-lux .ov2-search { gap: calc(8 * var(--u)); }
+.stock-lux .ov2-search-box { height: calc(40 * var(--u)); border-radius: 999px; border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); padding: 0 calc(14 * var(--u)); }
+.stock-lux .ov2-search-box svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+.stock-lux .ov2-search-box input { font-size: max(16px, calc(13 * var(--u))); }
+.stock-lux .ov2-filterbtn { width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 50%; border: 1px solid var(--line); background: var(--card-bg); color: var(--lx-gold-deep); box-shadow: var(--lx-shadow); }
+.stock-lux .ov2-filterbtn svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+.stock-lux .ov2-filterbtn.on { color: hsl(var(--primary-foreground)); background: var(--lx-grad); border-color: var(--lx-gold-deep); }
+.stock-lux .ov2-mbtn, .stock-lux .ov2-chip { border: 1px solid var(--line); background: var(--card-bg); color: var(--text); box-shadow: var(--lx-shadow); font-size: calc(12 * var(--u)); }
+.stock-lux .ov2-mbtn { height: calc(32 * var(--u)); border-radius: 999px; }
+.stock-lux .ov2-chip { height: calc(30 * var(--u)); border-radius: 999px; }
+.stock-lux .ov2-chip.on { color: hsl(var(--primary-foreground)); border-color: var(--lx-gold-deep); background: var(--lx-grad); }
+.stock-lux .ov2-card { border-radius: calc(16 * var(--u)); box-shadow: var(--lx-shadow); border-color: var(--line); }
+.stock-lux .ov2-view { border-radius: 999px; background: var(--card-bg); border-color: var(--line); padding: calc(3 * var(--u)); }
+.stock-lux .ov2-view button { border-radius: 999px; }
+.stock-lux .ov2-view button.on { color: hsl(var(--primary-foreground)); background: var(--lx-grad); }
