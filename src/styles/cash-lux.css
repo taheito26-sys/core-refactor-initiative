@@ -180,13 +180,14 @@
 .lx-flow-totals > div + div { padding-inline-start: calc(8 * var(--u)); border-inline-start: 1px solid var(--lx-line); }
 .lx-flow-totals strong { display: block; font-size: min(calc(13.5 * var(--u)), 7cqi); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; text-align: start; }
 .lx-up { color: var(--lx-green); } .lx-down { color: var(--lx-red); }
-.lx-flow-chart { display: block; width: 100%; height: auto; max-height: calc(170 * var(--u)); margin-top: calc(6 * var(--u)); }
+.lx-flow-holder { width: 100%; min-width: 0; margin-top: calc(6 * var(--u)); }
+.lx-flow-chart { display: block; width: 100%; height: auto; }
 .lx-flow-chart text { font-size: 9px; fill: var(--lx-ink); }
 .lx-flow-chart .lx-grid { stroke: var(--lx-line); stroke-dasharray: 2 3; }
 .lx-flow-chart .lx-axis { stroke: var(--lx-edge); }
 .lx-flow-chart .lx-bar-in { fill: var(--lx-green); }
 .lx-flow-chart .lx-bar-out { fill: var(--lx-red); }
-.lx-flow-dates { display: flex; justify-content: space-between; font-size: calc(11 * var(--u)); color: var(--lx-ink); padding-inline-start: 13%; }
+.lx-root .cm-empty button { display: inline-flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); padding-inline: calc(14 * var(--u)); }
 .lx-none { margin: calc(8 * var(--u)) 0 0; font-size: calc(12 * var(--u)); color: var(--lx-muted); }
 
 /* ─── Recent activity ─── */
