@@ -41,9 +41,9 @@ import { usePrivacyGuard } from '../hooks/usePrivacyGuard';
 import { useMarketOffers } from '../hooks/useMarketOffers';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
 import { resolveMessageSenderLabel } from '../lib/identity';
-import { ChatDeskChips, ChatDeskHeader, PinnedDesk } from '../components/ChatDesk';
+import { ChatDeskNames } from '../components/ChatDesk';
 import { OrderReferenceCard } from '../components/OrderReferenceCard';
-import { filterDeskRooms, latestOrderReference, unreadByFilter, type DeskFilter } from '../lib/desk';
+import { filterDeskRooms, latestOrderReference } from '../lib/desk';
 import '@/styles/chat-desk.css';
 import { cn } from '@/lib/utils';
 
@@ -95,10 +95,6 @@ export default function ChatWorkspacePage() {
   const [showPrivacyDashboard, setShowPrivacyDashboard] = useState(false);
 
   // ── Mobile desk: chips, search and the strip of conversations ─────────
-  const [deskFilter, setDeskFilter] = useState<DeskFilter>('all');
-  const [deskQuery, setDeskQuery] = useState('');
-  const [deskSearchOpen, setDeskSearchOpen] = useState(false);
-  const [deskUnreadOnly, setDeskUnreadOnly] = useState(false);
   const unreadCounts = useChatStore((s) => s.unreadCounts);
 
   // URL → room/message
@@ -504,28 +500,17 @@ export default function ChatWorkspacePage() {
         {forwardModal}
         {newChatModal}
         {privacyPanel}
-        <ChatDeskHeader
-          isRTL={isRTL}
-          searchOpen={deskSearchOpen}
-          query={deskQuery}
-          unreadOnly={deskUnreadOnly}
-          onToggleSearch={() => { setDeskSearchOpen((v) => !v); if (deskSearchOpen) setDeskQuery(''); }}
-          onQuery={setDeskQuery}
-          onToggleUnread={() => setDeskUnreadOnly((v) => !v)}
-          onNewChat={() => setShowNewChat(true)}
-          onPrivacy={() => setShowPrivacyDashboard(true)}
-        />
-        <ChatDeskChips isRTL={isRTL} value={deskFilter} unread={unreadByFilter(rooms, unreadCounts)} onChange={setDeskFilter} />
-        <PinnedDesk
-          rooms={filterDeskRooms(rooms, { filter: deskFilter, query: deskQuery, unreadOnly: deskUnreadOnly, unread: unreadCounts })}
+        <ChatDeskNames
+          rooms={filterDeskRooms(rooms, { filter: 'all', query: '', unreadOnly: false, unread: unreadCounts })}
           activeRoomId={activeRoomId}
           unreadCounts={unreadCounts}
           isRTL={isRTL}
           isLoading={roomsQuery.isLoading}
           onSelect={handleSelectRoom}
+          onNewChat={() => setShowNewChat(true)}
+          onPrivacy={() => setShowPrivacyDashboard(true)}
         />
         <div className="chat-desk-panel">
-          <span className="chat-desk-grip" aria-hidden="true" />
           {renderThread(undefined, { hideBack: true })}
         </div>
       </div>

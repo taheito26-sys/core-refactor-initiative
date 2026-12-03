@@ -186,3 +186,16 @@
 .chat-desk .chat-bubble > div.relative.z-10.flex * { white-space: nowrap; }
 .chat-desk .chat-bubble > div:not(.absolute):not(.z-10) { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; }
 .chat-desk .chat-bubble:has([data-watermark]) { padding-bottom: 24px; }
+
+/* ── Compact conversation picker: names only, one slim row ── */
+.chat-desk-names { display: flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)); flex-shrink: 0; }
+.chat-desk-names-scroll { flex: 1; min-width: 0; display: flex; gap: calc(6 * var(--u)); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chat-desk-names-scroll::-webkit-scrollbar { display: none; }
+.chat-desk-name { flex: 0 0 auto; display: inline-flex; align-items: center; gap: calc(5 * var(--u)); height: calc(30 * var(--u)); padding: 0 calc(12 * var(--u)); border-radius: 999px; border: 1px solid var(--cd-line); background: var(--cd-card); color: var(--cd-ink); font-size: calc(12.5 * var(--u)); font-weight: 600; white-space: nowrap; box-shadow: var(--cd-shadow); }
+.chat-desk-name.is-active { color: hsl(var(--primary-foreground)); border-color: var(--cd-gold-deep); background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 55%, var(--cd-gold-deep)); }
+.chat-desk-name-dot { width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: var(--good); }
+.chat-desk-name-unread { min-width: calc(17 * var(--u)); height: calc(17 * var(--u)); padding: 0 calc(5 * var(--u)); border-radius: 999px; display: grid; place-items: center; background: var(--bad); color: #fff; font-size: calc(10.5 * var(--u)); font-weight: 800; line-height: 1; }
+.chat-desk-more { flex: 0 0 auto; width: calc(30 * var(--u)); height: calc(30 * var(--u)); display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--cd-line); background: var(--cd-card); color: var(--cd-gold-deep); }
+.chat-desk-more svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+/* The thread gets the rest of the screen, edge to edge. */
+.chat-desk-panel { margin: 0; border-radius: 0; border-inline: 0; border-bottom: 0; }
