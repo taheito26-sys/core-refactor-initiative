@@ -1,10 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, BarChart3, CalendarDays, ChevronDown, Coins, Database, FileText, Filter, Globe, HandCoins, Landmark, Layers, LayoutGrid, List, PieChart, Plus, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, Coins, Database, FileText, Filter, HandCoins, Landmark, Layers, LayoutGrid, List, PieChart, Plus, Search, Settings, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
 import { CashAccountActions } from './CashAccountActions';
 import { useTheme } from '@/lib/theme-context';
 import { CashFlowCard, CashQuickActions, RecentActivityCard } from './CashInsights';
-import { cashFlowWindow } from './cash-flow-model';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashAccountType, type TrackerState } from '@/lib/tracker-helpers';
 import { csvCell, downloadTextFile } from '@/features/stock/utils/loanStatementExport';
@@ -36,11 +35,9 @@ const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+\s*/u, '');
 
 export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel }: Props) {
   const t = useT(); const navigate = useNavigate();
-  const { settings, update } = useTheme();
+  const { settings } = useTheme();
   const range = settings.range || '30d';
-  const window = cashFlowWindow(state.cashLedger || [], now, range);
   const rangeLabels = { today: t('today'), '7d': t('cmLast7'), '30d': t('cmLast30'), this_month: t('cmThisMonth'), last_month: t('cmPreviousMonth'), all: t('all') };
-  const dateLabel = (ts: number) => new Date(ts).toLocaleDateString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { month: 'short', day: 'numeric' });
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [view, setView] = useState<'cards' | 'list'>('cards');
@@ -74,20 +71,6 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
   const kindOf = (type: CashAccountType) => type === 'hand' ? 'cash' : type === 'bank' ? 'bank' : 'custody';
 
   return <div className="cm-overview lx-root" dir={t.isRTL ? 'rtl' : 'ltr'}>
-    <header className="lx-hero">
-      <div className="lx-hero-top">
-        <span className="lx-logo"><Layers /></span>
-        <span className="lx-divider" aria-hidden="true" />
-        <div className="lx-title"><h1>{t('cashManagement')}</h1><p>{t('lxSubtitle')}</p></div>
-        <button type="button" className="lx-hero-btn" aria-label={t('cmSearch')} aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search /></button>
-      </div>
-      <div className="lx-hero-pills">
-        <label className="lx-hero-pill"><CalendarDays /><span>{dateLabel(window.start)} – {dateLabel(window.end)}</span><ChevronDown /><select aria-label={t('cmPeriod')} value={range} onChange={e => update({ range: e.target.value as typeof settings.range })}>{Object.entries(rangeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <span className="lx-hero-pill"><span className="lx-flag" aria-hidden="true" />QAR</span>
-        <button type="button" className="lx-hero-pill" aria-label={t('language')} onClick={() => update({ language: t.lang === 'ar' ? 'en' : 'ar' })}><Globe />{t.lang === 'ar' ? 'AR' : 'EN'}<ChevronDown /></button>
-      </div>
-    </header>
-
     <section className="lx-kpis" aria-label={t('cashManagement')}>
       {kpiCards.map(k => <button type="button" key={k.key} className={`lx-kpi lx-kpi-${k.key}`} onClick={() => onSection(k.go)}>
         <span className="lx-kpi-head"><span className="lx-kpi-icon"><k.Icon /></span><span>{k.label}</span></span>
@@ -102,6 +85,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
       {data.owed.length > 0 && <p className="cm-owed-total" role="status">{t('youOweAmount')} {data.owed.map(o => `${fmtTotal(o.amount)} ${o.currency}`).join(' · ')}</p>}
       <div className="lx-acc-head">
         <h2><Layers />{clean(t('cashAccountsTab'))} ({data.rows.length + (data.loan.given > 0 ? 1 : 0)})</h2>
+        <button type="button" className="lx-add" aria-label={t('cmSearch')} aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search /></button>
         <button type="button" className="lx-add" aria-label={t('cmQuickActions')} aria-expanded={quickOpen} onClick={() => setQuickOpen(v => !v)}><Plus /></button>
         <div className="lx-toggle"><button type="button" aria-label={t('cmCards')} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><LayoutGrid /></button><button type="button" aria-label={t('cmList')} aria-pressed={view === 'list'} onClick={() => setView('list')}><List /></button></div>
       </div>

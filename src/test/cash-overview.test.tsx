@@ -15,7 +15,7 @@ const show = () => render(<MemoryRouter><CashOverview state={state} section="acc
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('cash management reference layout', () => {
   it('shows real accounts, searches and switches cards/list view', () => {
-    show(); expect(screen.getByRole('heading', { name: 'Cash Management' })).toBeTruthy();
+    show(); expect(screen.queryByRole('heading', { name: 'Cash Management' })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Search accounts…' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bank' } });
