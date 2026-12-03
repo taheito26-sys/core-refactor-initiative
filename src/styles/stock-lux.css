@@ -2,7 +2,7 @@
    Scoped to .stock-lux so the Orders page, which shares the same v2 components, is untouched.
    Same card surface, radius, shadow, gold selected state and scale unit (--u) as cash-lux.css. */
 .tracker-root.ov2.stock-lux {
-  --u: clamp(0.8px, calc(100vw / 411 * 0.8), 0.96px);
+  --u: clamp(0.76px, calc(100vw / 411 * 0.8), 0.96px);
   --lx-gold: var(--brand);
   --lx-gold-light: color-mix(in srgb, var(--brand) 62%, var(--card-bg));
   --lx-gold-deep: color-mix(in srgb, var(--brand) 82%, var(--text));
@@ -10,24 +10,29 @@
   --lx-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) color-mix(in srgb, var(--text) 7%, transparent);
   --lx-grad: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 55%, var(--lx-gold-deep));
   gap: calc(12 * var(--u)) !important;
-  padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(18 * var(--u)) !important;
+  padding: calc(12 * var(--u)) var(--lx-gutter) calc(18 * var(--u)) !important;
+  --lx-gutter: calc(12 * var(--u));
 }
+@media (max-width: 767px) { .app-page-shell:has(.stock-lux) { padding: 0 !important; } }
+.app-content-scroll:has(.stock-lux) { background: hsl(var(--background)); }
 
-/* ── KPI cards ── */
-.stock-lux .ov2-kpis { gap: calc(8 * var(--u)); }
-.stock-lux .ov2-kpi { border-radius: calc(14 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); padding: calc(12 * var(--u)) calc(8 * var(--u)); gap: calc(6 * var(--u)); }
-.stock-lux .ov2-kpi header { gap: calc(4 * var(--u)); }
-.stock-lux .ov2-ic { width: auto; height: auto; background: transparent; border-radius: 0; color: var(--tone); }
-.stock-lux .ov2-ic svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); stroke-width: 1.8; }
-.stock-lux .ov2-kpi h3 { font-size: calc(11 * var(--u)); font-weight: 600; white-space: normal; }
-.stock-lux .ov2-kval b { font-size: calc(18 * var(--u)); font-weight: 800; letter-spacing: -.3px; }
-.stock-lux .ov2-kval small { font-size: calc(12 * var(--u)); font-weight: 600; color: var(--text); }
-.stock-lux .ov2-kdelta { align-self: flex-start; padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: 999px; font-size: calc(11 * var(--u)); font-weight: 800; }
-.stock-lux .ov2-kdelta.up { background: color-mix(in srgb, var(--good) 15%, var(--card-bg)); }
-.stock-lux .ov2-kdelta.down { background: color-mix(in srgb, var(--bad) 14%, var(--card-bg)); }
-.stock-lux .ov2-extras { gap: calc(6 * var(--u)); margin-top: calc(8 * var(--u)); }
-.stock-lux .ov2-extras span { padding: calc(6 * var(--u)) calc(10 * var(--u)); border-radius: 999px; border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); font-size: calc(11 * var(--u)); }
-.stock-lux .ov2-extras b { font-size: calc(12 * var(--u)); }
+/* ── KPI cards (selectors out-rank the compact rules in orders-v2.css) ── */
+.tracker-root.ov2.stock-lux .ov2-kpis-wrap { padding: 0; margin: 0; }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact { gap: calc(8 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kpi { container-type: inline-size; min-height: calc(90 * var(--u)); justify-content: flex-start; border-radius: calc(14 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); padding: calc(12 * var(--u)) calc(8 * var(--u)); gap: calc(6 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kpi header { gap: calc(4 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-ic { width: auto; height: auto; background: transparent; border-radius: 0; color: var(--tone); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-ic svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); stroke-width: 1.8; }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kpi h3 { font-size: calc(11 * var(--u)); font-weight: 600; color: var(--text); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kval b { font-size: min(calc(18 * var(--u)), 15cqi); font-weight: 800; letter-spacing: -.3px; }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kval small { font-size: calc(12 * var(--u)); font-weight: 600; color: var(--text); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kdelta { align-self: flex-start; padding: calc(3 * var(--u)) calc(9 * var(--u)); border-radius: 999px; font-size: calc(11 * var(--u)); font-weight: 800; }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kdelta.up { background: color-mix(in srgb, var(--good) 15%, var(--card-bg)); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kdelta.down { background: color-mix(in srgb, var(--bad) 14%, var(--card-bg)); }
+.tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kspark, .tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kspark.line, .tracker-root.ov2.stock-lux .ov2-kpis.compact .ov2-kspark.line.wide { height: calc(14 * var(--u)); margin-top: auto; }
+.tracker-root.ov2.stock-lux .ov2-extras { gap: calc(6 * var(--u)); margin-top: calc(8 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-extras span { padding: calc(6 * var(--u)) calc(10 * var(--u)); border-radius: 999px; border: 1px solid var(--line); background: var(--card-bg); box-shadow: var(--lx-shadow); font-size: calc(11 * var(--u)); }
+.tracker-root.ov2.stock-lux .ov2-extras b { font-size: calc(12 * var(--u)); }
 
 /* ── Section tabs: icon above the label, gold gradient when selected ── */
 .tracker-root.ov2.stock-lux .ov2-tabs.ov2-tabs--color { gap: calc(5 * var(--u)); }
