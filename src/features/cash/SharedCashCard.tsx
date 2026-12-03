@@ -1,109 +1,114 @@
-import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Share2, Users } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/features/auth/auth-context';
 import { useT } from '@/lib/i18n';
-import { fmtTotal } from '@/lib/tracker-helpers';
-import { Switch } from '@/components/ui/switch';
-import { useMerchantLiquidity } from '@/features/merchants/liquidity/useMerchantLiquidity';
-import type { LiquidityPublishMode, LiquidityStatus } from '@/features/merchants/liquidity/liquidity-model';
+import { fmtTotal, type CashAccount, type CashLedgerEntry } from '@/lib/tracker-helpers';
+import { getAccountBalance } from '@/lib/tracker-helpers';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { groupReceived, pairKey, planShareChange, planShareSync, shareableAccounts } from './cash-shares-model';
+import { useCashShares } from './useCashShares';
 
 interface Props {
-  /** The merchant's total cash in QAR, as shown in the In Hand (Total) tile. */
-  totalCash: number;
-  /** True once the cloud snapshot has been read, so an empty local state is never published. */
+  accounts: CashAccount[];
+  ledger: CashLedgerEntry[];
+  /** True once the cloud snapshot has been read, so a stale or empty local state never rewrites what partners see. */
   loaded: boolean;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-const STATUS_KEYS: Record<LiquidityStatus, string> = { available: 'cashShareStAvailable', limited: 'cashShareStLimited', unavailable: 'cashShareStUnavailable' };
-
 /**
- * Lets a merchant share the cash they hold with connected merchants, and shows what those
- * merchants share back. It rides on merchant_liquidity_profiles, whose policies already limit
- * reads to the owner and to merchants with a relationship.
+ * The merchant chooses which accounts each connected merchant can see. Nothing is shared until
+ * they choose, and a share can cover one account or all of them, for one merchant or several.
+ * Below it, the accounts other merchants share with this one.
  */
-export function SharedCashCard({ totalCash, loaded }: Props) {
+export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const t = useT();
-  const qc = useQueryClient();
-  const { merchantProfile } = useAuth();
-  const liq = useMerchantLiquidity();
-  const myId = merchantProfile?.merchant_id || null;
-  const mine = liq.myProfile;
-  const enabled = !!mine?.publishCashEnabled && mine.status === 'active';
-  const showAmount = !enabled || mine?.cashPublishMode === 'exact';
-  const total = Math.max(0, round2(totalCash || 0));
-  const channelId = useRef(Math.random().toString(36).slice(2));
+  const cs = useCashShares();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Set<string>>(new Set());
+  const usable = useMemo(() => shareableAccounts(accounts), [accounts]);
 
-  const publish = async (on: boolean, mode: LiquidityPublishMode, quiet = false) => {
-    if (!mine) return;
-    try {
-      await liq.saveProfile({
-        ...mine,
-        publishCashEnabled: on,
-        cashPublishMode: mode,
-        // Status-only sharing never stores the amount: partners can read the row itself.
-        publishedCashAmount: on && mode === 'exact' ? total : null,
-        cashStatus: on && total > 0 ? 'available' : 'unavailable',
-        autoSyncEnabled: false,
-        visibilityScope: 'relationships',
-        status: 'active',
-        expiresAt: null,
-      });
-      if (!quiet) toast.success(t(on ? 'cashShareOn' : 'cashShareOff'));
-    } catch {
-      if (!quiet) toast.error(t('cashShareFailed'));
-    }
-  };
-
-  // Keep the shared figure current while sharing is on.
-  const outOfDate = enabled && !!mine && (
-    (mine.cashPublishMode === 'exact' && (mine.publishedCashAmount == null || Math.abs(mine.publishedCashAmount - total) >= 0.01))
-    || mine.cashStatus !== (total > 0 ? 'available' : 'unavailable')
-  );
+  // Keep partners' view in step with my books, once my own state is known to be current.
+  const sync = useMemo(() => (cs.myId && loaded && !cs.isLoading && !cs.tableMissing ? planShareSync(cs.myId, accounts, ledger, cs.mine) : { writes: [], removeIds: [] }), [cs.myId, loaded, cs.isLoading, cs.tableMissing, accounts, ledger, cs.mine]);
+  const syncKey = JSON.stringify([sync.writes.map(w => [w.recipient_merchant_id, w.account_id, w.balance, w.account_name]), sync.removeIds]);
   useEffect(() => {
-    if (!loaded || !outOfDate || liq.isLoading) return;
-    const timer = setTimeout(() => { void publish(true, mine!.cashPublishMode === 'exact' ? 'exact' : 'status', true); }, 2500);
+    if (!sync.writes.length && !sync.removeIds.length) return;
+    const timer = setTimeout(() => { void cs.apply(sync).catch(() => undefined); }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, outOfDate, total, liq.isLoading]);
+  }, [syncKey]);
 
-  // A partner's change shows up here without a reload.
-  useEffect(() => {
-    if (!myId) return;
-    const channel = supabase.channel(`cash-share-${myId}-${channelId.current}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'merchant_liquidity_profiles' }, () => { void qc.invalidateQueries({ queryKey: ['merchant-liquidity'] }); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [myId, qc]);
+  if (!cs.myId || cs.tableMissing) return null;
 
-  if (!myId || liq.liquidityTableMissing) return null;
+  const openPicker = () => { setDraft(new Set(cs.mine.map(r => pairKey(r.recipient_merchant_id, r.account_id)))); setOpen(true); };
+  const toggle = (key: string, on: boolean) => setDraft(prev => { const next = new Set(prev); if (on) next.add(key); else next.delete(key); return next; });
+  const setAllFor = (merchantId: string, on: boolean) => setDraft(prev => { const next = new Set(prev); for (const a of usable) { if (on) next.add(pairKey(merchantId, a.id)); else next.delete(pairKey(merchantId, a.id)); } return next; });
+  const save = async () => {
+    try {
+      await cs.apply(planShareChange(cs.myId as string, accounts, ledger, cs.mine, draft));
+      toast.success(t('cashShareSaved'));
+      setOpen(false);
+    } catch { toast.error(t('cashShareFailed')); }
+  };
 
-  const shared = liq.boardEntries.filter(e => e.merchantId !== myId && e.relationshipId && e.relationshipStatus === 'active' && e.cash.enabled && !e.isStale);
-  const amountOf = (e: (typeof shared)[number]) => e.cash.mode === 'exact'
-    ? <>{fmtTotal(e.cash.exactAmount ?? 0)} <small>QAR</small></>
-    : e.cash.mode === 'range' ? <>{fmtTotal(e.cash.rangeMin ?? 0)}–{fmtTotal(e.cash.rangeMax ?? 0)} <small>QAR</small></>
-      : <>{t(STATUS_KEYS[e.cash.status])}</>;
-  const time = (iso: string) => new Date(iso).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const sharingNow = cs.connections.map(c => ({ ...c, rows: cs.mine.filter(r => r.recipient_merchant_id === c.merchantId) })).filter(c => c.rows.length);
+  const received = groupReceived(cs.received);
+  const time = (iso?: string) => iso ? new Date(iso).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
   return <>
     <section className="lx-card lx-share" aria-label={t('cashShareTitle')}>
       <h2><Share2 />{t('cashShareTitle')}</h2>
       <p className="lx-share-hint">{t('cashShareDesc')}</p>
-      <label className="lx-share-row"><span><b>{t('cashShareToggle')}</b><small>{fmtTotal(total)} QAR</small></span>
-        <Switch checked={enabled} disabled={!mine || liq.isSaving || (!loaded && !enabled)} onCheckedChange={on => void publish(on, 'exact')} aria-label={t('cashShareToggle')} /></label>
-      {enabled && <label className="lx-share-row"><span><b>{t('cashShareExact')}</b><small>{t(showAmount ? 'cashShareExactOn' : 'cashShareExactOff')}</small></span>
-        <Switch checked={showAmount} disabled={liq.isSaving} onCheckedChange={on => void publish(true, on ? 'exact' : 'status')} aria-label={t('cashShareExact')} /></label>}
-      {enabled && mine?.lastPublishedAt && <small className="lx-share-time">{t('cashShareUpdated')} {time(mine.lastPublishedAt)}</small>}
+      {sharingNow.length ? sharingNow.map(c => <div className="lx-share-row" key={c.merchantId}>
+        <span><b>{c.name}</b><small>{c.rows.map(r => r.account_name).join(' · ')}</small></span>
+      </div>) : <p className="lx-none">{t('cashShareNone')}</p>}
+      <button type="button" className="lx-share-manage" onClick={openPicker} disabled={cs.isLoading}>{t('cashShareManage')}</button>
     </section>
+
     <section className="lx-card lx-share" aria-label={t('cashSharedWithMe')}>
       <h2><Users />{t('cashSharedWithMe')}</h2>
-      {shared.length ? shared.map(e => <div className="lx-share-row" key={e.merchantId}>
-        <span><b>{e.merchantName}</b><small>{t('cashShareUpdated')} {time(e.updatedAt)}</small></span>
-        <strong className="lx-good">{amountOf(e)}</strong>
+      {received.length ? received.map(g => <div className="lx-share-group" key={g.merchantId}>
+        <div className="lx-share-row"><span><b>{cs.nameOf(g.merchantId)}</b></span><strong className="lx-good">{g.totals.map(x => `${fmtTotal(x.amount)} ${x.currency}`).join(' · ')}</strong></div>
+        {g.rows.map(r => <div className="lx-share-row lx-share-sub" key={r.id}>
+          <span><b>{r.account_name}</b><small>{t('cashShareUpdated')} {time(r.updated_at)}</small></span>
+          <strong>{fmtTotal(Number(r.balance))} <small>{r.currency}</small></strong>
+        </div>)}
       </div>) : <p className="lx-none">{t('cashSharedEmpty')}</p>}
     </section>
+
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="lx-share-dialog max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t('cashShareDialogTitle')}</DialogTitle>
+          <DialogDescription>{t('cashShareDialogDesc')}</DialogDescription>
+        </DialogHeader>
+        {!cs.connections.length ? <p className="lx-none">{t('cashShareNoConnections')}</p>
+          : !usable.length ? <p className="lx-none">{t('cashShareNoAccounts')}</p>
+            : cs.connections.map(c => {
+              const chosen = usable.filter(a => draft.has(pairKey(c.merchantId, a.id))).length;
+              return <fieldset className="lx-share-merchant" key={c.merchantId}>
+                <legend>{c.name}</legend>
+                <div className="lx-share-bulk">
+                  <small>{chosen}/{usable.length}</small>
+                  <button type="button" onClick={() => setAllFor(c.merchantId, true)} disabled={chosen === usable.length}>{t('cashShareSelectAll')}</button>
+                  <button type="button" onClick={() => setAllFor(c.merchantId, false)} disabled={!chosen}>{t('cashShareClear')}</button>
+                </div>
+                {usable.map(a => {
+                  const key = pairKey(c.merchantId, a.id);
+                  const id = `share-${key}`;
+                  return <label className="lx-share-pick" key={key} htmlFor={id}>
+                    <Checkbox id={id} checked={draft.has(key)} onCheckedChange={v => toggle(key, v === true)} aria-label={`${c.name}: ${a.name}`} />
+                    <span><b>{a.name}</b><small>{a.currency}</small></span>
+                    <strong>{fmtTotal(getAccountBalance(a.id, ledger))}</strong>
+                  </label>;
+                })}
+              </fieldset>;
+            })}
+        <DialogFooter>
+          <button type="button" className="lx-share-btn" onClick={() => setOpen(false)}>{t('cancel')}</button>
+          <button type="button" className="lx-share-btn is-primary" onClick={() => void save()} disabled={cs.isSaving || !cs.connections.length}>{cs.isSaving ? t('saving') : t('save')}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </>;
 }

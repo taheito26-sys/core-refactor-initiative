@@ -4332,7 +4332,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
 
       {redesigned && <CashOverview
         smsPanel={smsPanel}
-        sharePanel={<SharedCashCard totalCash={totalQAR} loaded={cloudLoaded} />}
+        sharePanel={<SharedCashCard accounts={accounts} ledger={ledger} loaded={cloudLoaded} />}
         state={state}
         section={innerTab}
         onSection={setInnerTab}

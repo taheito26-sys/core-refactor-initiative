@@ -1,103 +1,124 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
 
-const saveProfile = vi.fn().mockResolvedValue(undefined);
-let liquidity: Record<string, unknown> = {};
-vi.mock('@/integrations/supabase/client', () => {
-  const channel = { on: () => channel, subscribe: () => channel };
-  return { supabase: { channel: () => channel, removeChannel: vi.fn() } };
-});
 vi.mock('@/lib/theme-context', () => ({ useTheme: () => ({ settings: { language: 'en' } }) }));
-vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => ({ merchantProfile: { merchant_id: 'M-ME' } }) }));
-vi.mock('@/features/merchants/liquidity/useMerchantLiquidity', () => ({ useMerchantLiquidity: () => liquidity }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const apply = vi.fn().mockResolvedValue(undefined);
+let hook: Record<string, unknown> = {};
+vi.mock('@/features/cash/useCashShares', () => ({ useCashShares: () => hook }));
 import { SharedCashCard } from '@/features/cash/SharedCashCard';
 
-const profile = (over: Record<string, unknown> = {}) => ({
-  merchantId: 'M-ME', publishCashEnabled: false, publishUsdtEnabled: false, publishedCashAmount: null, publishedUsdtAmount: 5,
-  cashPublishMode: 'status', usdtPublishMode: 'exact', cashRangeMin: null, cashRangeMax: null, usdtRangeMin: null, usdtRangeMax: null,
-  cashStatus: 'unavailable', usdtStatus: 'available', reserveBufferCash: 0, reserveBufferUsdt: 0, visibilityScope: 'network', autoSyncEnabled: true,
-  lastPublishedAt: null, expiresAt: null, status: 'active', ...over,
-});
-const partner = (over: Record<string, unknown> = {}) => ({
-  merchantId: 'M-PARTNER', relationshipId: 'r1', merchantName: 'Partner Exchange', relationshipStatus: 'active', region: null,
-  cash: { enabled: true, mode: 'exact', exactAmount: 125000, rangeMin: null, rangeMax: null, status: 'available', reserveBuffer: 0 },
-  usdt: { enabled: false, mode: 'status', exactAmount: null, rangeMin: null, rangeMax: null, status: 'unavailable', reserveBuffer: 0 },
-  updatedAt: new Date().toISOString(), expiresAt: null, isStale: false, ...over,
-});
-const setup = (myProfile: unknown, boardEntries: unknown[] = []) => {
-  liquidity = { myProfile: myProfile, boardEntries, isLoading: false, isSaving: false, liquidityTableMissing: false, saveProfile };
-};
-const show = (props: { totalCash: number; loaded: boolean }) => render(<QueryClientProvider client={new QueryClient()}><SharedCashCard {...props} /></QueryClientProvider>);
+const acc = (id: string, over: Partial<CashAccount> = {}): CashAccount => ({ id, name: `Acc ${id}`, type: 'hand', currency: 'QAR', status: 'active', createdAt: 0, ...over });
+const accounts = [acc('a1'), acc('a2', { type: 'bank' }), acc('a3', { type: 'merchant_custody' })];
+const ledger: CashLedgerEntry[] = [{ id: 'l1', ts: 1, type: 'deposit', accountId: 'a1', direction: 'in', amount: 1000, currency: 'QAR' }, { id: 'l2', ts: 1, type: 'deposit', accountId: 'a2', direction: 'in', amount: 50, currency: 'QAR' }];
+const connections = [{ merchantId: 'M-B', name: 'Partner B' }, { merchantId: 'M-C', name: 'Partner C' }];
+const share = (recipient: string, accountId: string, over: Record<string, unknown> = {}) => ({ id: `${recipient}-${accountId}`, owner_merchant_id: 'M-ME', recipient_merchant_id: recipient, account_id: accountId, account_name: `Acc ${accountId}`, account_type: 'hand', currency: 'QAR', balance: 1000, ...over });
+const setup = (over: Record<string, unknown> = {}) => { hook = { myId: 'M-ME', isLoading: false, tableMissing: false, mine: [], received: [], connections, nameOf: (id: string) => id, apply, isSaving: false, ...over }; };
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 
-describe('sharing cash with connected merchants', () => {
-  it('turning sharing on publishes the total to relationships only, keeping the USDT settings', async () => {
-    setup(profile());
-    show({ totalCash: 171100.456, loaded: true });
-    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Share my total cash' })); });
-    expect(saveProfile).toHaveBeenCalledTimes(1);
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({
-      publishCashEnabled: true, cashPublishMode: 'exact', publishedCashAmount: 171100.46, cashStatus: 'available',
-      visibilityScope: 'relationships', autoSyncEnabled: false, publishedUsdtAmount: 5, usdtPublishMode: 'exact',
-    });
+describe('sharing cash account by account', () => {
+  it('shares nothing until the merchant chooses', () => {
+    setup();
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    expect(screen.getByText('You are not sharing any account.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    expect(screen.getAllByRole('checkbox').every(b => b.getAttribute('aria-checked') === 'false')).toBe(true);
+    expect(apply).not.toHaveBeenCalled();
   });
 
-  it('status-only sharing never stores the amount', async () => {
-    setup(profile({ publishCashEnabled: true, cashPublishMode: 'exact', publishedCashAmount: 1000, cashStatus: 'available' }));
-    show({ totalCash: 1000, loaded: true });
-    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Show exact amount' })); });
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({ publishCashEnabled: true, cashPublishMode: 'status', publishedCashAmount: null });
+  it('offers every connected merchant and only shareable accounts (no custody)', () => {
+    setup();
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    expect(screen.getAllByRole('checkbox').map(b => b.getAttribute('aria-label'))).toEqual(['Partner B: Acc a1', 'Partner B: Acc a2', 'Partner C: Acc a1', 'Partner C: Acc a2']);
   });
 
-  it('turning sharing off clears the published amount', async () => {
-    setup(profile({ publishCashEnabled: true, cashPublishMode: 'exact', publishedCashAmount: 1000, cashStatus: 'available' }));
-    show({ totalCash: 1000, loaded: true });
-    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Share my total cash' })); });
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({ publishCashEnabled: false, publishedCashAmount: null, cashStatus: 'unavailable' });
+  it('saves one account for one merchant and all accounts for another', async () => {
+    setup();
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Partner B: Acc a1' }));
+    fireEvent.click(within(screen.getByText('Partner C').closest('fieldset') as HTMLElement).getByRole('button', { name: 'Select all' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    const plan = apply.mock.calls[0][0];
+    expect(plan.writes.map((w: { recipient_merchant_id: string; account_id: string }) => `${w.recipient_merchant_id}:${w.account_id}`).sort()).toEqual(['M-B:a1', 'M-C:a1', 'M-C:a2']);
+    expect(plan.removeIds).toEqual([]);
   });
 
-  it('republishes when the balance changes, but never before the cloud state is loaded', async () => {
+  it('unticking removes that share only', async () => {
+    setup({ mine: [share('M-B', 'a1'), share('M-C', 'a1')] });
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    expect(screen.getByRole('checkbox', { name: 'Partner B: Acc a1' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Partner B: Acc a1' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    expect(apply.mock.calls[0][0]).toEqual({ writes: [], removeIds: ['M-B-a1'] });
+  });
+
+  it('says so when there are no connected merchants', () => {
+    setup({ connections: [] });
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    expect(screen.getByText('You have no connected merchants yet.')).toBeTruthy();
+  });
+});
+
+describe('keeping partners up to date', () => {
+  it('pushes a changed balance after a short delay', async () => {
     vi.useFakeTimers();
-    setup(profile({ publishCashEnabled: true, cashPublishMode: 'exact', publishedCashAmount: 1000, cashStatus: 'available' }));
-    const view = show({ totalCash: 0, loaded: false });
-    await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(saveProfile).not.toHaveBeenCalled();
-    view.rerender(<QueryClientProvider client={new QueryClient()}><SharedCashCard totalCash={1500} loaded /></QueryClientProvider>);
+    setup({ mine: [share('M-B', 'a1', { balance: 900 })] });
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
     await act(async () => { vi.advanceTimersByTime(3000); });
-    expect(saveProfile).toHaveBeenCalledTimes(1);
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({ publishedCashAmount: 1500, publishCashEnabled: true });
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0].writes[0]).toMatchObject({ recipient_merchant_id: 'M-B', account_id: 'a1', balance: 1000 });
   });
 
-  it('does not republish when the shared amount is already current', async () => {
+  it('does nothing before the cloud state is loaded, or when already current', async () => {
     vi.useFakeTimers();
-    setup(profile({ publishCashEnabled: true, cashPublishMode: 'exact', publishedCashAmount: 1000, cashStatus: 'available' }));
-    show({ totalCash: 1000, loaded: true });
+    setup({ mine: [share('M-B', 'a1', { balance: 900 })] });
+    const view = render(<SharedCashCard accounts={accounts} ledger={ledger} loaded={false} />);
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(saveProfile).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
+    setup({ mine: [share('M-B', 'a1', { balance: 1000 })] });
+    view.rerender(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(apply).not.toHaveBeenCalled();
   });
 
-  it('lists what connected merchants share and hides own, pending, stale, unshared and unconnected rows', () => {
-    setup(profile(), [
-      partner(),
-      partner({ merchantId: 'M-ME', merchantName: 'Myself' }),
-      partner({ merchantId: 'M-P', merchantName: 'Pending Co', relationshipStatus: 'pending' }),
-      partner({ merchantId: 'M-S', merchantName: 'Stale Co', isStale: true }),
-      partner({ merchantId: 'M-N', merchantName: 'Network Co', relationshipId: null, relationshipStatus: 'network' }),
-      partner({ merchantId: 'M-O', merchantName: 'Off Co', cash: { ...partner().cash, enabled: false } }),
-      partner({ merchantId: 'M-H', merchantName: 'Hidden Co', cash: { ...partner().cash, mode: 'status', status: 'limited' } }),
-    ]);
-    show({ totalCash: 0, loaded: true });
-    expect(screen.getByText('Partner Exchange')).toBeTruthy();
-    expect(screen.getByText(/125,000/)).toBeTruthy();
-    expect(screen.getByText('Hidden Co')).toBeTruthy();
-    expect(screen.getByText('Limited')).toBeTruthy();
-    for (const name of ['Myself', 'Pending Co', 'Stale Co', 'Network Co', 'Off Co']) expect(screen.queryByText(name)).toBeNull();
+  it('stops sharing an account that was closed', async () => {
+    vi.useFakeTimers();
+    setup({ mine: [share('M-B', 'a2')] });
+    render(<SharedCashCard accounts={[acc('a1'), acc('a2', { status: 'inactive' })]} ledger={ledger} loaded />);
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(apply.mock.calls[0][0].removeIds).toEqual(['M-B-a2']);
+  });
+});
+
+describe('cash shared with me', () => {
+  it('lists each merchant with a total and their accounts', () => {
+    setup({
+      nameOf: (id: string) => (id === 'M-X' ? 'Merchant X' : id),
+      received: [
+        { id: 'r1', owner_merchant_id: 'M-X', recipient_merchant_id: 'M-ME', account_id: 'x1', account_name: 'X Safe', account_type: 'hand', currency: 'QAR', balance: '125000', updated_at: new Date().toISOString() },
+        { id: 'r2', owner_merchant_id: 'M-X', recipient_merchant_id: 'M-ME', account_id: 'x2', account_name: 'X CIB', account_type: 'bank', currency: 'EGP', balance: '900000.5', updated_at: new Date().toISOString() },
+      ],
+    });
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    expect(screen.getByText('Merchant X')).toBeTruthy();
+    expect(screen.getByText('X Safe')).toBeTruthy();
+    expect(screen.getByText('X CIB')).toBeTruthy();
+    expect(screen.getByText(/125,000 QAR/)).toBeTruthy();
   });
 
-  it('shows an empty message when nobody shares', () => {
-    setup(profile(), []);
-    show({ totalCash: 0, loaded: true });
-    expect(screen.getByText('No connected merchant is sharing cash right now.')).toBeTruthy();
+  it('says when nobody shares, and renders nothing when the feature table is missing', () => {
+    setup();
+    const view = render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    expect(screen.getByText('No connected merchant is sharing cash with you.')).toBeTruthy();
+    cleanup();
+    setup({ tableMissing: true });
+    const empty = render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    expect(empty.container.innerHTML).toBe('');
+    view.unmount();
   });
 });

@@ -187,6 +187,7 @@
 .lx-flow-chart .lx-bar-in { fill: var(--lx-green); }
 .lx-flow-chart .lx-bar-out { fill: var(--lx-red); }
 .lx-flow-dates { display: flex; justify-content: space-between; font-size: calc(11 * var(--u)); color: var(--lx-ink); padding-inline-start: 13%; }
+.lx-share-sub { padding-inline-start: calc(10 * var(--u)); }
 .lx-none { margin: calc(8 * var(--u)) 0 0; font-size: calc(12 * var(--u)); color: var(--lx-muted); }
 
 /* ─── Recent activity ─── */
@@ -259,3 +260,22 @@
 @media (min-width: 768px) {
   .cm-overview.lx-root { border-radius: calc(16 * var(--u)); overflow: hidden; }
 }
+
+/* Cash sharing. The dialog is rendered in a portal outside .lx-root, so everything below uses
+   pixel sizes and the app-wide theme tokens rather than the page's --u scale and --lx-* variables. */
+.lx-share-manage { margin-top: calc(8 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); border-radius: calc(10 * var(--u)); border: 0; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: calc(13 * var(--u)); font-weight: 700; }
+.lx-share-manage:disabled { opacity: .5; }
+.lx-share-dialog { gap: 12px; }
+.lx-share-merchant { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 8px 14px 10px; margin: 0; min-width: 0; }
+.lx-share-merchant legend { padding: 0 6px; font-weight: 800; font-size: 14px; }
+.lx-share-bulk { display: flex; align-items: center; gap: 14px; font-size: 12px; padding-bottom: 4px; }
+.lx-share-bulk small { margin-inline-end: auto; color: hsl(var(--muted-foreground)); }
+.lx-share-bulk button { background: transparent; border: 0; padding: 4px 2px; color: hsl(var(--primary)); font-weight: 700; font-size: 12px; }
+.lx-share-bulk button:disabled { opacity: .4; }
+.lx-share-pick { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid hsl(var(--border)); cursor: pointer; }
+.lx-share-pick > span { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 14px; }
+.lx-share-pick small { color: hsl(var(--muted-foreground)); font-size: 11px; }
+.lx-share-pick strong { white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; font-size: 14px; }
+.lx-share-btn { padding: 9px 18px; border-radius: 10px; border: 1px solid hsl(var(--border)); background: transparent; color: inherit; font-size: 14px; font-weight: 700; }
+.lx-share-btn.is-primary { background: hsl(var(--primary)); border-color: transparent; color: hsl(var(--primary-foreground)); }
+.lx-share-btn:disabled { opacity: .5; }
