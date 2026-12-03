@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { formatDistanceToNow, format, isToday, isYesterday, differenceInSeconds } from 'date-fns';
 import {
   MoreHorizontal, Reply, Edit2, Trash2, Eye, Check, CheckCheck, Clock,
-  Copy, Forward, Pin, Bookmark, ArrowDown, Flame, Monitor,
+  Copy, Forward, Pin, Bookmark, ArrowDown, Flame, Monitor, Lock, Phone, Play, Pause,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/lib/chat-store';
@@ -18,6 +18,7 @@ import { OfferCard } from './OfferCard';
 import { getAttachment, getSignedUrl } from '../api/chat';
 import { toast } from 'sonner';
 import { resolveMessageSenderLabel } from '../lib/identity';
+import { clock, roleLabel } from '../lib/desk';
 import { useTheme } from '@/lib/theme-context';
 
 interface Props {
@@ -178,40 +179,20 @@ function VoiceNotePlayer({ message, isMe }: { message: ChatMessage; isMe: boolea
   const isLoading = loadingId === message.id;
 
   return (
-    <div className="flex items-center gap-2.5 min-w-[200px] py-1">
-      <button onClick={toggle} disabled={isLoading}
-        className={cn('h-9 w-9 rounded-full flex items-center justify-center shrink-0 transition-colors',
-          isMe ? 'bg-primary/20 text-primary' : 'bg-primary/15 text-primary', isLoading && 'opacity-40')}>
+    <div className="chat-voice">
+      <button type="button" onClick={toggle} disabled={isLoading} aria-label={playing ? 'Pause' : 'Play'} className={cn('chat-voice-play', isLoading && 'opacity-40')}>
         {isLoading
-          ? <span className="h-3.5 w-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-          : <span className="text-sm ml-0.5">{playing ? '⏸' : '▶'}</span>}
+          ? <span className="h-4 w-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+          : playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
       </button>
-      <div className="flex-1 flex flex-col gap-0.5">
-        <div className="flex items-end gap-[1.5px] h-6">
-          {waveform.slice(0, 40).map((v, i) => {
-            const pctPos = (i / waveform.length) * 100;
-            const isPast = pctPos <= progress;
-            return (
-              <div key={i}
-                className={cn('w-[2px] rounded-full transition-colors duration-100',
-                  isPast ? (isMe ? 'bg-primary/70' : 'bg-primary/60') : 'bg-muted-foreground/20')}
-                style={{ height: `${Math.max(3, v * 22)}px` }}
-              />
-            );
-          })}
-        </div>
-        <div className="flex justify-between items-center">
-          <span className="text-[10px] text-muted-foreground/50">
-            {playing ? `${Math.floor(currentSec / 60)}:${(currentSec % 60).toString().padStart(2, '0')}` : `${Math.floor(totalSec / 60)}:${(totalSec % 60).toString().padStart(2, '0')}`}
-          </span>
-          <button onClick={cycleSpeed} className="text-[9px] font-bold text-muted-foreground/60 hover:text-muted-foreground transition-colors px-1">
-            {playbackRate}×
-          </button>
-        </div>
+      <span className="chat-voice-time">{playing ? clock(currentSec * 1000) : clock(totalSec * 1000)}</span>
+      <div className="chat-voice-wave" aria-hidden="true">
+        {waveform.slice(0, 40).map((v, i) => {
+          const isPast = (i / waveform.length) * 100 <= progress;
+          return <i key={i} className={cn('chat-voice-bar', isPast && 'is-past')} style={{ height: `${Math.max(4, v * 26)}px` }} />;
+        })}
       </div>
-      <div className={cn('h-6 w-6 rounded-full flex items-center justify-center text-[10px] shrink-0', isMe ? 'bg-primary/15' : 'bg-muted')}>
-        🎙
-      </div>
+      <button type="button" onClick={cycleSpeed} className="chat-voice-speed" aria-label="Playback speed">{playbackRate}×</button>
     </div>
   );
 }
@@ -404,7 +385,7 @@ function BubbleTail({ isMe }: { isMe: boolean }) {
   return (
     <svg
       className={cn(
-        'absolute top-0 w-2.5 h-3.5',
+        'chat-bubble-tail absolute top-0 w-2.5 h-3.5',
         isMe ? '-right-2 text-[hsl(var(--wa-out-bubble,120,25%,95%))] dark:text-[hsl(var(--wa-out-bubble-dark,163,55%,15%))]' : '-left-2 text-card',
       )}
       viewBox="0 0 10 14"
@@ -599,9 +580,9 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                 if (m.type === 'system' || m.type === 'call_summary') {
                   return (
                     <div key={m.id} className="flex justify-center py-1">
-                      <span className="px-3 py-1 rounded-lg bg-muted/60 text-[11px] text-muted-foreground italic">
-                        {m.content}
-                      </span>
+                      {m.type === 'call_summary'
+                        ? <span className="chat-call-pill"><Phone aria-hidden="true" />{m.content}</span>
+                        : <span className="px-3 py-1 rounded-lg bg-muted/60 text-[11px] text-muted-foreground italic">{m.content}</span>}
                     </div>
                   );
                 }
@@ -624,15 +605,19 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                     {/* Phase 38: Avatar for non-own first-in-group messages */}
                     {!isMe && isFirstInGroup && (
                       <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 mr-1.5 mt-0.5 self-start"
+                        className="chat-avatar w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 mr-1.5 mt-0.5 self-start"
                         style={{ background: avatarGradient(m.sender_id) }}
                       >
                         {senderLabel[0]?.toUpperCase() ?? '?'}
                       </div>
                     )}
-                    {!isMe && !isFirstInGroup && <div className="w-7 mr-1.5 shrink-0" />}
+                    {!isMe && !isFirstInGroup && <div className="chat-avatar w-7 mr-1.5 shrink-0" />}
 
                     <div className={cn('relative max-w-[80%] sm:max-w-[60%]', isHighlighted && 'animate-pulse')}>
+
+                      {!isMe && isFirstInGroup && !emojiOnly && !isOfferMessage && (
+                        <p className="chat-sender"><b>{senderLabel}</b>{roomType !== 'merchant_collab' && <span> ({roleLabel(roomType, isRTL)})</span>}</p>
+                      )}
 
                       {/* Phase 3: Emoji-only — no bubble */}
                       {emojiOnly ? (
@@ -650,7 +635,8 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
 
                           {/* Bubble */}
                           <div className={cn(
-                            'relative px-2.5 py-1.5 text-[14.2px] leading-[19px] shadow-sm',
+                            'chat-bubble relative px-2.5 py-1.5 text-[14.2px] leading-[19px] shadow-sm',
+                            isMe ? 'chat-bubble-out' : 'chat-bubble-in',
                             isMe
                               ? 'bg-[hsl(var(--wa-out-bubble,120,25%,95%))] dark:bg-[hsl(var(--wa-out-bubble-dark,163,55%,15%))] text-foreground'
                               : 'bg-card text-foreground',
@@ -686,13 +672,6 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                               >
                                 {watermarkStamp}
                               </span>
-                            )}
-
-                            {/* Sender name for group chats */}
-                            {!isMe && isFirstInGroup && (
-                              <p className="relative z-10 text-[12.5px] font-semibold text-primary mb-0.5 leading-tight">
-                                {senderLabel}
-                              </p>
                             )}
 
                             {/* Reply preview */}
@@ -773,6 +752,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                                 {format(new Date(m.created_at), 'HH:mm')}
                               </span>
                               {isMe && <ReceiptWithTooltip status={m.receipt_status} isOptimistic={isOptimistic} readAt={m.metadata?.read_at as string} />}
+                              {!isMe && roomType === 'merchant_private' && <Lock className="chat-bubble-lock" aria-label="End-to-end encrypted" />}
                               {isFailed && <span className="text-[10px] text-destructive font-medium">!</span>}
                             </div>
                             <div className="clear-both" />

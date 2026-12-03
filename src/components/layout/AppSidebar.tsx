@@ -28,6 +28,7 @@ import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '@/lib/theme-context';
+import { useChatStore } from '@/lib/chat-store';
 import { useIsAdmin } from '@/features/admin/hooks/useAdminProfiles';
 
 interface NavItem {
@@ -68,15 +69,18 @@ export function MobileBottomNav({ onMoreClick }: { onMoreClick: () => void }) {
     { labelKey: 'mloanTab', fallback: 'Loans', icon: Database, path: '/trading/orders?tab=usdt' },
     { ...tradingNav[2], icon: Box },
     { labelKey: 'add', fallback: 'Add', icon: Plus, path: '#new-loan' },
+    tradingNav[4], // Messages
     { labelKey: 'loansReports', fallback: 'Reports', icon: BarChart3, path: '#loan-reports' },
-  ] : isP2P ? [tradingNav[0], { ...tradingNav[5], icon: ArrowLeftRight }, tradingNav[1], { ...tradingNav[3], icon: Wallet, labelKey: 'pmWallet' }] : [
+  ] : isP2P ? [tradingNav[0], { ...tradingNav[5], icon: ArrowLeftRight }, tradingNav[1], { ...tradingNav[3], icon: Wallet, labelKey: 'pmWallet' }, tradingNav[4]] : [
     tradingNav[0], // Dashboard
     tradingNav[1], // Orders
     tradingNav[2], // Stock
     tradingNav[3], // Cash
+    tradingNav[4], // Messages
   ].filter(Boolean) as NavItem[];
 
   const { settings } = useTheme();
+  const unreadMessages = useChatStore((s) => Object.values(s.unreadCounts).reduce((sum, n) => sum + (n > 0 ? n : 0), 0));
 
   // Mounted straight on the body and pinned to the screen's bottom edge, so no page height, zoom level,
   // transform or scroll container above it can push the main navigation out of view.
@@ -101,6 +105,7 @@ export function MobileBottomNav({ onMoreClick }: { onMoreClick: () => void }) {
           >
             <span className="mobile-bottom-nav__icon-wrap">
               <item.icon className="mobile-bottom-nav__icon" />
+              {item.path === '/chat' && unreadMessages > 0 && <span className="mobile-bottom-nav__badge" aria-label={`${unreadMessages}`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
             </span>
             <span className="mobile-bottom-nav__label">{t(item.labelKey as any) || item.fallback}</span>
           </Link>

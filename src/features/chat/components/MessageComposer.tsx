@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/auth-context';
+import { useTheme } from '@/lib/theme-context';
 import { uploadAttachment, validateAttachment } from '../api/chat';
 import type { ChatRoomPolicy, ChatRoomType } from '../types';
 import { validateFileUpload } from '../lib/privacy-engine';
@@ -273,6 +274,8 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { userId } = useAuth();
+  const { settings: themeSettings } = useTheme();
+  const isRTL = themeSettings.language === 'ar';
   const voice = useVoiceRecorder();
   const canSendImages = roomPolicy?.allow_images ?? true;
   const canSendFiles = roomPolicy?.allow_files ?? true;
@@ -552,7 +555,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
   // ── Main composer ────────────────────────────────────────────────────────
   return (
     <div
-      className="border-t border-border/50 bg-card relative"
+      className="chat-composer border-t border-border/50 bg-card relative"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -633,9 +636,9 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
         </div>
       )}
 
-      <div className="flex items-end gap-1 px-2.5 py-2">
+      <div className="chat-composer-row flex items-end gap-1 px-2.5 py-2">
         {/* Emoji picker */}
-        <div className="relative">
+        <div className="chat-composer-emoji relative">
           <button
             onClick={() => { setShowEmojiPicker((v) => !v); setShowAttachMenu(false); setShowTimerPicker(false); }}
             className={cn(
@@ -715,26 +718,51 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
         {onPrivacyDashboard && (
           <button
             onClick={onPrivacyDashboard}
-            className="h-9 w-9 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all shrink-0"
+            className="chat-composer-privacy h-9 w-9 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all shrink-0"
             title="Privacy & Security"
           >
             <Shield className="h-4.5 w-4.5" />
           </button>
         )}
 
+        {/* Direct file picker, next to the attach menu */}
+        <button
+          type="button"
+          aria-label={isRTL ? 'إرفاق ملف' : 'Attach file'}
+          disabled={!canSendFiles}
+          onClick={() => { if (!canSendFiles) { toast.error('Files are disabled in this room'); return; } fileInputRef.current?.click(); }}
+          className={cn('chat-composer-clip h-9 w-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all shrink-0', !canSendFiles && 'opacity-40 cursor-not-allowed')}
+        >
+          <Paperclip className="h-4.5 w-4.5" />
+        </button>
+
         {/* Text input */}
-        <div className="flex-1 relative">
+        <div className="chat-composer-field flex-1 relative">
           <textarea
             ref={textareaRef}
             value={content}
             onChange={handleChange}
             onKeyDown={handleKey}
             onPaste={handlePaste}
-            placeholder="Type a message"
+            placeholder={isRTL ? 'رسالة مشفّرة…' : 'Encrypted Message…'}
             rows={1}
             className="w-full resize-none bg-muted/40 rounded-3xl border-none px-3.5 py-3 text-base sm:px-4 sm:py-2.5 sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/50 max-h-44 overflow-y-auto pr-24 sm:pr-24 transition-[height,box-shadow] duration-200"
             style={{ height: 'auto' }}
           />
+
+          {!content.trim() && (
+            <button
+              type="button"
+              aria-label={isRTL ? 'رسالة صوتية' : 'Voice message'}
+              onClick={() => {
+                if (!canSendVoiceNotes) { toast.error('Voice notes are disabled in this room'); return; }
+                void voice.start();
+              }}
+              disabled={uploading || !canSendVoiceNotes}
+              className={cn('chat-composer-mic absolute end-2 sm:end-24 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground transition-colors z-10', canSendVoiceNotes ? 'hover:text-foreground' : 'opacity-40 cursor-not-allowed')}>
+              <Mic className="h-4.5 w-4.5" />
+            </button>
+          )}
 
           {/* Inline action buttons */}
           <div className="absolute right-2 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 z-10 sm:flex">
@@ -776,34 +804,20 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
           </div>
         </div>
 
-        {/* Voice OR Send button — Phase 36: send pulse */}
-        {content.trim() ? (
-          <button onClick={handleSend} disabled={uploading || content.length > 4096}
-            className={cn(
-              'h-9 w-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground shadow-sm hover:opacity-90 transition-all shrink-0',
-              sendPulse && 'scale-90',
-            )}>
-            {uploading
-              ? <span className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-              : <Send className="h-4.5 w-4.5" />}
-          </button>
-        ) : (
-          <button
-            onClick={() => {
-              if (!canSendVoiceNotes) {
-                toast.error('Voice notes are disabled in this room');
-                return;
-              }
-              void voice.start();
-            }}
-            disabled={uploading || !canSendVoiceNotes}
-            className={cn(
-              'h-9 w-9 rounded-full flex items-center justify-center text-muted-foreground transition-colors shrink-0',
-              canSendVoiceNotes ? 'hover:text-foreground hover:bg-muted/50' : 'opacity-40 cursor-not-allowed',
-            )}>
-            <Mic className="h-4.5 w-4.5" />
-          </button>
-        )}
+        {/* Voice sits inside the input; Send is always visible and only active once there is something to send */}
+        <button
+          type="button"
+          aria-label={isRTL ? 'إرسال' : 'Send'}
+          onClick={handleSend}
+          disabled={uploading || !content.trim() || content.length > 4096}
+          className={cn(
+            'chat-composer-send h-9 w-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground shadow-sm hover:opacity-90 transition-all shrink-0 disabled:opacity-60',
+            sendPulse && 'scale-90',
+          )}>
+          {uploading
+            ? <span className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+            : <Send className="h-4.5 w-4.5" />}
+        </button>
       </div>
     </div>
   );

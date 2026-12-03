@@ -41,6 +41,10 @@ import { usePrivacyGuard } from '../hooks/usePrivacyGuard';
 import { useMarketOffers } from '../hooks/useMarketOffers';
 import { usePrivacySettings } from '../hooks/usePrivacySettings';
 import { resolveMessageSenderLabel } from '../lib/identity';
+import { ChatDeskChips, ChatDeskHeader, PinnedDesk } from '../components/ChatDesk';
+import { OrderReferenceCard } from '../components/OrderReferenceCard';
+import { filterDeskRooms, latestOrderReference, unreadByFilter, type DeskFilter } from '../lib/desk';
+import '@/styles/chat-desk.css';
 import { cn } from '@/lib/utils';
 
 export default function ChatWorkspacePage() {
@@ -89,6 +93,13 @@ export default function ChatWorkspacePage() {
   const [forwardMsg, setForwardMsg] = useState<ChatMessage | null>(null);
   const [showNewChat, setShowNewChat] = useState(false);
   const [showPrivacyDashboard, setShowPrivacyDashboard] = useState(false);
+
+  // ── Mobile desk: chips, search and the strip of conversations ─────────
+  const [deskFilter, setDeskFilter] = useState<DeskFilter>('all');
+  const [deskQuery, setDeskQuery] = useState('');
+  const [deskSearchOpen, setDeskSearchOpen] = useState(false);
+  const [deskUnreadOnly, setDeskUnreadOnly] = useState(false);
+  const unreadCounts = useChatStore((s) => s.unreadCounts);
 
   // URL → room/message
   useEffect(() => {
@@ -279,6 +290,7 @@ export default function ChatWorkspacePage() {
 
   // ── Mute state (derived from room list) ─────────────────────────────────
   const isRoomMuted = activeRoom?.is_muted ?? false;
+  const orderReference = useMemo(() => latestOrderReference(messages), [messages]);
 
   // ── Clear chat handler ──────────────────────────────────────────────────
   const handleClearChat = useCallback(async () => {
@@ -320,7 +332,7 @@ export default function ChatWorkspacePage() {
   } : {};
 
   // ── Thread content (shared between mobile and desktop) ─────────────────
-  const renderThread = (onBack?: () => void) => {
+  const renderThread = (onBack?: () => void, opts?: { hideBack?: boolean }) => {
     if (!activeRoom) {
       return (
         <div className="flex flex-col items-center justify-center flex-1 gap-3 text-muted-foreground">
@@ -343,7 +355,7 @@ export default function ChatWorkspacePage() {
         <ConversationHeader
           room={activeRoom}
           meId={meId}
-          onToggleSidebar={onBack ?? (() => setShowSidebar((v) => !v))}
+          onToggleSidebar={opts?.hideBack ? undefined : (onBack ?? (() => setShowSidebar((v) => !v)))}
           onSearchToggle={() => setShowSearch((v) => !v)}
           onViewInfo={() => setShowRoomInfo((v) => !v)}
           onMuteToggle={handleMuteToggle}
@@ -406,6 +418,7 @@ export default function ChatWorkspacePage() {
           </div>
         ) : (
           <>
+            {orderReference && <OrderReferenceCard order={orderReference} isRTL={isRTL} />}
             <MessageList
               messages={messages}
               meId={meId}
@@ -484,29 +497,37 @@ export default function ChatWorkspacePage() {
   // ── Mobile: single-pane rendering ────────────────────────────────────────
   if (isMobile) {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="flex flex-col h-full bg-background overflow-hidden">
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="chat-desk flex flex-col h-full bg-background overflow-hidden">
         <CallOverlay webrtc={webrtc} />
         {lightbox}
         {roomInfo}
         {forwardModal}
         {newChatModal}
         {privacyPanel}
-        {mobilePane === 'list' ? (
-          <div className="flex flex-col flex-1 min-w-0 h-full chat-pane-enter-left">
-            <ConversationSidebar
-              rooms={rooms}
-              activeRoomId={activeRoomId}
-              onSelectRoom={handleSelectRoom}
-              onNewChat={() => setShowNewChat(true)}
-              isLoading={roomsQuery.isLoading}
-              meId={meId}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col flex-1 min-w-0 h-full chat-pane-enter-right">
-            {renderThread(handleMobileBack)}
-          </div>
-        )}
+        <ChatDeskHeader
+          isRTL={isRTL}
+          searchOpen={deskSearchOpen}
+          query={deskQuery}
+          unreadOnly={deskUnreadOnly}
+          onToggleSearch={() => { setDeskSearchOpen((v) => !v); if (deskSearchOpen) setDeskQuery(''); }}
+          onQuery={setDeskQuery}
+          onToggleUnread={() => setDeskUnreadOnly((v) => !v)}
+          onNewChat={() => setShowNewChat(true)}
+          onPrivacy={() => setShowPrivacyDashboard(true)}
+        />
+        <ChatDeskChips isRTL={isRTL} value={deskFilter} unread={unreadByFilter(rooms, unreadCounts)} onChange={setDeskFilter} />
+        <PinnedDesk
+          rooms={filterDeskRooms(rooms, { filter: deskFilter, query: deskQuery, unreadOnly: deskUnreadOnly, unread: unreadCounts })}
+          activeRoomId={activeRoomId}
+          unreadCounts={unreadCounts}
+          isRTL={isRTL}
+          isLoading={roomsQuery.isLoading}
+          onSelect={handleSelectRoom}
+        />
+        <div className="chat-desk-panel">
+          <span className="chat-desk-grip" aria-hidden="true" />
+          {renderThread(undefined, { hideBack: true })}
+        </div>
       </div>
     );
   }
@@ -515,7 +536,7 @@ export default function ChatWorkspacePage() {
   return (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
-      className="flex h-full bg-background overflow-hidden"
+      className="chat-desk flex h-full bg-background overflow-hidden"
     >
       <CallOverlay webrtc={webrtc} />
       {lightbox}
