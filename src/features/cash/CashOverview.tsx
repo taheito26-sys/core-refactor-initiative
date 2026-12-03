@@ -28,12 +28,14 @@ interface Props {
   now?: number;
   /** The bank-SMS card, shown between the cash flow and recent activity. */
   smsPanel?: ReactNode;
+  /** Cash sharing with connected merchants, shown after the bank-SMS card. */
+  sharePanel?: ReactNode;
 }
 const TYPE_ICONS: Record<CashAccountType, LucideIcon> = { hand: Wallet, bank: Landmark, vault: ShieldCheck, merchant_custody: HandCoins };
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtTotal(Math.abs(n))}`;
 const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+\s*/u, '');
 
-export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel }: Props) {
+export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel, sharePanel }: Props) {
   const t = useT(); const navigate = useNavigate();
   const { settings } = useTheme();
   const range = settings.range || '30d';
@@ -123,6 +125,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
         <CashFlowCard state={state} now={now} range={range} rangeLabel={rangeLabels[range]} />
       </div>
       {smsPanel}
+      {sharePanel}
       <RecentActivityCard state={state} now={now} range={range} onSection={onSection} />
     </>}
   </div>;

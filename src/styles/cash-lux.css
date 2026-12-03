@@ -190,7 +190,14 @@
 .lx-none { margin: calc(8 * var(--u)) 0 0; font-size: calc(12 * var(--u)); color: var(--lx-muted); }
 
 /* ─── Recent activity ─── */
-.lx-recent { margin: 0 var(--lx-gutter); }
+.lx-recent, .lx-share { margin: 0 var(--lx-gutter); }
+.lx-share-hint { margin: calc(6 * var(--u)) 0 calc(4 * var(--u)); font-size: calc(12 * var(--u)); color: var(--lx-muted); }
+.lx-share-row { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--u)); padding: calc(10 * var(--u)) 0; min-width: 0; }
+.lx-share-row + .lx-share-row { border-top: 1px solid var(--lx-line); }
+.lx-share-row > span { display: flex; flex-direction: column; min-width: 0; font-size: calc(13 * var(--u)); }
+.lx-share-row small, .lx-share-time { font-size: calc(11 * var(--u)); color: var(--lx-muted); font-weight: 500; }
+.lx-share-row > strong { white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; font-size: calc(14 * var(--u)); }
+
 .lx-recent h2 button { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent; font-size: calc(13.5 * var(--u)); font-weight: 600; }
 .lx-activity { width: 100%; display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(10 * var(--u)) 0; border: 0; border-bottom: 1px solid var(--lx-line); background: transparent; text-align: start; }
 .lx-activity:last-child { border-bottom: 0; }

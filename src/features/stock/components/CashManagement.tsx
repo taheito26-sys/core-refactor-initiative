@@ -5,6 +5,7 @@ import { PeriodPicker } from '@/components/shared/PeriodPicker';
 import { useState, useMemo, useEffect, useCallback, useRef, Fragment, type MutableRefObject, type ReactNode } from 'react';
 import { ModernSelect } from '@/components/shared/ModernSelect';
 import { CashFlowPanel } from './CashFlowPanel';
+import { SharedCashCard } from '@/features/cash/SharedCashCard';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -4331,6 +4332,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
 
       {redesigned && <CashOverview
         smsPanel={smsPanel}
+        sharePanel={<SharedCashCard totalCash={totalQAR} loaded={cloudLoaded} />}
         state={state}
         section={innerTab}
         onSection={setInnerTab}
