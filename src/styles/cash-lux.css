@@ -1,33 +1,38 @@
-/* ─── Cash Management: white & gold design ───
+/* ─── Cash Management: card design (follows the app theme) ───
    Clean white page and cards, gold for the selected tab, the cash card and
    the loan portfolio, blue for banks. One unit (--u) is 1px on a 411px-wide
    phone and scales with the page, capped for desktop. Colours are tokens
-   here only; components never use hex. Fixed light, like the reference. */
+   here only, all taken from the theme; components never use hex. */
 
 .lx-root, .lx-sms {
   --u: clamp(0.8px, calc(100cqw / 411), 1.2px);
-  --lx-bg: #f6f8fb;
-  --lx-card: #ffffff;
-  --lx-ink: #141d2e;
-  --lx-muted: #5f6b80;
-  --lx-line: #e4e9f1;
-  --lx-gold: #c8973b;
-  --lx-gold-light: #e9c77d;
-  --lx-gold-deep: #a5761f;
-  --lx-gold-tint: #fffaf0;
-  --lx-green: #1e9a4e;
-  --lx-green-soft: #e2f5e8;
-  --lx-red: #d63a3a;
-  --lx-red-soft: #fde4e4;
-  --lx-blue: #2f63d6;
-  --lx-blue-soft: #c9d8f6;
-  --lx-purple: #7a6ae0;
-  --lx-shadow: rgba(20, 29, 46, 0.07);
+  /* Every colour comes from the active app theme (tracker.css / theme utils),
+     so switching theme, light or dark, recolours the whole page. */
+  --lx-bg: var(--bg);
+  --lx-card: var(--card-bg);
+  --lx-ink: var(--text);
+  --lx-muted: var(--muted);
+  --lx-line: var(--line);
+  --lx-gold: var(--brand);
+  --lx-gold-light: color-mix(in srgb, var(--brand) 62%, var(--card-bg));
+  --lx-gold-deep: color-mix(in srgb, var(--brand) 82%, var(--text));
+  --lx-gold-tint: color-mix(in srgb, var(--brand) 7%, var(--card-bg));
+  --lx-on-accent: hsl(var(--primary-foreground));
+  --lx-green: var(--good);
+  --lx-green-soft: color-mix(in srgb, var(--good) 15%, var(--card-bg));
+  --lx-red: var(--bad);
+  --lx-red-soft: color-mix(in srgb, var(--bad) 14%, var(--card-bg));
+  --lx-blue: var(--brand2);
+  --lx-blue-soft: color-mix(in srgb, var(--brand2) 35%, var(--card-bg));
+  --lx-purple: var(--t5);
+  --lx-soft: var(--panel2);
+  --lx-edge: color-mix(in srgb, var(--text) 16%, var(--card-bg));
+  --lx-shadow: color-mix(in srgb, var(--text) 7%, transparent);
   --lx-gutter: calc(12 * var(--u));
 }
 
 /* ─── Edge to edge ─── */
-.app-content-scroll:has(.lx-root) { background: #f6f8fb; }
+.app-content-scroll:has(.lx-root) { background: hsl(var(--background)); }
 .tracker-root.cash-page-reference:has(.lx-root) { padding: 0 !important; background: transparent; }
 @media (max-width: 767px) {
   .app-page-shell:has(.lx-root) { padding: 0 !important; }
@@ -65,9 +70,9 @@
 .lx-hero-btn { display: grid; place-items: center; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 50%; border: 0; background: transparent; color: var(--lx-ink); }
 .lx-root .lx-hero-btn svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
 .lx-hero-pills { display: flex; flex-wrap: wrap; gap: calc(10 * var(--u)); margin-top: calc(14 * var(--u)); }
-.lx-hero-pill { position: relative; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border-radius: 999px; border: 1px solid #d3dae5; background: var(--lx-card); font-size: calc(13.5 * var(--u)); font-weight: 600; color: var(--lx-ink); }
+.lx-hero-pill { position: relative; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border-radius: 999px; border: 1px solid var(--lx-edge); background: var(--lx-card); font-size: calc(13.5 * var(--u)); font-weight: 600; color: var(--lx-ink); }
 .lx-hero-pill select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-.lx-flag { width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: linear-gradient(90deg, #fff 0 34%, #8a1538 34% 100%); box-shadow: inset 0 0 0 1px #d3dae5; }
+.lx-flag { width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: linear-gradient(90deg, #fff 0 34%, #8a1538 34% 100%); box-shadow: inset 0 0 0 1px var(--lx-edge); }
 
 /* ─── KPI cards ─── */
 .lx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--u)); padding: 0 var(--lx-gutter); }
@@ -101,7 +106,7 @@
   font-size: calc(10.5 * var(--u)); font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap;
 }
 .lx-root .lx-tabs svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
-.lx-tabs button.is-active { color: #fff; border-color: var(--lx-gold-deep); background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 55%, var(--lx-gold-deep)); }
+.lx-tabs button.is-active { color: var(--lx-on-accent); border-color: var(--lx-gold-deep); background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 55%, var(--lx-gold-deep)); }
 
 /* ─── Accounts ─── */
 .lx-acc-head { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) var(--lx-gutter) 0; }
@@ -110,7 +115,7 @@
 .lx-add { display: grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: 50%; border: 1px solid var(--lx-line); background: var(--lx-card); color: var(--lx-gold-deep); }
 .lx-toggle { display: flex; padding: calc(3 * var(--u)); border-radius: 999px; background: var(--lx-card); border: 1px solid var(--lx-line); }
 .lx-toggle button { display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(30 * var(--u)); border: 0; border-radius: 999px; background: transparent; }
-.lx-toggle button[aria-pressed='true'] { color: #fff; background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 60%, var(--lx-gold-deep)); }
+.lx-toggle button[aria-pressed='true'] { color: var(--lx-on-accent); background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 60%, var(--lx-gold-deep)); }
 .lx-root .ca-quick { margin: 0 var(--lx-gutter); background: var(--lx-card); border-color: var(--lx-line); }
 .lx-root .ca-quick button { color: var(--lx-ink); }
 .lx-search-row { display: flex; gap: calc(8 * var(--u)); padding: 0 var(--lx-gutter); }
@@ -136,13 +141,13 @@
 .lx-acc-id { min-width: 0; display: flex; flex-direction: column; gap: calc(1 * var(--u)); }
 .lx-acc-id b { font-size: calc(15.5 * var(--u)); font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lx-acc-id small { font-size: calc(12.5 * var(--u)); color: var(--lx-muted); display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); align-items: center; }
-.lx-tag { font-style: normal; padding: 1px calc(6 * var(--u)); border-radius: 999px; background: #eef1f6; font-size: calc(10.5 * var(--u)); }
+.lx-tag { font-style: normal; padding: 1px calc(6 * var(--u)); border-radius: 999px; background: var(--lx-soft); font-size: calc(10.5 * var(--u)); }
 .lx-more { flex: 0 0 auto; display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 50%; border: 1px solid var(--lx-line); background: var(--lx-card); color: var(--lx-ink); }
 .lx-acc-amount { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(10 * var(--u)); }
 .lx-acc-amount strong { font-size: min(calc(23 * var(--u)), 12cqi); font-weight: 800; letter-spacing: -.4px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; }
 .lx-acc-amount strong small { font-size: .66em; font-weight: 600; color: var(--lx-ink); letter-spacing: 0; }
 .lx-owe { width: 100%; font-size: calc(11.5 * var(--u)); font-weight: 700; }
-.lx-bar { height: calc(6 * var(--u)); border-radius: 999px; background: #e9edf4; overflow: hidden; }
+.lx-bar { height: calc(6 * var(--u)); border-radius: 999px; background: var(--lx-soft); overflow: hidden; }
 .lx-bar span { display: block; height: 100%; border-radius: inherit; background: var(--lx-blue-soft); }
 .lx-acc-cash .lx-bar span { background: linear-gradient(90deg, var(--lx-gold), var(--lx-gold-light)); }
 .lx-acc-custody .lx-bar span { background: var(--lx-gold-light); }
@@ -179,7 +184,7 @@
 .lx-root .lx-loan-foot svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); color: var(--lx-gold); stroke-width: 1.6; }
 .lx-loan-foot b { display: block; font-size: calc(15 * var(--u)); font-weight: 800; }
 .lx-loan-foot small { font-size: calc(11 * var(--u)); color: var(--lx-ink); white-space: nowrap; }
-.lx-ring { --p: 0; flex: 0 0 auto; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; background: conic-gradient(var(--lx-green) calc(var(--p) * 1%), #dfe5ee 0); -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%); mask: radial-gradient(circle, transparent 56%, #000 58%); }
+.lx-ring { --p: 0; flex: 0 0 auto; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; background: conic-gradient(var(--lx-green) calc(var(--p) * 1%), var(--lx-soft) 0); -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%); mask: radial-gradient(circle, transparent 56%, #000 58%); }
 
 .lx-card { container-type: inline-size; min-width: 0; border-radius: calc(16 * var(--u)); padding: calc(14 * var(--u)) calc(12 * var(--u)); }
 .lx-card h2 { margin: 0; display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 800; }
@@ -193,7 +198,7 @@
 .lx-flow-chart { display: block; width: 100%; height: auto; max-height: calc(170 * var(--u)); margin-top: calc(6 * var(--u)); }
 .lx-flow-chart text { font-size: 9px; fill: var(--lx-ink); }
 .lx-flow-chart .lx-grid { stroke: var(--lx-line); stroke-dasharray: 2 3; }
-.lx-flow-chart .lx-axis { stroke: #c8d2e2; }
+.lx-flow-chart .lx-axis { stroke: var(--lx-edge); }
 .lx-flow-chart .lx-bar-in { fill: var(--lx-green); }
 .lx-flow-chart .lx-bar-out { fill: var(--lx-red); }
 .lx-flow-dates { display: flex; justify-content: space-between; font-size: calc(11 * var(--u)); color: var(--lx-ink); padding-inline-start: 13%; }
@@ -211,7 +216,7 @@
 .lx-activity-icon { display: grid; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; }
 .lx-activity-icon.is-in { color: var(--lx-green); background: var(--lx-green-soft); }
 .lx-activity-icon.is-out { color: var(--lx-red); background: var(--lx-red-soft); }
-.lx-activity-icon.is-transfer { color: var(--lx-blue); background: #e5edfb; }
+.lx-activity-icon.is-transfer { color: var(--lx-blue); background: color-mix(in srgb, var(--lx-blue) 14%, var(--lx-card)); }
 
 /* ─── Bank balances from SMS (also shown alone on the other tabs) ─── */
 .lx-sms {
@@ -228,7 +233,7 @@
 .lx-sms-title { flex: 1; min-width: 0; }
 .lx-sms-title h3 { margin: 0; font-size: calc(17 * var(--u)); font-weight: 800; color: var(--lx-ink); }
 .lx-sms-title small { color: var(--lx-muted); font-size: calc(12.5 * var(--u)); }
-.lx-sms-refresh { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(14 * var(--u)); border-radius: 999px; border: 1px solid #d3dae5; background: var(--lx-card); font-weight: 600; }
+.lx-sms-refresh { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(14 * var(--u)); border-radius: 999px; border: 1px solid var(--lx-edge); background: var(--lx-card); font-weight: 600; }
 .lx-sms-body { margin-top: calc(4 * var(--u)); }
 .lx-sms-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lx-sms-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--u)); padding: calc(9 * var(--u)) 0; border-bottom: 1px solid var(--lx-line); }
@@ -239,14 +244,14 @@
 .lx-sms-id b { font-size: calc(14.5 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lx-sms-id small { font-size: calc(12 * var(--u)); color: var(--lx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lx-sms-row strong { font-size: calc(15 * var(--u)); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; }
-.lx-sms-unlink { display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border: 0; border-radius: 50%; background: #f0f3f8; }
+.lx-sms-unlink { display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border: 0; border-radius: 50%; background: var(--lx-soft); }
 .lx-sms-found { margin-top: calc(10 * var(--u)); }
 .lx-sms-found > p { margin: 0 0 calc(4 * var(--u)); font-size: calc(12.5 * var(--u)); color: var(--lx-muted); }
 .lx-sms-actions { display: inline-flex; gap: calc(6 * var(--u)); }
-.lx-sms .lx-sms-primary { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)); border: 0; border-radius: 999px; color: #fff; font-weight: 700; background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 60%, var(--lx-gold-deep)); }
-.lx-sms-ghost { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(6 * var(--u)) calc(10 * var(--u)); border: 1px solid #d3dae5; border-radius: 999px; background: var(--lx-card); font-weight: 600; }
+.lx-sms .lx-sms-primary { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)); border: 0; border-radius: 999px; color: var(--lx-on-accent); font-weight: 700; background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 60%, var(--lx-gold-deep)); }
+.lx-sms-ghost { display: inline-flex; align-items: center; gap: calc(4 * var(--u)); padding: calc(6 * var(--u)) calc(10 * var(--u)); border: 1px solid var(--lx-edge); border-radius: 999px; background: var(--lx-card); font-weight: 600; }
 .lx-sms-link { width: 100%; display: flex; flex-direction: column; gap: calc(6 * var(--u)); font-size: calc(12.5 * var(--u)); color: var(--lx-muted); }
-.lx-sms-link select { display: block; width: 100%; margin-top: calc(4 * var(--u)); padding: calc(6 * var(--u)); border-radius: calc(8 * var(--u)); border: 1px solid #d3dae5; color: var(--lx-ink); background: var(--lx-card); }
+.lx-sms-link select { display: block; width: 100%; margin-top: calc(4 * var(--u)); padding: calc(6 * var(--u)); border-radius: calc(8 * var(--u)); border: 1px solid var(--lx-edge); color: var(--lx-ink); background: var(--lx-card); }
 .lx-sms-link p { margin: 0; }
 .lx-sms-note { margin: calc(8 * var(--u)) 0; color: var(--lx-muted); }
 .lx-sms-foot { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--u)); margin-top: calc(8 * var(--u)); padding-top: calc(8 * var(--u)); border-top: 1px solid var(--lx-line); font-size: calc(12.5 * var(--u)); color: var(--lx-muted); }
