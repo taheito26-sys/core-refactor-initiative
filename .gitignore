@@ -55,3 +55,6 @@ service-account*.json
 # Apple APNs authentication keys — never commit
 AuthKey_*.p8
 *.p8
+
+# Playwright MCP snapshots and traces
+.playwright-mcp/
