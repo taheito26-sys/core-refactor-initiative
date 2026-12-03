@@ -112,3 +112,68 @@
   .chat-order-main strong { font-size: 17px; }
 }
 @media (max-width: 639px) { .chat-desk .chat-composer-field textarea { padding-right: 48px; padding-left: 18px; } [dir="rtl"] .chat-desk .chat-composer-field textarea { padding-right: 18px; padding-left: 48px; } }
+
+/* ─── Same design language as Cash Management ───
+   Cards, tabs, round buttons and the gold selected state use the same app theme
+   tokens (tracker.css) and the same scale unit as cash-lux.css, so both pages
+   recolour together when the theme changes. */
+.chat-desk {
+  --u: clamp(0.8px, calc(100vw / 411 * 0.8), 0.96px);
+  --card-bg: var(--tracker-card-bg, hsl(var(--card)));
+  --line: var(--tracker-line, hsl(var(--border)));
+  --text: var(--tracker-text, hsl(var(--foreground)));
+  --muted: var(--tracker-muted, hsl(var(--muted-foreground)));
+  --bg: var(--tracker-bg, hsl(var(--background)));
+  --panel2: var(--tracker-panel2, hsl(var(--muted)));
+  --brand: var(--tracker-brand, hsl(var(--primary)));
+  --brand2: var(--tracker-brand2, hsl(var(--primary)));
+  --good: var(--tracker-good, hsl(160 84% 40%));
+  --bad: var(--tracker-bad, hsl(var(--destructive)));
+  --cd-card: var(--card-bg); --cd-line: var(--line); --cd-ink: var(--text); --cd-muted: var(--muted);
+  --cd-gold: var(--brand);
+  --cd-gold-light: color-mix(in srgb, var(--brand) 62%, var(--card-bg));
+  --cd-gold-deep: color-mix(in srgb, var(--brand) 82%, var(--text));
+  --cd-gold-tint: color-mix(in srgb, var(--brand) 7%, var(--card-bg));
+  --cd-shadow: 0 calc(2 * var(--u)) calc(10 * var(--u)) color-mix(in srgb, var(--text) 7%, transparent);
+  background: var(--bg); color: var(--cd-ink);
+}
+.chat-desk-header { padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u)); gap: calc(8 * var(--u)); }
+.chat-desk-brand h1 { font-size: calc(18 * var(--u)); font-weight: 800; }
+.chat-desk-mark { color: var(--cd-gold); width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
+.chat-desk-e2e { background: var(--cd-card); border-color: var(--cd-line); color: var(--cd-muted); font-size: calc(11 * var(--u)); box-shadow: var(--cd-shadow); }
+.chat-desk-tools { gap: calc(6 * var(--u)); }
+.chat-desk-tools button, .chat-desk-search button { width: calc(34 * var(--u)); height: calc(34 * var(--u)); border: 1px solid var(--cd-line); background: var(--cd-card); color: var(--cd-gold-deep); box-shadow: var(--cd-shadow); }
+.chat-desk-tools button svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+.chat-desk-tools button[aria-pressed="true"] { color: hsl(var(--primary-foreground)); border-color: var(--cd-gold-deep); background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 60%, var(--cd-gold-deep)); }
+.chat-desk-search { border-color: var(--cd-line); background: var(--cd-card); box-shadow: var(--cd-shadow); }
+
+/* Chips follow the Cash tab buttons: card surface, gold gradient when selected. */
+.chat-desk-chips { gap: calc(5 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u)); }
+.chat-desk-chip { height: auto; padding: calc(9 * var(--u)) calc(5 * var(--u)); border-radius: calc(12 * var(--u)); border: 1px solid var(--cd-line); background: var(--cd-card); color: var(--cd-ink); font-size: calc(12 * var(--u)); font-weight: 600; box-shadow: var(--cd-shadow); }
+.chat-desk-chip.is-active { color: hsl(var(--primary-foreground)); border-color: var(--cd-gold-deep); background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 55%, var(--cd-gold-deep)); }
+.chat-desk-chip-badge { top: calc(-6 * var(--u)); min-width: calc(18 * var(--u)); height: calc(18 * var(--u)); font-size: calc(10.5 * var(--u)); background: var(--good); color: #fff; }
+.chat-desk-chip-badge.is-hub { background: var(--t5, var(--brand2)); }
+
+/* Section title and cards follow the Accounts header and account cards. */
+.chat-desk-strip { padding-top: calc(8 * var(--u)); }
+.chat-desk-strip h2 { margin: 0 calc(12 * var(--u)) calc(8 * var(--u)); font-size: calc(16 * var(--u)); font-weight: 800; color: var(--cd-ink); }
+.chat-desk-cards { padding: 0 calc(12 * var(--u)) calc(6 * var(--u)); gap: calc(10 * var(--u)); }
+.chat-desk-card { border-radius: calc(16 * var(--u)); border: 1px solid var(--cd-line); background: var(--cd-card); box-shadow: var(--cd-shadow); padding: calc(12 * var(--u)); gap: calc(5 * var(--u)); }
+.chat-desk-card.is-active { border: 1.5px solid var(--cd-gold-light); background: var(--cd-gold-tint); }
+.chat-desk-card-top b { font-size: calc(15.5 * var(--u)); font-weight: 800; }
+.chat-desk-presence, .chat-desk-card-role { font-size: calc(12.5 * var(--u)); color: var(--cd-muted); }
+.chat-desk-presence.is-online { color: var(--good); }
+.chat-desk-presence.is-online i { background: var(--good); }
+.chat-desk-card-preview { font-size: calc(13 * var(--u)); color: var(--cd-ink); }
+.chat-desk-unread { background: var(--cd-gold); color: hsl(var(--primary-foreground)); }
+
+/* Conversation panel and order card share the same card surface. */
+.chat-desk-panel { border-radius: calc(18 * var(--u)) calc(18 * var(--u)) 0 0; border: 1px solid var(--cd-line); background: var(--cd-card); box-shadow: var(--cd-shadow); margin-inline: calc(12 * var(--u)); }
+.chat-order-card { border-radius: calc(14 * var(--u)); border: 1px solid var(--cd-line); background: var(--cd-gold-tint); box-shadow: var(--cd-shadow); }
+.chat-order-side { background: color-mix(in srgb, var(--good) 15%, var(--card-bg)); color: var(--good); }
+.chat-order-side.is-sell { background: color-mix(in srgb, var(--bad) 14%, var(--card-bg)); color: var(--bad); }
+.chat-desk .chat-bubble.chat-bubble-in { background: var(--panel2); border-color: var(--cd-line); color: var(--cd-ink); }
+.chat-desk .chat-bubble.chat-bubble-out { background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 55%, var(--cd-gold-deep)); border-color: var(--cd-gold-deep); color: hsl(var(--primary-foreground)); }
+.chat-desk .chat-composer { background: var(--cd-card); border-top-color: var(--cd-line); }
+.chat-desk .chat-composer-send:not(:disabled) { background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 60%, var(--cd-gold-deep)); color: hsl(var(--primary-foreground)); }
+.chat-desk .chat-call-pill, .chat-call-pill { background: var(--cd-card); border-color: var(--cd-line); }
