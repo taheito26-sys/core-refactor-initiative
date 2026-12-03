@@ -177,3 +177,12 @@
 .chat-desk .chat-composer { background: var(--cd-card); border-top-color: var(--cd-line); }
 .chat-desk .chat-composer-send:not(:disabled) { background: linear-gradient(170deg, var(--cd-gold-light), var(--cd-gold) 60%, var(--cd-gold-deep)); color: hsl(var(--primary-foreground)); }
 .chat-desk .chat-call-pill, .chat-call-pill { background: var(--cd-card); border-color: var(--cd-line); }
+
+/* ── Bubble width: text and the time/ticks footer wrap as a pair, never squeeze each other ── */
+.chat-desk .chat-bubble { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 12px; min-width: 96px; width: fit-content; max-width: 100%; }
+.chat-desk .chat-bubble > * { min-width: 0; }
+.chat-desk .chat-bubble > .clear-both { display: none; }
+.chat-desk .chat-bubble > div.relative.z-10.flex { float: none; margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }
+.chat-desk .chat-bubble > div.relative.z-10.flex * { white-space: nowrap; }
+.chat-desk .chat-bubble > div:not(.absolute):not(.z-10) { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; }
+.chat-desk .chat-bubble:has([data-watermark]) { padding-bottom: 24px; }
