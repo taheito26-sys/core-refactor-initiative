@@ -1,11 +1,12 @@
 /* ─── Cash Management: card design (follows the app theme) ───
    Clean white page and cards, gold for the selected tab, the cash card and
-   the loan portfolio, blue for banks. One unit (--u) is 1px on a 411px-wide
-   phone and scales with the page, capped for desktop. Colours are tokens
+   the loan portfolio, blue for banks. One unit (--u) is 0.8px on a 411px-wide
+   phone, the same type and control scale as the Orders page, and scales with
+   the page, capped for desktop. Colours are tokens
    here only, all taken from the theme; components never use hex. */
 
 .lx-root, .lx-sms {
-  --u: clamp(0.8px, calc(100cqw / 411), 1.2px);
+  --u: clamp(0.76px, calc(100cqw / 411 * 0.8), 0.96px);
   /* Every colour comes from the active app theme (tracker.css / theme utils),
      so switching theme, light or dark, recolours the whole page. */
   --lx-bg: var(--bg);
@@ -65,7 +66,7 @@
 .lx-root .lx-logo svg { width: calc(36 * var(--u)); height: calc(36 * var(--u)); }
 .lx-divider { width: 1px; align-self: stretch; margin: calc(4 * var(--u)) calc(2 * var(--u)); background: var(--lx-line); }
 .lx-title { flex: 1; min-width: 0; }
-.lx-title h1 { margin: 0; font-size: calc(23 * var(--u)); font-weight: 800; letter-spacing: -.3px; line-height: 1.15; color: var(--lx-ink); }
+.lx-title h1 { margin: 0; font-size: calc(25 * var(--u)); font-weight: 800; letter-spacing: -.3px; line-height: 1.15; color: var(--lx-ink); }
 .lx-title p { margin: calc(3 * var(--u)) 0 0; font-size: calc(13 * var(--u)); color: var(--lx-muted); }
 .lx-hero-btn { display: grid; place-items: center; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 50%; border: 0; background: transparent; color: var(--lx-ink); }
 .lx-root .lx-hero-btn svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
@@ -82,7 +83,7 @@
   padding: calc(12 * var(--u)) calc(8 * var(--u));
   border-radius: calc(14 * var(--u));
 }
-.lx-kpi-head { display: flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(10.5 * var(--u)); font-weight: 600; line-height: 1.2; color: var(--lx-ink); }
+.lx-kpi-head { display: flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(11 * var(--u)); font-weight: 600; line-height: 1.2; color: var(--lx-ink); }
 .lx-kpi-head > span:last-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lx-kpi-icon { display: grid; place-items: center; color: var(--lx-blue); }
 .lx-root .lx-kpi-icon svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
@@ -103,15 +104,15 @@
   flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u));
   padding: calc(8 * var(--u)) calc(5 * var(--u));
   border-radius: calc(12 * var(--u));
-  font-size: calc(10.5 * var(--u)); font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap;
+  font-size: calc(11 * var(--u)); font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap;
 }
 .lx-root .lx-tabs svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
 .lx-tabs button.is-active { color: var(--lx-on-accent); border-color: var(--lx-gold-deep); background: linear-gradient(170deg, var(--lx-gold-light), var(--lx-gold) 55%, var(--lx-gold-deep)); }
 
 /* ─── Accounts ─── */
 .lx-acc-head { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(4 * var(--u)) var(--lx-gutter) 0; }
-.lx-acc-head h2 { flex: 1; display: flex; align-items: center; gap: calc(12 * var(--u)); margin: 0; font-size: calc(19 * var(--u)); font-weight: 800; }
-.lx-root .lx-acc-head h2 svg { width: calc(28 * var(--u)); height: calc(28 * var(--u)); }
+.lx-acc-head h2 { flex: 1; display: flex; align-items: center; gap: calc(12 * var(--u)); margin: 0; font-size: calc(16 * var(--u)); font-weight: 800; }
+.lx-root .lx-acc-head h2 svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
 .lx-add { display: grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: 50%; border: 1px solid var(--lx-line); background: var(--lx-card); color: var(--lx-gold-deep); }
 .lx-toggle { display: flex; padding: calc(3 * var(--u)); border-radius: 999px; background: var(--lx-card); border: 1px solid var(--lx-line); }
 .lx-toggle button { display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(30 * var(--u)); border: 0; border-radius: 999px; background: transparent; }
@@ -141,10 +142,10 @@
 .lx-acc-id { min-width: 0; display: flex; flex-direction: column; gap: calc(1 * var(--u)); }
 .lx-acc-id b { font-size: calc(15.5 * var(--u)); font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lx-acc-id small { font-size: calc(12.5 * var(--u)); color: var(--lx-muted); display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); align-items: center; }
-.lx-tag { font-style: normal; padding: 1px calc(6 * var(--u)); border-radius: 999px; background: var(--lx-soft); font-size: calc(10.5 * var(--u)); }
+.lx-tag { font-style: normal; padding: 1px calc(6 * var(--u)); border-radius: 999px; background: var(--lx-soft); font-size: calc(11 * var(--u)); }
 .lx-more { flex: 0 0 auto; display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 50%; border: 1px solid var(--lx-line); background: var(--lx-card); color: var(--lx-ink); }
 .lx-acc-amount { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(10 * var(--u)); }
-.lx-acc-amount strong { font-size: min(calc(23 * var(--u)), 12cqi); font-weight: 800; letter-spacing: -.4px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; }
+.lx-acc-amount strong { font-size: min(calc(21 * var(--u)), 12cqi); font-weight: 800; letter-spacing: -.4px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; }
 .lx-acc-amount strong small { font-size: .66em; font-weight: 600; color: var(--lx-ink); letter-spacing: 0; }
 .lx-owe { width: 100%; font-size: calc(11.5 * var(--u)); font-weight: 700; }
 .lx-bar { height: calc(6 * var(--u)); border-radius: 999px; background: var(--lx-soft); overflow: hidden; }
@@ -176,7 +177,7 @@
 .lx-loan-id b { font-size: calc(17 * var(--u)); font-weight: 800; }
 .lx-loan-id small { font-size: calc(12.5 * var(--u)); color: var(--lx-muted); }
 .lx-loan-amount { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: calc(8 * var(--u)); padding-bottom: calc(10 * var(--u)); border-bottom: 1px solid var(--lx-line); }
-.lx-loan-amount strong { font-size: min(calc(26 * var(--u)), 11cqi); font-weight: 800; letter-spacing: -.4px; font-variant-numeric: tabular-nums; direction: ltr; }
+.lx-loan-amount strong { font-size: min(calc(23 * var(--u)), 11cqi); font-weight: 800; letter-spacing: -.4px; font-variant-numeric: tabular-nums; direction: ltr; }
 .lx-loan-amount strong small { font-size: .66em; font-weight: 600; }
 .lx-loan-foot { display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--u)); }
 .lx-loan-foot > span { display: flex; align-items: center; gap: calc(8 * var(--u)); }
