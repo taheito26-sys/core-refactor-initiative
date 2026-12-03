@@ -2,7 +2,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Send, Paperclip, Mic, X, Clock, Eye, Shield,
-  Camera, Plus, Timer, EyeOff, Smile, Droplets,
+  Camera, Timer, EyeOff, Smile, Droplets,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/auth-context';
@@ -663,6 +663,8 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
           <input ref={imageInputRef} type="file" className="hidden" onChange={handleFileSelect}
             accept="image/*,video/*" />
           <button
+            type="button"
+            aria-label={isRTL ? 'إرفاق' : 'Attach'}
             onClick={() => {
               if (!canOpenAttachMenu) {
                 toast.error('Attachments are disabled in this room');
@@ -679,7 +681,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
               showAttachMenu && 'text-primary bg-primary/10',
             )}
           >
-            <Plus className={cn('h-4.5 w-4.5 transition-transform duration-200', showAttachMenu && 'rotate-45')} />
+            <Paperclip className="h-4.5 w-4.5" />
           </button>
           {showAttachMenu && (
             <>
@@ -724,17 +726,6 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
             <Shield className="h-4.5 w-4.5" />
           </button>
         )}
-
-        {/* Direct file picker, next to the attach menu */}
-        <button
-          type="button"
-          aria-label={isRTL ? 'إرفاق ملف' : 'Attach file'}
-          disabled={!canSendFiles}
-          onClick={() => { if (!canSendFiles) { toast.error('Files are disabled in this room'); return; } fileInputRef.current?.click(); }}
-          className={cn('chat-composer-clip h-9 w-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all shrink-0', !canSendFiles && 'opacity-40 cursor-not-allowed')}
-        >
-          <Paperclip className="h-4.5 w-4.5" />
-        </button>
 
         {/* Text input */}
         <div className="chat-composer-field flex-1 relative">
