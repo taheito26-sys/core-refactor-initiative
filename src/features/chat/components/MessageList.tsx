@@ -450,6 +450,10 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
     return messages.filter((m) => m.sender_id !== meId && m.receipt_status !== 'read').length;
   }, [isAtBottom, messages, meId]);
 
+  useEffect(() => {
+    useChatStore.getState().setAttention({ activeConversationVisible: isAtBottom });
+  }, [isAtBottom]);
+
   const showTyping = (typingUserIds ?? []).length > 0;
 
   const handleScroll = useCallback(() => {
@@ -714,6 +718,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                             )}
 
                             {/* Message content */}
+                            <div className="chat-bubble-content relative z-10 min-w-0 max-w-full">
                             {isDeleted ? (
                               <span className="text-[13px] text-muted-foreground italic flex items-center gap-1">
                                 <span className="opacity-60">🚫</span> This message was deleted
@@ -747,6 +752,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                             ) : (
                               <ProtectedMessageContent message={m} isMe={isMe} viewerId={meId} watermarkEnabled={watermarkEnabled} />
                             )}
+                            </div>
 
                             {/* Phase 2: Inline timestamp + ticks inside bubble */}
                             <div className={cn('relative z-10 flex items-center justify-end gap-1 mt-0.5 clear-both', isDeleted && 'hidden')}>

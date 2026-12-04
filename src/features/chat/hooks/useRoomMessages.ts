@@ -118,7 +118,14 @@ export function useRoomMessages(roomId: string | null) {
               .catch(() => {});
           }
 
-          if (payload.eventType === 'INSERT' && msg.sender_id !== userId) {
+          const attention = useChatStore.getState().attention;
+          if (
+            payload.eventType === 'INSERT'
+            && msg.sender_id !== userId
+            && attention.appFocused
+            && attention.inChatModule
+            && attention.activeConversationVisible
+          ) {
             markRoomRead(roomId, msg.id).catch(() => {});
           }
         },

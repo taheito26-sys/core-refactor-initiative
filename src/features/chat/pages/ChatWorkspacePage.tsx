@@ -152,10 +152,6 @@ export default function ChatWorkspacePage() {
     return () => setAttention({ inChatModule: false, activeConversationVisible: false });
   }, [setAttention]);
 
-  useEffect(() => {
-    setAttention({ activeConversationVisible: !!activeRoomId });
-  }, [activeRoomId, setAttention]);
-
   // ── messages ──────────────────────────────────────────────────────────────
   const {
     messages, isLoading: msgsLoading, send, edit, delete: del, react,
