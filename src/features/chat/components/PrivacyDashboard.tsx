@@ -9,11 +9,15 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { calculatePrivacyScore, type NotificationPreview } from '../lib/privacy-engine';
-import { usePrivacySettings } from '../hooks/usePrivacySettings';
+import { usePrivacySettings, type UpdatePrivacySettingsInput } from '../hooks/usePrivacySettings';
+import { ROOM_PRIVACY_KEYS, useRoomPrivacySettings } from '../hooks/useRoomPrivacySettings';
 import { useT } from '@/lib/i18n';
 
 interface Props {
   onClose: () => void;
+  /** When set, the toggles apply to this conversation only. */
+  roomId?: string | null;
+  roomName?: string | null;
 }
 
 interface PrivacyState {
@@ -87,9 +91,32 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
-export function PrivacyDashboard({ onClose }: Props) {
+export function PrivacyDashboard({ onClose, roomId = null, roomName = null }: Props) {
   const t = useT();
-  const { settings, update, isUpdating } = usePrivacySettings();
+  const { settings: globalSettings, update: updateGlobal, isUpdating: globalUpdating } = usePrivacySettings();
+  const room = useRoomPrivacySettings(roomId);
+  const perRoom = !!roomId;
+  const settings = perRoom ? room.settings : globalSettings;
+  const isUpdating = globalUpdating || room.isUpdating;
+
+  // Saves only what changed. In a conversation, conversation-level keys become that room's overrides
+  // and the account-wide ones (online presence, identity) go to the account settings.
+  const update = async (input: UpdatePrivacySettingsInput) => {
+    const changed = Object.fromEntries(
+      Object.entries(input).filter(([key, value]) => (settings as unknown as Record<string, unknown>)[key] !== value),
+    ) as UpdatePrivacySettingsInput;
+    if (Object.keys(changed).length === 0) return;
+    if (!perRoom) { await updateGlobal(changed); return; }
+    const roomPatch: Record<string, unknown> = {};
+    const accountPatch: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(changed)) {
+      if ((ROOM_PRIVACY_KEYS as readonly string[]).includes(key)) roomPatch[key] = value; else accountPatch[key] = value;
+    }
+    await Promise.all([
+      Object.keys(roomPatch).length ? room.update(roomPatch) : null,
+      Object.keys(accountPatch).length ? updateGlobal(accountPatch as UpdatePrivacySettingsInput) : null,
+    ]);
+  };
   const [state, setState] = useState<PrivacyState>(DEFAULT_STATE);
 
   useEffect(() => {
@@ -146,8 +173,12 @@ export function PrivacyDashboard({ onClose }: Props) {
       copyDisabled: true,
       exportDisabled: true,
     };
+    if (perRoom) Object.assign(maxState, {
+      hideLastSeen: settings.hide_last_seen, invisibleMode: settings.invisible_mode,
+      onlineVisibility: settings.online_visibility, anonymousMode: settings.anonymous_mode,
+    });
     setState(maxState);
-    await update({
+    const maxInput: UpdatePrivacySettingsInput = {
       hide_read_receipts: true,
       hide_last_seen: true,
       hide_typing: true,
@@ -161,7 +192,9 @@ export function PrivacyDashboard({ onClose }: Props) {
       forwarding_disabled: true,
       copy_disabled: true,
       export_disabled: true,
-    });
+    };
+    if (perRoom) for (const key of ['hide_last_seen', 'invisible_mode', 'online_visibility', 'anonymous_mode'] as const) delete maxInput[key];
+    await update(maxInput);
   };
 
   const score = calculatePrivacyScore({
@@ -189,7 +222,10 @@ export function PrivacyDashboard({ onClose }: Props) {
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-bold text-foreground">{t('privacySecurity')}</h3>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-foreground">{t('privacySecurity')}</h3>
+              {perRoom && <p className="truncate text-[11px] text-muted-foreground">{roomName ? `${roomName} · ` : ''}{t('privacyThisConversation')}</p>}
+            </div>
           </div>
           <button onClick={onClose} className="h-8 w-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground transition-colors">
             <X className="h-4 w-4" />
@@ -222,6 +258,12 @@ export function PrivacyDashboard({ onClose }: Props) {
               <Zap className="h-3.5 w-3.5" />
               {t('enableMaxPrivacy')}
             </button>
+            {perRoom && room.hasOverrides && (
+              <button onClick={() => void room.reset()} disabled={isUpdating}
+                className="mt-2 w-full px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors">
+                {t('privacyResetConversation')}
+              </button>
+            )}
           </div>
 
           {/* Activity & Receipts */}
@@ -231,7 +273,7 @@ export function PrivacyDashboard({ onClose }: Props) {
               description={t('hideReadReceiptsDesc')}
               enabled={state.hideReadReceipts} onChange={() => void patchState({ hideReadReceipts: !state.hideReadReceipts })} />
             <ToggleRow icon={Timer} label={t('hideLastSeen')}
-              description={t('hideLastSeenDesc')}
+              description={perRoom ? `${t('hideLastSeenDesc')} · ${t('privacyAllConversations')}` : t('hideLastSeenDesc')}
               enabled={state.hideLastSeen} onChange={() => void patchState({ hideLastSeen: !state.hideLastSeen })} />
             <ToggleRow icon={MessageCircle} label={t('hideTypingIndicator')}
               description={t('hideTypingIndicatorDesc')}
@@ -239,7 +281,7 @@ export function PrivacyDashboard({ onClose }: Props) {
           </div>
 
           {/* Presence */}
-          <SectionHeader title={t('onlinePresence')} />
+          <SectionHeader title={perRoom ? `${t('onlinePresence')} · ${t('privacyAllConversations')}` : t('onlinePresence')} />
           <div className="px-1">
             <ToggleRow icon={EyeOff} label={t('invisibleMode')}
               description={t('invisibleModeDesc')}
@@ -282,7 +324,7 @@ export function PrivacyDashboard({ onClose }: Props) {
           </div>
 
           {/* Identity */}
-          <SectionHeader title={t('identity')} />
+          <SectionHeader title={perRoom ? `${t('identity')} · ${t('privacyAllConversations')}` : t('identity')} />
           <div className="px-1 pb-6">
             <ToggleRow icon={User} label={t('anonymousMode')}
               description={t('anonymousModeDesc')}

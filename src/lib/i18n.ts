@@ -3321,6 +3321,9 @@ const translations = {
 
   // ── Privacy Dashboard ──
   privacySecurity:              { en: 'Privacy & Security',                               ar: 'الخصوصية والأمان' },
+  privacyThisConversation:      { en: 'Applies to this conversation only',                ar: 'تنطبق على هذه المحادثة فقط' },
+  privacyAllConversations:      { en: 'all conversations',                                ar: 'كل المحادثات' },
+  privacyResetConversation:     { en: 'Reset this conversation to my defaults',           ar: 'إعادة هذه المحادثة إلى إعداداتي الافتراضية' },
   privacyScore:                 { en: 'Privacy',                                          ar: 'الخصوصية' },
   basicPrivacy:                 { en: 'Basic Privacy',                                    ar: 'خصوصية أساسية' },
   moderatePrivacy:              { en: 'Moderate Privacy',                                 ar: 'خصوصية متوسطة' },

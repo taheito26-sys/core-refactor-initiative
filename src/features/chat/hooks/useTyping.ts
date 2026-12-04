@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/features/auth/auth-context';
 import { setTyping } from '../api/chat';
 import { useChatStore } from '@/lib/chat-store';
-import { usePrivacySettings } from './usePrivacySettings';
+import { useRoomPrivacySettings } from './useRoomPrivacySettings';
 
 const STOP_DELAY_MS = 2_500;
 
@@ -13,7 +13,7 @@ export function useTyping(roomId: string | null) {
   const setTypingUsers = useChatStore((s) => s.setTypingUsers);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
-  const { settings } = usePrivacySettings();
+  const { settings } = useRoomPrivacySettings(roomId);
 
   const startTyping = useCallback(() => {
     if (!roomId || !userId) return;

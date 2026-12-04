@@ -103,11 +103,30 @@ function useVoiceRecorder() {
 
 const DISAPPEARING_OPTIONS = [
   { label: 'Off',   value: null,   icon: '✕' },
+  { label: '5 sec', value: 5,      icon: '5s' },
   { label: '1 min', value: 60,     icon: '1m' },
   { label: '1 hr',  value: 3600,   icon: '1h' },
   { label: '24 hr', value: 86400,  icon: '24h' },
   { label: '7 d',   value: 604800, icon: '7d' },
 ];
+
+const QUICK_TONES = {
+  violet: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-400/30',
+  amber: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-400/30',
+  cyan: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-400/30',
+} as const;
+
+function QuickChip({ active, tone, icon, label, title, onClick, iconOnly }: {
+  active: boolean; tone: keyof typeof QUICK_TONES; icon: React.ReactNode; label: string; title?: string; onClick: () => void; iconOnly?: boolean;
+}) {
+  return (
+    <button type="button" onClick={onClick} title={title} aria-pressed={active} aria-label={label}
+      className={cn('chat-quickchip inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[11px] font-semibold whitespace-nowrap transition-colors',
+        active ? QUICK_TONES[tone] : 'border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60')}>
+      {icon}{!iconOnly && label}
+    </button>
+  );
+}
 
 // Phase 20: Emoji picker
 const EMOJI_CATEGORIES: { label: string; emojis: string[] }[] = [
@@ -570,31 +589,40 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
         </div>
       )}
 
-      {/* Active mode chips */}
-      {hasActiveMode && (
-        <div className="flex items-center gap-2 px-3 pt-2 pb-1">
-          {viewOnce && (
-            <button onClick={() => setViewOnce(false)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-violet-400/20 hover:bg-violet-500/25 transition-colors">
-              <Eye className="h-3 w-3" /> View once <X className="h-2.5 w-2.5 opacity-60" />
-            </button>
-          )}
-          {watermark && (
-            <button onClick={() => setWatermark(false)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-400/20 hover:bg-cyan-500/25 transition-colors">
-              <Droplets className="h-3 w-3" /> Watermarked <X className="h-2.5 w-2.5 opacity-60" />
-            </button>
-          )}
-          {expiresSec && (
-            <button onClick={() => setExpiresSec(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-400/20 hover:bg-amber-500/25 transition-colors">
-              <Timer className="h-3 w-3" />
-              {DISAPPEARING_OPTIONS.find((o) => o.value === expiresSec)?.label ?? 'Timer'}
-              <X className="h-2.5 w-2.5 opacity-60" />
-            </button>
+      {/* Quick bar: one tap to switch a message to one-time view or to vanish after 5 seconds */}
+      <div className="chat-quickbar flex flex-wrap items-center gap-1.5 px-3 pt-2 pb-1">
+        <QuickChip active={viewOnce} tone="violet" onClick={() => setViewOnce((v) => !v)}
+          icon={viewOnce ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+          label={isRTL ? 'عرض مرة واحدة' : 'View once'} title={isRTL ? 'تُعرض الرسالة مرة واحدة فقط' : 'The message can be opened only once'} />
+        <QuickChip active={expiresSec === 5} tone="amber" onClick={() => setExpiresSec((v) => (v === 5 ? null : 5))}
+          icon={<Timer className="h-3.5 w-3.5" />}
+          label={isRTL ? 'تختفي بعد 5 ث' : 'Vanish 5s'} title={isRTL ? 'تُحذف الرسالة بعد 5 ثوانٍ' : 'The message disappears 5 seconds after it is sent'} />
+        <div className="relative">
+          <QuickChip active={!!expiresSec && expiresSec !== 5} tone="amber" onClick={() => { setShowTimerPicker((v) => !v); setShowAttachMenu(false); setShowEmojiPicker(false); }}
+            icon={<Clock className="h-3.5 w-3.5" />}
+            label={expiresSec && expiresSec !== 5 ? (DISAPPEARING_OPTIONS.find((o) => o.value === expiresSec)?.label ?? 'Timer') : (isRTL ? 'مؤقّت' : 'Timer')} title="Disappearing message" />
+          {showTimerPicker && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={closeMenus} />
+              <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-2xl shadow-xl p-1.5 min-w-[150px] z-50 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
+                <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">{isRTL ? 'حذف تلقائي بعد' : 'Auto-delete after'}</p>
+                {DISAPPEARING_OPTIONS.map((opt) => (
+                  <button key={String(opt.value)} type="button"
+                    onClick={() => { setExpiresSec(opt.value); setShowTimerPicker(false); }}
+                    className={cn('flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm transition-colors',
+                      expiresSec === opt.value ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold' : 'hover:bg-muted text-foreground')}>
+                    <span className={cn('h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold',
+                      expiresSec === opt.value ? 'bg-amber-500/20 text-amber-600' : 'bg-muted text-muted-foreground')}>{opt.icon}</span>
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </div>
-      )}
+        <QuickChip active={watermark} tone="cyan" onClick={() => setWatermark((v) => !v)}
+          iconOnly icon={<Droplets className="h-3.5 w-3.5" />} label={isRTL ? 'علامة مائية' : 'Watermark'} title={watermark ? 'Watermark: ON' : 'Watermark: OFF'} />
+      </div>
 
       {uploading && (
         <div className="px-3 pt-2">
@@ -750,49 +778,11 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
                 void voice.start();
               }}
               disabled={uploading || !canSendVoiceNotes}
-              className={cn('chat-composer-mic absolute end-2 sm:end-24 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground transition-colors z-10', canSendVoiceNotes ? 'hover:text-foreground' : 'opacity-40 cursor-not-allowed')}>
+              className={cn('chat-composer-mic absolute end-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground transition-colors z-10', canSendVoiceNotes ? 'hover:text-foreground' : 'opacity-40 cursor-not-allowed')}>
               <Mic className="h-4.5 w-4.5" />
             </button>
           )}
 
-          {/* Inline action buttons */}
-          <div className="absolute right-2 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 z-10 sm:flex">
-            <button onClick={() => setWatermark((v) => !v)} title={watermark ? 'Watermark: ON' : 'Watermark: OFF'}
-              className={cn('h-6.5 w-6.5 rounded-full flex items-center justify-center transition-all',
-                watermark ? 'bg-cyan-500/20 text-cyan-500' : 'text-muted-foreground/40 hover:text-muted-foreground/70 hover:bg-muted/60')}>
-              <Droplets className="h-3 w-3" />
-            </button>
-            <button onClick={() => setViewOnce((v) => !v)} title={viewOnce ? 'View once: ON' : 'View once: OFF'}
-              className={cn('h-6.5 w-6.5 rounded-full flex items-center justify-center transition-all',
-                viewOnce ? 'bg-violet-500/20 text-violet-500' : 'text-muted-foreground/40 hover:text-muted-foreground/70 hover:bg-muted/60')}>
-              {viewOnce ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-            </button>
-            <div className="relative">
-              <button onClick={() => { setShowTimerPicker((v) => !v); setShowAttachMenu(false); setShowEmojiPicker(false); }} title="Disappearing message"
-                className={cn('h-6.5 w-6.5 rounded-full flex items-center justify-center transition-all',
-                  expiresSec ? 'bg-amber-500/20 text-amber-500' : 'text-muted-foreground/40 hover:text-muted-foreground/70 hover:bg-muted/60')}>
-                <Timer className="h-3 w-3" />
-              </button>
-              {showTimerPicker && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={closeMenus} />
-                  <div className="absolute bottom-full mb-2 right-0 bg-popover border border-border rounded-2xl shadow-xl p-1.5 min-w-[140px] z-50 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
-                    <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">Auto-delete after</p>
-                    {DISAPPEARING_OPTIONS.map((opt) => (
-                      <button key={String(opt.value)}
-                        onClick={() => { setExpiresSec(opt.value); setShowTimerPicker(false); }}
-                        className={cn('flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm transition-colors',
-                          expiresSec === opt.value ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold' : 'hover:bg-muted text-foreground')}>
-                        <span className={cn('h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold',
-                          expiresSec === opt.value ? 'bg-amber-500/20 text-amber-600' : 'bg-muted text-muted-foreground')}>{opt.icon}</span>
-                        <span>{opt.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Voice sits inside the input; Send is always visible and only active once there is something to send */}

@@ -39,9 +39,10 @@ import { MarketOfferComposer } from '../components/MarketOfferComposer';
 import { MarketOffersPanel } from '../components/MarketOffersPanel';
 import { usePrivacyGuard } from '../hooks/usePrivacyGuard';
 import { useMarketOffers } from '../hooks/useMarketOffers';
-import { usePrivacySettings } from '../hooks/usePrivacySettings';
+import { useRoomPrivacySettings } from '../hooks/useRoomPrivacySettings';
 import { resolveMessageSenderLabel } from '../lib/identity';
 import { ChatDeskNames } from '../components/ChatDesk';
+import { resolveRoomDisplayName } from '../lib/identity';
 import { OrderReferenceCard } from '../components/OrderReferenceCard';
 import { filterDeskRooms, latestOrderReference } from '../lib/desk';
 import '@/styles/chat-desk.css';
@@ -53,7 +54,7 @@ export default function ChatWorkspacePage() {
   const { settings } = useTheme();
   const isMobile = useIsMobile();
   const qc = useQueryClient();
-  const { settings: privacySettings } = usePrivacySettings();
+  
 
   const meId = userId ?? '';
   const isRTL = settings.language === 'ar';
@@ -167,6 +168,8 @@ export default function ChatWorkspacePage() {
   // ── calls ─────────────────────────────────────────────────────────────────
   const webrtc = useWebRTC(activeRoomId);
 
+  // Per-conversation privacy: this room's overrides laid over the account-wide settings.
+  const { settings: privacySettings } = useRoomPrivacySettings(activeRoomId);
   // ── privacy guard (Phases 6, 8, 9, 14) ─────────────────────────────────
   const { containerRef: privacyContainerRef, isBlurred, screenshotDetected, screenshotNotice } = usePrivacyGuard({
     userId: meId,
@@ -420,7 +423,7 @@ export default function ChatWorkspacePage() {
               meId={meId}
               isLoading={msgsLoading}
               roomType={activeRoom.room_type}
-              watermarkEnabled={activeRoom.policy?.watermark_enabled ?? false}
+              watermarkEnabled={(activeRoom.policy?.watermark_enabled ?? false) || !!privacySettings.watermark_enabled}
               typingUserIds={typingUsers}
               onReact={(msgId, emoji, remove) =>
                 react.mutate({ messageId: msgId, emoji, remove })
@@ -487,7 +490,7 @@ export default function ChatWorkspacePage() {
 
   // ── Privacy dashboard overlay (Phase 25) ────────────────────────────────
   const privacyPanel = showPrivacyDashboard ? (
-    <PrivacyDashboard onClose={() => setShowPrivacyDashboard(false)} />
+    <PrivacyDashboard onClose={() => setShowPrivacyDashboard(false)} roomId={activeRoomId} roomName={activeRoom ? resolveRoomDisplayName(activeRoom) : null} />
   ) : null;
 
   // ── Mobile: single-pane rendering ────────────────────────────────────────

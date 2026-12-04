@@ -501,6 +501,16 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
     if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
   }, []);
 
+  // Vanishing messages: re-render at the moment the next one expires so it disappears on time.
+  const [expiryTick, setExpiryTick] = useState(0);
+  useEffect(() => {
+    const now = Date.now();
+    const upcoming = messages.map((m) => (m.expires_at ? new Date(m.expires_at).getTime() : 0)).filter((at) => at > now);
+    if (upcoming.length === 0) return undefined;
+    const timer = window.setTimeout(() => setExpiryTick((n) => n + 1), Math.max(50, Math.min(...upcoming) - now + 50));
+    return () => window.clearTimeout(timer);
+  }, [messages, expiryTick]);
+
   // Phase 37: Skeleton loading
   if (isLoading) return <MessageSkeleton />;
 
