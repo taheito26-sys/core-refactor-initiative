@@ -278,7 +278,7 @@ async function createMediaThumbnail(file: File): Promise<Blob | null> {
 }
 
 export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping, meId, onPrivacyDashboard }: Props) {
-  const [content, setContent]       = useState('');
+  const [contentLength, setContentLength] = useState(0);
   const [viewOnce, setViewOnce]     = useState(false);
   const [watermark, setWatermark]   = useState(false);
   const [expiresSec, setExpiresSec] = useState<number | null>(null);
@@ -290,6 +290,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
+  const composingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { userId } = useAuth();
@@ -352,17 +353,19 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
   }, [canSendFiles, canSendImages, canSendVoiceNotes, roomPolicy?.allowed_mime_types, roomPolicy?.max_file_size_mb]);
 
   const handleSend = useCallback(() => {
-    if (!content.trim()) return;
-    onSend(content, { expiresAt, viewOnce, watermarkText });
-    setContent('');
+    const draft = textareaRef.current?.value ?? '';
+    if (!draft.trim()) return;
+    onSend(draft, { expiresAt, viewOnce, watermarkText });
+    if (textareaRef.current) textareaRef.current.value = '';
+    setContentLength(0);
     setSendPulse(true);
     setTimeout(() => setSendPulse(false), 300);
     textareaRef.current?.focus();
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-  }, [content, onSend, expiresAt, viewOnce, watermarkText]);
+  }, [onSend, expiresAt, viewOnce, watermarkText]);
 
   const handleKey = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !composingRef.current && e.nativeEvent.isComposing !== true && e.keyCode !== 229) {
       e.preventDefault();
       handleSend();
     }
@@ -370,11 +373,22 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
 
   // Phase 24: Smooth composer height transition
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setContent(e.target.value);
+    setContentLength(e.target.value.length);
     onTyping();
     const ta = e.target;
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 176)}px`;
+  }, [onTyping]);
+
+  const handleEmojiSelect = useCallback((emoji: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    textarea.setRangeText(emoji, start, end, 'end');
+    setContentLength(textarea.value.length);
+    onTyping();
+    textarea.focus();
   }, [onTyping]);
 
   // Phase 22: Paste-image support
@@ -654,12 +668,12 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
       )}
 
       {/* Phase 23: Character count */}
-      {content.length > 3800 && (
+      {contentLength > 3800 && (
         <div className="px-4 pt-1">
           <span className={cn('text-[10px] font-medium',
-            content.length > 4000 ? 'text-destructive' : 'text-muted-foreground/50'
+            contentLength > 4000 ? 'text-destructive' : 'text-muted-foreground/50'
           )}>
-            {content.length}/4096
+            {contentLength}/4096
           </span>
         </div>
       )}
@@ -678,7 +692,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
           </button>
           {showEmojiPicker && (
             <EmojiPicker
-              onSelect={(e) => setContent((c) => c + e)}
+              onSelect={handleEmojiSelect}
               onClose={() => setShowEmojiPicker(false)}
             />
           )}
@@ -759,9 +773,13 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
         <div className="chat-composer-field flex-1 relative">
           <textarea
             ref={textareaRef}
-            value={content}
             onChange={handleChange}
             onKeyDown={handleKey}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={(e) => {
+              composingRef.current = false;
+              setContentLength(e.currentTarget.value.length);
+            }}
             onPaste={handlePaste}
             placeholder={isRTL ? 'رسالة مشفّرة…' : 'Encrypted Message…'}
             rows={1}
@@ -769,7 +787,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
             style={{ height: 'auto' }}
           />
 
-          {!content.trim() && (
+          {!contentLength && (
             <button
               type="button"
               aria-label={isRTL ? 'رسالة صوتية' : 'Voice message'}
@@ -790,7 +808,7 @@ export function MessageComposer({ roomId, roomType, roomPolicy, onSend, onTyping
           type="button"
           aria-label={isRTL ? 'إرسال' : 'Send'}
           onClick={handleSend}
-          disabled={uploading || !content.trim() || content.length > 4096}
+            disabled={uploading || !contentLength || contentLength > 4096}
           className={cn(
             'chat-composer-send h-9 w-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground shadow-sm hover:opacity-90 transition-all shrink-0 disabled:opacity-60',
             sendPulse && 'scale-90',
