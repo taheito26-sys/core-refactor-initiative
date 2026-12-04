@@ -623,7 +623,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                     )}
                     {!isMe && !isFirstInGroup && <div className="chat-avatar w-7 mr-1.5 shrink-0" />}
 
-                    <div className={cn('relative max-w-[80%] sm:max-w-[60%]', isHighlighted && 'animate-pulse')}>
+                    <div className={cn('relative min-w-0 max-w-[80%] sm:max-w-[60%]', isHighlighted && 'animate-pulse')}>
 
                       {!isMe && isFirstInGroup && !emojiOnly && !isOfferMessage && (
                         <p className="chat-sender"><b>{senderLabel}</b>{roomType !== 'merchant_collab' && <span> ({roleLabel(roomType, isRTL)})</span>}</p>
@@ -645,7 +645,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
 
                           {/* Bubble */}
                           <div className={cn(
-                            'chat-bubble relative px-2.5 py-1.5 text-[14.2px] leading-[19px] shadow-sm',
+                            'chat-bubble relative min-w-0 max-w-full break-words px-2.5 py-1.5 text-[14.2px] leading-[19px] shadow-sm',
                             isMe ? 'chat-bubble-out' : 'chat-bubble-in',
                             isMe
                               ? 'bg-[hsl(var(--wa-out-bubble,120,25%,95%))] dark:bg-[hsl(var(--wa-out-bubble-dark,163,55%,15%))] text-foreground'
@@ -749,7 +749,7 @@ export function MessageList({ messages, meId, isLoading, roomType, watermarkEnab
                             )}
 
                             {/* Phase 2: Inline timestamp + ticks inside bubble */}
-                            <div className={cn('relative z-10 flex items-center gap-1 mt-0.5 float-right ml-3 -mb-0.5', isDeleted && 'hidden')}>
+                            <div className={cn('relative z-10 flex items-center justify-end gap-1 mt-0.5 clear-both', isDeleted && 'hidden')}>
                               {/* Phase 9: Edit indicator */}
                               {m.is_edited && (
                                 <span className="text-[10px] text-muted-foreground/50 italic cursor-default" title={m.metadata?.edited_at ? `Edited at ${format(new Date(m.metadata.edited_at as string), 'HH:mm')}` : 'Edited'}>
