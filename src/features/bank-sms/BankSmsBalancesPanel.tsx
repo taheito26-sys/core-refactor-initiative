@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Landmark, Link2Off, Plus, RefreshCw, Search, Smartphone } from 'lucide-react';
+import { Landmark, Link2Off, ListOrdered, Plus, RefreshCw, Search, Smartphone } from 'lucide-react';
 import '@/styles/cash-lux.css';
 import { useT } from '@/lib/i18n';
 import type { CashAccount } from '@/lib/tracker-helpers';
 import { useBankSmsBalances } from './useBankSmsBalances';
+import { BankTransactionsSheet } from './BankTransactionsSheet';
 import { officialBankName, smsLinkKey, unlinkedCandidates } from './links';
 import type { ParsedBalance } from './parser';
 
@@ -31,6 +32,7 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
   const linked = accounts.filter((a) => a.smsLink);
   const senders = useMemo(() => linked.map((a) => a.smsLink!.sender), [linked]);
   const sms = useBankSmsBalances(senders);
+  const [showTransactions, setShowTransactions] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [target, setTarget] = useState<string>('new');
 
@@ -69,6 +71,11 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
           <h3>{t('smsBalTitle')}</h3>
           {sms.permission === 'granted' && linked.length > 0 && <small>{t('lxSmsLatest').replace('{n}', String(linked.length))}</small>}
         </div>
+        {sms.permission === 'granted' && linked.length > 0 && (
+          <button type="button" className="lx-sms-refresh" onClick={() => setShowTransactions(true)}>
+            <ListOrdered />{t('btOpen')}{sms.transactions.length > 0 ? ` (${sms.transactions.length})` : ''}
+          </button>
+        )}
         {sms.permission === 'granted' && linked.length > 0 && (
           <button type="button" className="lx-sms-refresh" onClick={() => void sms.sync()} disabled={sms.syncing}>
             <RefreshCw className={sms.syncing ? 'animate-spin' : ''} />{t('smsBalRefresh')}
@@ -158,6 +165,7 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
           </div>
         </div>
       )}
+      {showTransactions && <BankTransactionsSheet transactions={sms.transactions} accounts={accounts} onClose={() => setShowTransactions(false)} />}
     </section>
   );
 }

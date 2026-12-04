@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
 import { applySmsBatch, latestSmsTimestamp, loadCache, saveCache, type BankBalanceCache } from './cache';
-import { upgradeSmsKey } from './links';
+import { normalizeSender, upgradeSmsKey } from './links';
+import { parseTransactionBatch, type BankTransaction } from './transactions';
+import { addTransactions, loadBackfilled, loadTransactions, saveBackfilled, saveTransactions } from './transactions-cache';
 import { fetchBalanceSms, getSmsPermission, isSmsBalanceSupported, onSmsReceived, requestSmsPermission, setLinkedSenders } from './native';
 
 // A bank search looks back this far for balance messages.
@@ -35,6 +37,9 @@ export function useBankSmsBalances(linkedSenders: string[]) {
   const [ignored, setIgnored] = useState<string[]>(() => [...new Set(readList(IGNORED_KEY).map(upgradeSmsKey))]);
   const cacheRef = useRef(cache);
   cacheRef.current = cache;
+  const [transactions, setTransactions] = useState<BankTransaction[]>(() => loadTransactions());
+  const txRef = useRef(transactions);
+  txRef.current = transactions;
   const sendersKey = useMemo(() => [...new Set(linkedSenders)].sort().join('\n'), [linkedSenders]);
   const senders = useMemo(() => (sendersKey ? sendersKey.split('\n') : []), [sendersKey]);
 
@@ -48,18 +53,38 @@ export function useBankSmsBalances(linkedSenders: string[]) {
     }
   }, []);
 
+  // Only linked banks' movements are kept; a bank search reads every sender but stores no transactions.
+  const applyTransactions = useCallback((messages: Parameters<typeof applySmsBatch>[1], allowed: string[]) => {
+    const keep = new Set(allowed.map(normalizeSender));
+    const parsed = parseTransactionBatch(messages).filter((t) => keep.has(normalizeSender(t.sender)));
+    const next = addTransactions(txRef.current, parsed);
+    if (next !== txRef.current) {
+      saveTransactions(next);
+      txRef.current = next;
+      setTransactions(next);
+    }
+  }, []);
+
   const sync = useCallback(async () => {
     if (!supported || !senders.length) return;
     setSyncing(true);
     try {
-      const since = latestSmsTimestamp(cacheRef.current) || Date.now() - DISCOVERY_LOOKBACK_MS;
-      apply(await fetchBalanceSms(since, senders));
+      const balanceSince = latestSmsTimestamp(cacheRef.current) || Date.now() - DISCOVERY_LOOKBACK_MS;
+      // A bank read for the first time brings its whole recent history; after that only what is new.
+      const done = new Set(loadBackfilled().map(normalizeSender));
+      const fresh = senders.some((s) => !done.has(normalizeSender(s)));
+      const latestTx = txRef.current.reduce((max, t) => Math.max(max, t.timestamp), 0);
+      const since = fresh ? Date.now() - DISCOVERY_LOOKBACK_MS : Math.min(balanceSince, latestTx || balanceSince);
+      const messages = await fetchBalanceSms(since, senders);
+      apply(messages);
+      applyTransactions(messages, senders);
+      if (fresh) saveBackfilled([...loadBackfilled(), ...senders.map(normalizeSender)]);
     } catch {
       // Permission revoked or inbox unreadable: keep the cached balances.
     } finally {
       setSyncing(false);
     }
-  }, [supported, senders, apply]);
+  }, [supported, senders, apply, applyTransactions]);
 
   const discover = useCallback(async () => {
     if (!supported) return;
@@ -124,5 +149,5 @@ export function useBankSmsBalances(linkedSenders: string[]) {
   }, [supported, granted, sync, discover]);
 
   const balances = useMemo(() => Object.values(cache), [cache]);
-  return { supported, permission, syncing, balances, ignored, sync, discover, ignore, requestAccess };
+  return { supported, permission, syncing, balances, transactions, ignored, sync, discover, ignore, requestAccess };
 }

@@ -68,7 +68,7 @@ export function canonicalCurrency(token: string | undefined): string | null {
   return null;
 }
 
-function extractLast4(text: string): string {
+export function extractLast4(text: string): string {
   const masked = /(?:[xX*•]{2,}|ending(?:\s+(?:in|with))?|رقم|no\.?)\s*(\d{4})\b/.exec(text);
   if (masked) return masked[1];
   const labelled = /(?:a\/c|acct?|account|card|حساب|بطاقة|بطاقتك)\D{0,15}(\d{3,})\b/i.exec(text);
