@@ -20,7 +20,47 @@ export function p2pWatchHealth(watch: WatchLike | null | undefined, now: number)
   return Number.isFinite(since) && now - since > WATCH_STALE_MS ? 'stale' : 'starting';
 }
 
-/** Deep link to the order in Binance; Android opens the Binance app when it is installed. */
+/** Web page for the order; the fallback whenever the Binance app cannot be opened. */
 export function binanceOrderUrl(orderNumber: string): string {
   return `https://p2p.binance.com/en/fiatOrderDetail?orderNo=${encodeURIComponent(orderNumber)}`;
+}
+
+const BINANCE_ANDROID_PACKAGE = 'com.binance.dev';
+const BINANCE_APP_PATH = '/c2c/orderDetail';
+
+/** The Binance app's own `bnc://` link to the order (its trade chat opens from there). */
+export function binanceAppUrl(orderNumber: string): string {
+  return `bnc://app.binance.com${BINANCE_APP_PATH}?orderNo=${encodeURIComponent(orderNumber)}`;
+}
+
+/** Android intent that targets the Binance app and falls back to the web page by itself. */
+export function binanceAndroidIntentUrl(orderNumber: string): string {
+  const query = `?orderNo=${encodeURIComponent(orderNumber)}`;
+  return (
+    `intent://app.binance.com${BINANCE_APP_PATH}${query}#Intent;scheme=bnc;package=${BINANCE_ANDROID_PACKAGE};` +
+    `S.browser_fallback_url=${encodeURIComponent(binanceOrderUrl(orderNumber))};end`
+  );
+}
+
+export interface OpenBinanceEnv {
+  isNative: boolean;
+  isAndroid: boolean;
+  navigate: (url: string) => void;
+  openWeb: (url: string) => void;
+  /** True once the page was hidden, meaning the Binance app took over. */
+  appTookOver: () => boolean;
+  delayMs?: number;
+}
+
+/** Opens the order inside the Binance app, and on the web page only when the app is not there. */
+export function openBinanceOrder(orderNumber: string, env: OpenBinanceEnv): void {
+  const web = binanceOrderUrl(orderNumber);
+  if (env.isAndroid && !env.isNative) {
+    env.navigate(binanceAndroidIntentUrl(orderNumber));
+    return;
+  }
+  env.navigate(binanceAppUrl(orderNumber));
+  setTimeout(() => {
+    if (!env.appTookOver()) env.openWeb(web);
+  }, env.delayMs ?? 1500);
 }

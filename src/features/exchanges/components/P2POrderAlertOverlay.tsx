@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useT } from '@/lib/i18n';
 import { useAcknowledgeP2POrderAlerts, useOpenP2POrderAlerts } from '../hooks/useP2POrderAlerts';
-import { binanceOrderUrl } from '../p2p-order-alerts';
+import { openBinanceOrderInApp } from '../open-binance';
 import { useAlarm } from '../p2p-alarm-sound';
 
 /** Full-screen alert for open Binance P2P orders, mounted in both merchant shells. */
@@ -62,15 +62,14 @@ export function P2POrderAlertOverlay() {
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-muted-foreground">
                 <span className="truncate">{a.counterparty ?? ''} · #{a.order_number}</span>
-                <a
-                  href={binanceOrderUrl(a.order_number)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => openBinanceOrderInApp(a.order_number)}
                   className="inline-flex shrink-0 items-center gap-1 text-primary underline"
                 >
                   {t('p2pAlertOpenBinance')}
                   <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                </button>
               </div>
             </div>
           ))}

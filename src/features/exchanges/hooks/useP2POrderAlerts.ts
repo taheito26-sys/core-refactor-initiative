@@ -28,6 +28,11 @@ export interface P2POrderAlert {
   push_count: number;
 }
 
+export interface P2POrderHistoryRow extends P2POrderAlert {
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+}
+
 const watchKey = (userId: string | null) => ['p2p-order-watch', userId];
 const alertsKey = (userId: string | null) => ['p2p-order-alerts', userId];
 
@@ -121,5 +126,25 @@ export function useAcknowledgeP2POrderAlerts() {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: alertsKey(userId) }),
+  });
+}
+
+/** Every Binance order the alert has seen, newest first, including closed ones. */
+export function useP2POrderHistory() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['p2p-order-history', userId],
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<P2POrderHistoryRow[]> => {
+      const { data, error } = await supabase
+        .from('p2p_order_alerts' as any)
+        .select('id, order_number, side, asset, fiat, amount, price, total, counterparty, order_status, first_seen_at, push_count, acknowledged_at, resolved_at')
+        .eq('user_id', userId)
+        .order('first_seen_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return (data ?? []) as unknown as P2POrderHistoryRow[];
+    },
   });
 }

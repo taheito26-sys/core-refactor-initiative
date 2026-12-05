@@ -90,3 +90,30 @@ describe('p2pWatchHealth', () => {
     expect(p2pWatchHealth({ ...base, updated_at: new Date(now - 6 * 60_000).toISOString() }, now)).toBe('stale');
   });
 });
+
+import { binanceAndroidIntentUrl, binanceAppUrl, binanceOrderUrl, openBinanceOrder } from '@/features/exchanges/p2p-order-alerts';
+import { vi } from 'vitest';
+
+describe('opening a Binance order in the app', () => {
+  it('builds app and intent links for the order', () => {
+    expect(binanceAppUrl('123')).toMatch(/^bnc:\/\/app\.binance\.com\/.*orderNo=123$/);
+    const intent = binanceAndroidIntentUrl('123');
+    expect(intent).toContain('package=com.binance.dev');
+    expect(intent).toContain(encodeURIComponent(binanceOrderUrl('123')));
+  });
+
+  it('uses the Android intent in a mobile browser', () => {
+    const navigate = vi.fn();
+    openBinanceOrder('9', { isNative: false, isAndroid: true, navigate, openWeb: vi.fn(), appTookOver: () => false });
+    expect(navigate).toHaveBeenCalledWith(binanceAndroidIntentUrl('9'));
+  });
+
+  it('falls back to the web page when the app did not open', () => {
+    vi.useFakeTimers();
+    const openWeb = vi.fn();
+    openBinanceOrder('9', { isNative: true, isAndroid: true, navigate: vi.fn(), openWeb, appTookOver: () => false });
+    vi.advanceTimersByTime(2000);
+    expect(openWeb).toHaveBeenCalledWith(binanceOrderUrl('9'));
+    vi.useRealTimers();
+  });
+});
