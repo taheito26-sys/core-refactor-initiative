@@ -90,6 +90,7 @@ For queries call 8008555.`, 1000, 'DukhanBank'))!;
 
   it('ignores OTPs, promotions and balance-only notices', () => {
     expect(parseTransactionSms(sms('Your OTP is 123456 for QAR 500 payment'))).toBeNull();
+    expect(parseTransactionSms(sms('Your OTP is 482913 to approve your GOOGLE purchase for QAR 36.99. Do not share this code.'))).toBeNull();
     expect(parseTransactionSms(sms('Get 5% back up to QAR 100 this weekend'))).toBeNull();
     expect(parseTransactionSms(sms('Available balance QAR 100.00'))).toBeNull();
   });
