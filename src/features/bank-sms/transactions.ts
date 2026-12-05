@@ -34,7 +34,7 @@ const NUMBER = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?';
 const AMOUNT_RE = new RegExp(`(?:(${CURRENCY})\\s*(${NUMBER})(?![\\d,]))|(?:(?<![\\d.,])(${NUMBER})\\s*(${CURRENCY}))`, 'i');
 
 const BALANCE_CLAUSE_RE = new RegExp(
-  `(?:available\\s+balance|avail(?:able)?\\.?\\s*bal(?:ance)?\\.?|avl\\.?\\s*bal(?:ance)?\\.?|current\\s+balance|remaining\\s+balance|new\\s+balance|ledger\\s+balance|balance|bal|الرصيد\\s+المتاح|رصيدك\\s+المتاح|رصيدك\\s+الحالي|رصيدك|الرصيد\\s+الحالي|الرصيد\\s+المتبقي|الرصيد|رصيد)[^.]*?(?:${NUMBER})[^.\\n]*`,
+  `(?:available\\s+balance|avail(?:able)?\\.?\\s*bal(?:ance)?\\.?|avl\\.?\\s*bal(?:ance)?\\.?|current\\s+balance|remaining\\s+balance|new\\s+balance|ledger\\s+balance|balance|\\bbal\\b|الرصيد\\s+المتاح|رصيدك\\s+المتاح|رصيدك\\s+الحالي|رصيدك|الرصيد\\s+الحالي|الرصيد\\s+المتبقي|الرصيد|رصيد)[^.]*?(?:${NUMBER})[^.\\n]*`,
   'i',
 );
 
