@@ -77,6 +77,11 @@ For queries call 8008555.`, 1000, 'DukhanBank'))!;
     expect(t).toMatchObject({ direction: 'out', amount: 12.5, counterparty: 'AMAZON PRIME*MEMBERSHIP' });
   });
 
+  it('reads the merchant before the by-your-card clause in Al-Rayan purchase alerts', () => {
+    const t = parseTransactionSms(sms('Dear Customer, An amount of QAR 104.00 was debited from your Savings Account *******838100 on Wed 02/12/2026 at 18.10.47 due to Purchase at DOHA PETROL CENTRE LTD DOHA by your Debit Card ************9456. Available Balance: QAR 48487.60. To inquire about suspicious transactions, please call 44254040.', 1000, 'AL-RAYAN'))!;
+    expect(t).toMatchObject({ direction: 'out', amount: 104, counterparty: 'DOHA PETROL CENTRE LTD DOHA' });
+  });
+
   it('reads Arabic messages and Arabic-Indic digits', () => {
     const t = parseTransactionSms(sms('تم إيداع ٥٬٠٠٠ ريال قطري في حسابك من أحمد علي. رصيدك المتاح ١٢٬٠٠٠'))!;
     expect(t).toMatchObject({ direction: 'in', amount: 5000, currency: 'QAR', counterparty: 'أحمد علي' });

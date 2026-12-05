@@ -54,7 +54,7 @@ const FROM_RE = new RegExp(`${START}(?:from|by|sender|من)\\s*:?\\s*${NAME}`, '
 const TO_RE = new RegExp(`${START}(?:to|at|beneficiary|merchant|لدى|إلى|الى|المستفيد)\\s*:?\\s*${NAME}`, 'i');
 const NOT_A_NAME = /^(your|my|a\/c|acct|account|card|the|inquire(?:\s+about)?|please\s+call|الحساب|حسابك|حساب|بطاقة|بطاقتك|ending|xx)/i;
 const REFERENCE_RE = /(?:\bref(?:erence)?\.?(?:\s*(?:no|number|#))?|رقم\s+المرجع|المرجع)\s*[:#-]?\s*([A-Za-z0-9-]{4,})/i;
-const CARD_MERCHANT_RE = /(?:purchase\s+at|purchased?\s+at)\s+(.+?)(?=\s+on\s+\d{1,2}[/-]\d{1,2}|\s+available\s+balance\b|\s+to\s+inquire\b|$)/i;
+const CARD_MERCHANT_RE = /(?:purchase\s+at|purchased?\s+at)\s+(.+?)(?=\s+by\s+(?:your|the)\s+(?:debit|credit)\s+card\b|\s+on\s+\d{1,2}[/-]\d{1,2}|\s+available\s+balance\b|\s+to\s+inquire\b|$)/i;
 
 const LABELED_SENDER_RE = /^\s*sender\s*[:：]\s*([^\r\n]+?)\s*$/im;
 
