@@ -20,7 +20,7 @@
     <string name="p2p_alert_open">Open in Binance</string>
     <string name="p2p_alert_stop">Stop alarm</string>
     <string name="p2p_alert_dismiss">Dismiss</string>
-    <string name="p2p_alert_instruction">Acknowledge the order to stop the alarm. Reminders repeat every 2 minutes until you acknowledge.</string>
+    <string name="p2p_alert_instruction">Open Binance or acknowledge the order to stop the alarm. Reminders repeat every 2 minutes until you acknowledge.</string>
     <string name="p2p_alert_alarm_stopped">Alarm stopped. Acknowledge the order when you are ready.</string>
     <string name="p2p_alert_ack_first">Acknowledge the order first.</string>
     <string name="p2p_alert_error">Could not reach the server. Check your connection and try again.</string>

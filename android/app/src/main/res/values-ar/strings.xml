@@ -18,7 +18,7 @@
     <string name="p2p_alert_open">فتح في Binance</string>
     <string name="p2p_alert_stop">إيقاف التنبيه</string>
     <string name="p2p_alert_dismiss">إغلاق</string>
-    <string name="p2p_alert_instruction">أكّد استلام الطلب لإيقاف التنبيه. يتكرر التذكير كل دقيقتين حتى تؤكد الاستلام.</string>
+    <string name="p2p_alert_instruction">افتح Binance أو أكّد استلام الطلب لإيقاف التنبيه. يتكرر التذكير كل دقيقتين حتى تؤكد الاستلام.</string>
     <string name="p2p_alert_alarm_stopped">تم إيقاف التنبيه. أكّد استلام الطلب عندما تكون جاهزاً.</string>
     <string name="p2p_alert_ack_first">أكّد استلام الطلب أولاً.</string>
     <string name="p2p_alert_error">تعذر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة أخرى.</string>

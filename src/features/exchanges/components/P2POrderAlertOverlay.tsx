@@ -24,10 +24,15 @@ export function P2POrderAlertOverlay() {
 
   if (!open) return null;
 
-  const acknowledge = () => {
-    ack.mutate(alerts!.map((a) => a.id), {
-      onError: (err: any) => toast.error(err?.message ?? String(err)),
+  const acknowledge = (ids: string[]) =>
+    ack.mutate(ids, {
+      onError: (err: unknown) => toast.error(err instanceof Error ? err.message : String(err)),
     });
+
+  // Opening the order counts as acknowledging it, exactly like the Acknowledge button.
+  const openOrder = (id: string, orderNumber: string) => {
+    acknowledge([id]);
+    openBinanceOrderInApp(orderNumber);
   };
 
   return (
@@ -64,7 +69,7 @@ export function P2POrderAlertOverlay() {
                 <span className="truncate">{a.counterparty ?? ''} · #{a.order_number}</span>
                 <button
                   type="button"
-                  onClick={() => openBinanceOrderInApp(a.order_number)}
+                  onClick={() => openOrder(a.id, a.order_number)}
                   className="inline-flex shrink-0 items-center gap-1 text-primary underline"
                 >
                   {t('p2pAlertOpenBinance')}
@@ -76,7 +81,11 @@ export function P2POrderAlertOverlay() {
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogAction onClick={acknowledge} disabled={ack.isPending} className="w-full text-base">
+          <AlertDialogAction
+            onClick={() => acknowledge(alerts!.map((a) => a.id))}
+            disabled={ack.isPending}
+            className="w-full text-base"
+          >
             {t('p2pAlertAcknowledge')}
           </AlertDialogAction>
         </AlertDialogFooter>

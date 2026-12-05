@@ -1,5 +1,6 @@
 package com.taheito26sys.corerefactorinitiative;
 
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -30,6 +31,11 @@ import androidx.appcompat.app.AppCompatActivity;
 public class P2POrderAlertActivity extends AppCompatActivity {
     public static final String ACTION_ACKED =
         "com.taheito26sys.corerefactorinitiative.P2P_ALERT_ACKED";
+
+    /** The Binance app's own order link, the same one the Orders history opens. */
+    private static final String BINANCE_APP_ORDER_URL = "bnc://app.binance.com/c2c/orderDetail?orderNo=";
+    /** Web page, used only when the Binance app is not installed. */
+    private static final String BINANCE_WEB_ORDER_URL = "https://p2p.binance.com/en/fiatOrderDetail?orderNo=";
 
     private TextView titleView;
     private TextView bodyView;
@@ -290,16 +296,37 @@ public class P2POrderAlertActivity extends AppCompatActivity {
     private void openInBinance() {
         if (orderNumber.isEmpty()) return;
         stopAlarm();
-        Intent view = new Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://p2p.binance.com/en/fiatOrderDetail?orderNo=" + Uri.encode(orderNumber))
-        );
-        view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean opened = startBinance(BINANCE_APP_ORDER_URL + Uri.encode(orderNumber))
+            || startBinance(BINANCE_WEB_ORDER_URL + Uri.encode(orderNumber));
+        if (!opened) {
+            Toast.makeText(this, R.string.p2p_alert_open_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // Opening the order counts as acknowledging it, so the reminders stop.
+        acknowledgeForOpen();
+        finish();
+    }
+
+    private boolean startBinance(String url) {
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(view);
-        } catch (Exception ignored) {
-            Toast.makeText(this, R.string.p2p_alert_open_failed, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (ActivityNotFoundException notInstalled) {
+            return false;
         }
+    }
+
+    /** Best effort: the merchant is already on the way to Binance, so never block on it. */
+    private void acknowledgeForOpen() {
+        if (testAlert) return;
+        P2POrderNotifier.cancel(this, notificationId);
+        final String url = functionsUrl;
+        final String id = alertId;
+        final String token = ackToken;
+        if (id.isEmpty() || token.isEmpty()) return;
+        new Thread(() -> P2PAckClient.acknowledge(url, id, token)).start();
     }
 
     @Override
