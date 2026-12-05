@@ -170,3 +170,11 @@ export function parseTransactionBatch(messages: RawSms[]): BankTransaction[] {
   }
   return out;
 }
+
+/** Reapply the current parser to cached SMS bodies without creating duplicates. */
+export function reparseTransactions(cached: BankTransaction[]): BankTransaction[] {
+  return cached.map((old) => {
+    const parsed = parseTransactionSms({ address: old.sender, body: old.body, date: old.timestamp });
+    return parsed ? { ...parsed, id: old.id } : old;
+  }).sort((a, b) => b.timestamp - a.timestamp);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTransactions, parseTransactionBatch, parseTransactionSms, txTab, txTitle } from '@/features/bank-sms/transactions';
+import { mergeTransactions, parseTransactionBatch, parseTransactionSms, reparseTransactions, txTab, txTitle } from '@/features/bank-sms/transactions';
 
 const sms = (body: string, date = 1000, address = 'QNB') => ({ address, body, date });
 
@@ -42,6 +42,19 @@ For queries call 8008555.`, 1000, 'DukhanBank'))!;
     expect(txTitle(t)).toBe('NAYEF SAEED A A ALQAHTANI');
   });
 
+  it('keeps separate DukhanBank 5,000 and 6,000 messages as two transactions', () => {
+    const messages = [
+      sms('Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 6000 Sender : ZAICHUN LIN Available balance is QAR 54834.87.', 2000, 'DukhanBank'),
+      sms('Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 5000 Sender : ABDULLA MOHD E A Available balance is QAR 59834.87.', 1000, 'DukhanBank'),
+    ];
+    const transactions = parseTransactionBatch(messages);
+    expect(transactions).toHaveLength(2);
+    expect(transactions.map((t) => t.amount)).toEqual([6000, 5000]);
+    expect(transactions.map((t) => t.counterparty)).toEqual(['ZAICHUN LIN', 'ABDULLA MOHD E A']);
+    expect(transactions.reduce((sum, t) => sum + t.amount, 0)).toBe(11000);
+    expect(new Set(transactions.map((t) => t.id)).size).toBe(2);
+  });
+
   it('reads an outgoing transfer and names the receiver, not the own account', () => {
     const t = parseTransactionSms(sms('Transfer of QAR 3,850.00 to SAEED KHALED A K MOHAMED from A/C xxxx0790 ref 99812345'))!;
     expect(t).toMatchObject({ direction: 'out', channel: 'transfer', amount: 3850, counterparty: 'SAEED KHALED A K MOHAMED', reference: '99812345' });
@@ -76,5 +89,13 @@ describe('mergeTransactions', () => {
     const a = parseTransactionBatch([sms('QAR 10 credited from ALI KHAN', 1000), sms('QAR 20 credited from OMAR NOUR', 2000)]);
     const merged = mergeTransactions(a, parseTransactionBatch([sms('QAR 10 credited from ALI KHAN', 1000), sms('QAR 30 credited from SARA LEE', 3000)]));
     expect(merged.map((t) => t.amount)).toEqual([30, 20, 10]);
+  });
+
+  it('reparses cached SMS bodies to update old sender names without combining rows', () => {
+    const old = parseTransactionSms(sms('Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 6000 Sender : ZAICHUN LIN Available balance is QAR 54834.87.', 2000, 'DukhanBank'))!;
+    const cached = [{ ...old, counterparty: '' }];
+    const refreshed = reparseTransactions(cached);
+    expect(refreshed).toHaveLength(1);
+    expect(refreshed[0]).toMatchObject({ id: old.id, amount: 6000, counterparty: 'ZAICHUN LIN' });
   });
 });

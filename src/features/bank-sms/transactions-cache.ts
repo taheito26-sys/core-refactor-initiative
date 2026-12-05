@@ -3,7 +3,7 @@
 // cloud. Each entry keeps the SMS text so its details can be shown; clearing the
 // app's data removes them, and they are rebuilt from the inbox.
 
-import { mergeTransactions, type BankTransaction } from './transactions';
+import { mergeTransactions, reparseTransactions, type BankTransaction } from './transactions';
 
 const TX_KEY = 'bank-sms-tx-cache:v1';
 const BACKFILL_KEY = 'bank-sms-tx-backfilled:v1';
@@ -11,7 +11,11 @@ const BACKFILL_KEY = 'bank-sms-tx-backfilled:v1';
 export function loadTransactions(): BankTransaction[] {
   try {
     const value = JSON.parse(localStorage.getItem(TX_KEY) || '[]');
-    return Array.isArray(value) ? value.filter((t) => t && typeof t.id === 'string' && Number.isFinite(t.amount)) : [];
+    if (!Array.isArray(value)) return [];
+    const cached = value.filter((t) => t && typeof t.id === 'string' && Number.isFinite(t.amount));
+    const refreshed = reparseTransactions(cached);
+    localStorage.setItem(TX_KEY, JSON.stringify(refreshed));
+    return refreshed;
   } catch {
     return [];
   }
