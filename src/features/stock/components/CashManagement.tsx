@@ -2206,7 +2206,7 @@ function AccountLedgerModal({ account, entries, accounts, smsTransactions = [], 
               return (
                 <div key={entry.id} className="panel" style={{ padding: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                    <span className={`pill ${isStockType ? 'warn' : isIn ? 'good' : 'bad'}`} style={{ fontSize: 10 }}>{typeLabels[entry.type]}</span>
+                    <span className={`pill ${isStockType ? 'warn' : isIn ? 'good' : 'bad'}`} style={{ fontSize: 10 }}>{entry.type === 'reconcile' && account.smsLink && isSmsReconcileEntry(entry, account.id) ? 'Bank balance sync' : typeLabels[entry.type]}</span>
                     <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>{fmtDate(entry.ts)}</div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11 }}>
@@ -2269,7 +2269,7 @@ function AccountLedgerModal({ account, entries, accounts, smsTransactions = [], 
                       <td className="mono" style={{ fontSize: 10, whiteSpace: 'nowrap' }}>{fmtTs(entry.ts)}</td>
                       <td>
                         <span className={`pill ${isStockType ? 'warn' : isIn ? 'good' : 'bad'}`} style={{ fontSize: 9 }}>
-                          {typeLabels[entry.type]}
+                          {entry.type === 'reconcile' && account.smsLink && isSmsReconcileEntry(entry, account.id) ? 'Bank balance sync' : typeLabels[entry.type]}
                         </span>
                         {contraAcc && <span style={{ fontSize: 10, color: 'var(--muted)', marginLeft: 4 }}>↔ {contraAcc.name}</span>}
                       </td>
