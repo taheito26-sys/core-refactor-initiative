@@ -55,6 +55,8 @@ const TO_RE = new RegExp(`${START}(?:to|at|beneficiary|merchant|لدى|إلى|ا
 const NOT_A_NAME = /^(your|my|a\/c|acct|account|card|the|الحساب|حسابك|حساب|بطاقة|بطاقتك|ending|xx)/i;
 const REFERENCE_RE = /(?:\bref(?:erence)?\.?(?:\s*(?:no|number|#))?|رقم\s+المرجع|المرجع)\s*[:#-]?\s*([A-Za-z0-9-]{4,})/i;
 
+const LABELED_SENDER_RE = /^\s*sender\s*[:：]\s*([^\r\n]+?)\s*$/im;
+
 function hash(text: string): string {
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
@@ -87,6 +89,11 @@ function pickName(body: string, re: RegExp): string {
   return !name || NOT_A_NAME.test(name) ? '' : name;
 }
 
+function pickLabeledSender(body: string): string {
+  const name = LABELED_SENDER_RE.exec(body)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
+  return !name || NOT_A_NAME.test(name) ? '' : name;
+}
+
 export function parseTransactionSms(sms: RawSms): BankTransaction | null {
   const body = normalizeDigits(sms.body || '');
   if (!body || OTP_RE.test(body)) return null;
@@ -105,7 +112,12 @@ export function parseTransactionSms(sms: RawSms): BankTransaction | null {
   if (dir === 'unknown' && !transfer) return null;
 
   const channel: TxChannel = transfer ? 'transfer' : CARD_RE.test(rest) ? 'card' : CASH_RE.test(rest) ? 'cash' : 'other';
-  const counterparty = dir === 'out' ? pickName(rest, TO_RE) || pickName(rest, FROM_RE) : pickName(rest, FROM_RE) || pickName(rest, TO_RE);
+  // Structured bank templates (notably DukhanBank/FAWRAN) put the exact
+  // counterparty on a dedicated `Sender : ...` line. Prefer that field over
+  // the generic prose matcher so Alias, Alias type, and balance fields never
+  // become part of the displayed name.
+  const labeledSender = pickLabeledSender(rest);
+  const counterparty = labeledSender || (dir === 'out' ? pickName(rest, TO_RE) || pickName(rest, FROM_RE) : pickName(rest, FROM_RE) || pickName(rest, TO_RE));
   const sender = senderLabel(sms.address);
 
   return {

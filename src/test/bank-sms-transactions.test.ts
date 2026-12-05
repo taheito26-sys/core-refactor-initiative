@@ -10,6 +10,38 @@ describe('parseTransactionSms', () => {
     expect(txTab(t)).toBe('income');
   });
 
+  it('reads the exact sender from a DukhanBank labeled transfer record', () => {
+    const t = parseTransactionSms(sms(`Account PSV079 is credited with a FAWRAN transfer.
+Amount : QAR 6000
+Sender : ZAICHUN LIN
+Alias : Leogogogo
+Alias type : Other
+Available balance is QAR 54834.87.
+For queries call 8008555.`, 1000, 'DukhanBank'))!;
+    expect(t).toMatchObject({
+      sender: 'DukhanBank',
+      direction: 'in',
+      amount: 6000,
+      currency: 'QAR',
+      counterparty: 'ZAICHUN LIN',
+      balanceAfter: 54834.87,
+    });
+    expect(txTitle(t)).toBe('ZAICHUN LIN');
+  });
+
+  it('reads the full sender name from an Al-Rayan FAWRAN message', () => {
+    const t = parseTransactionSms(sms('Dear Customer, An amount of QAR 15000.00 was Credited to your Savings Account *******838100 as FAWRAN Payment from NAYEF SAEED A A ALQAHTANI Ref: 2612041239557302 on Fri 04/12/2026 at 12.39.57. Available Balance QAR 107974.60.', 1000, 'AL-RAYAN'))!;
+    expect(t).toMatchObject({
+      sender: 'AL-RAYAN',
+      direction: 'in',
+      amount: 15000,
+      counterparty: 'NAYEF SAEED A A ALQAHTANI',
+      reference: '2612041239557302',
+      balanceAfter: 107974.6,
+    });
+    expect(txTitle(t)).toBe('NAYEF SAEED A A ALQAHTANI');
+  });
+
   it('reads an outgoing transfer and names the receiver, not the own account', () => {
     const t = parseTransactionSms(sms('Transfer of QAR 3,850.00 to SAEED KHALED A K MOHAMED from A/C xxxx0790 ref 99812345'))!;
     expect(t).toMatchObject({ direction: 'out', channel: 'transfer', amount: 3850, counterparty: 'SAEED KHALED A K MOHAMED', reference: '99812345' });
