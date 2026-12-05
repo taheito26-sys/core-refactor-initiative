@@ -126,6 +126,14 @@ describe('mergeTransactions', () => {
     expect(refreshed[0]).toMatchObject({ id: old.id, amount: 6000, counterparty: 'ZAICHUN LIN' });
   });
 
+  it('removes persisted duplicate rows with different legacy IDs', () => {
+    const original = parseTransactionSms(sms('Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 20000 Sender : FAHAD KHALID A H Available balance is QAR 79834.87.', 3000, 'DukhanBank'))!;
+    localStorage.setItem('bank-sms-tx-cache:v2', JSON.stringify([original, { ...original, id: 'legacy-duplicate-id' }]));
+    expect(loadTransactions()).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('bank-sms-tx-cache:v2') || '[]')).toHaveLength(1);
+    localStorage.removeItem('bank-sms-tx-cache:v2');
+  });
+
   it('does not reuse the v1 cache that could contain a combined legacy amount', () => {
     localStorage.setItem('bank-sms-tx-cache:v1', JSON.stringify([{ id: 'legacy', amount: 11000 }]));
     expect(loadTransactions()).toEqual([]);

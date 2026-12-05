@@ -158,16 +158,18 @@ export function txTitle(t: Pick<BankTransaction, 'counterparty' | 'channel' | 'd
 
 export const txAccountKey = (t: Pick<BankTransaction, 'sender' | 'currency'>): string => smsLinkKey(t);
 
+const transactionKey = (t: Pick<BankTransaction, 'sender' | 'timestamp' | 'body'>): string => `${t.sender}|${t.timestamp}|${t.body}`;
+
 /** Newest first, each message once. */
 export function mergeTransactions(existing: BankTransaction[], incoming: BankTransaction[], max = 3000): BankTransaction[] {
   if (incoming.length === 0) return existing;
-  const byId = new Map(existing.map((t) => [t.id, t]));
+  const byKey = new Map(existing.map((t) => [transactionKey(t), t]));
   let changed = false;
   for (const t of incoming) {
-    if (!byId.has(t.id)) { byId.set(t.id, t); changed = true; }
+    if (!byKey.has(transactionKey(t))) { byKey.set(transactionKey(t), t); changed = true; }
   }
   if (!changed) return existing;
-  return [...byId.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, max);
+  return [...byKey.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, max);
 }
 
 export function parseTransactionBatch(messages: RawSms[]): BankTransaction[] {

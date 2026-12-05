@@ -15,7 +15,7 @@ export function loadTransactions(): BankTransaction[] {
     const value = JSON.parse(localStorage.getItem(TX_KEY) || '[]');
     if (!Array.isArray(value)) return [];
     const cached = value.filter((t) => t && typeof t.id === 'string' && Number.isFinite(t.amount));
-    const refreshed = reparseTransactions(cached);
+    const refreshed = mergeTransactions([], reparseTransactions(cached));
     localStorage.setItem(TX_KEY, JSON.stringify(refreshed));
     return refreshed;
   } catch {
