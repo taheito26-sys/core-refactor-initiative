@@ -67,6 +67,11 @@ For queries call 8008555.`, 1000, 'DukhanBank'))!;
     expect(t).toMatchObject({ direction: 'out', amount: 150, counterparty: 'CARREFOUR DOHA', balanceAfter: 12345.67 });
   });
 
+  it('uses the card merchant instead of the later suspicious-transaction notice', () => {
+    const t = parseTransactionSms(sms('Dear Customer, Your Card xxxxxxxxxxxx5432 has been used for QAR 36.99 for Purchase at GOOGLE *GOOGLE* ONE 18M g.co/helppay#US on 03/12/2026 at 20:36:13. Available Balance: QAR 473.35. To inquire about suspicious transactions, please call 44254040.'))!;
+    expect(t).toMatchObject({ direction: 'out', amount: 36.99, counterparty: 'GOOGLE *GOOGLE* ONE 18M g.co/helppay#US' });
+  });
+
   it('reads Arabic messages and Arabic-Indic digits', () => {
     const t = parseTransactionSms(sms('تم إيداع ٥٬٠٠٠ ريال قطري في حسابك من أحمد علي. رصيدك المتاح ١٢٬٠٠٠'))!;
     expect(t).toMatchObject({ direction: 'in', amount: 5000, currency: 'QAR', counterparty: 'أحمد علي' });
