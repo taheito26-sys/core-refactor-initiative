@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeTransactions, parseTransactionBatch, parseTransactionSms, reparseTransactions, txTab, txTitle } from '@/features/bank-sms/transactions';
+import { loadTransactions } from '@/features/bank-sms/transactions-cache';
 
 const sms = (body: string, date = 1000, address = 'QNB') => ({ address, body, date });
 
@@ -97,5 +98,11 @@ describe('mergeTransactions', () => {
     const refreshed = reparseTransactions(cached);
     expect(refreshed).toHaveLength(1);
     expect(refreshed[0]).toMatchObject({ id: old.id, amount: 6000, counterparty: 'ZAICHUN LIN' });
+  });
+
+  it('does not reuse the v1 cache that could contain a combined legacy amount', () => {
+    localStorage.setItem('bank-sms-tx-cache:v1', JSON.stringify([{ id: 'legacy', amount: 11000 }]));
+    expect(loadTransactions()).toEqual([]);
+    expect(localStorage.getItem('bank-sms-tx-cache:v2')).toBe('[]');
   });
 });

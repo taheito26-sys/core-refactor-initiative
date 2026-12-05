@@ -5,8 +5,10 @@
 
 import { mergeTransactions, reparseTransactions, type BankTransaction } from './transactions';
 
-const TX_KEY = 'bank-sms-tx-cache:v1';
-const BACKFILL_KEY = 'bank-sms-tx-backfilled:v1';
+// v2 intentionally rebuilds old rows from the inbox. v1 could retain a stale
+// combined DukhanBank amount and never revisit it after the parser changed.
+const TX_KEY = 'bank-sms-tx-cache:v2';
+const BACKFILL_KEY = 'bank-sms-tx-backfilled:v2';
 
 export function loadTransactions(): BankTransaction[] {
   try {
