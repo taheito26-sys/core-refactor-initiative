@@ -7,6 +7,7 @@ import { useBankSmsBalances } from './useBankSmsBalances';
 import { BankTransactionsSheet } from './BankTransactionsSheet';
 import { officialBankName, smsLinkKey, unlinkedCandidates } from './links';
 import type { ParsedBalance } from './parser';
+import type { BankTransaction } from './transactions';
 
 /** Currencies a cash account can hold. */
 const LINKABLE_CURRENCIES = new Set(['QAR', 'USDT', 'USD', 'EGP']);
@@ -20,6 +21,8 @@ interface Props {
   onUnlink: (accountId: string) => void;
   /** Receives every balance read, so the page can bring linked accounts in line. */
   onBalances?: (balances: ParsedBalance[]) => void;
+  /** Receives the individual parsed movements for the linked-account history. */
+  onTransactions?: (transactions: BankTransaction[]) => void;
 }
 
 /**
@@ -27,7 +30,7 @@ interface Props {
  * to a cash account; after that only linked banks are read and their SMS
  * balance drives the account. Renders nothing elsewhere.
  */
-export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onBalances }: Props) {
+export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onBalances, onTransactions }: Props) {
   const t = useT();
   const linked = accounts.filter((a) => a.smsLink);
   const senders = useMemo(() => linked.map((a) => a.smsLink!.sender), [linked]);
@@ -51,6 +54,7 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
   );
 
   useEffect(() => { onBalances?.(sms.balances); }, [sms.balances, onBalances]);
+  useEffect(() => { onTransactions?.(sms.transactions); }, [sms.transactions, onTransactions]);
 
   if (!sms.supported) return null;
   const locale = t.lang === 'ar' ? 'ar' : 'en';

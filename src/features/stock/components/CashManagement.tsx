@@ -52,9 +52,10 @@ import { avatarTone, initialOf } from '@/features/orders/v2/orders-v2-model';
 import { useCashDesign, usesNewLayout } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
 import { BankSmsBalancesPanel, type SmsLinkTarget } from '@/features/bank-sms/BankSmsBalancesPanel';
-import { isSmsReconcileEntry, officialBankName, planSmsReconciliation, SMS_LINK_RULE } from '@/features/bank-sms/links';
+import { isSmsReconcileEntry, officialBankName, planSmsReconciliation, smsLinkKey, SMS_LINK_RULE } from '@/features/bank-sms/links';
 import { isSmsBalanceSupported } from '@/features/bank-sms/native';
 import type { ParsedBalance } from '@/features/bank-sms/parser';
+import { txTitle, type BankTransaction } from '@/features/bank-sms/transactions';
 
 interface PublicStatementLink {
   id: string;
@@ -2036,13 +2037,14 @@ interface AccountLedgerModalProps {
   account: CashAccount;
   entries: CashLedgerEntry[];
   accounts: CashAccount[];
+  smsTransactions?: BankTransaction[];
   balance: number;
   typeLabels: Record<LedgerEntryType, string>;
   onClose: () => void;
   onEditNote?: (entryId: string, note: string) => void;
   isMobile?: boolean;
 }
-function AccountLedgerModal({ account, entries, accounts, balance, typeLabels, onClose, onEditNote, isMobile = false }: AccountLedgerModalProps) {
+function AccountLedgerModal({ account, entries, accounts, smsTransactions = [], balance, typeLabels, onClose, onEditNote, isMobile = false }: AccountLedgerModalProps) {
   const t = useT();
   const [typeFilter, setTypeFilter] = useState('');
   // A day or period (YYYY-MM-DD); with the second day empty the period is just the first.
@@ -2089,6 +2091,11 @@ function AccountLedgerModal({ account, entries, accounts, balance, typeLabels, o
   const totalsOut = useMemo(() => entries.filter(e => e.direction === 'out').reduce((s, e) => s + e.amount, 0), [entries]);
 
   const usedTypes = useMemo(() => Array.from(new Set(entries.map(e => e.type))), [entries]);
+  const bankTransactions = useMemo(() => {
+    if (!account.smsLink) return [];
+    const key = smsLinkKey(account.smsLink);
+    return smsTransactions.filter(tx => tx.currency === account.currency && smsLinkKey(tx) === key);
+  }, [account.currency, account.smsLink, smsTransactions]);
 
   const selectStyle: React.CSSProperties = {
     padding: '6px 10px', fontSize: 11, borderRadius: 6, border: '1px solid var(--line)',
@@ -2125,6 +2132,38 @@ function AccountLedgerModal({ account, entries, accounts, balance, typeLabels, o
             <div className="mono" style={{ fontSize: 14, fontWeight: 900, color: 'var(--bad)' }}>−{fmtTotal(totalsOut)}</div>
           </div>
         </div>
+
+        {bankTransactions.length > 0 && (
+          <section className="panel" style={{ padding: 10, marginBottom: 14 }} aria-label="Bank SMS transactions">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 8 }}>
+              <strong style={{ fontSize: 12 }}>Bank SMS transactions</strong>
+              <span className="muted" style={{ fontSize: 10 }}>{bankTransactions.length} individual movements</span>
+            </div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {bankTransactions.map(tx => {
+                const isIn = tx.direction === 'in';
+                return (
+                  <details key={tx.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+                    <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11 }}>
+                      <span style={{ minWidth: 0 }}>
+                        <strong>{txTitle(tx)}</strong>
+                        <span className="muted" style={{ display: 'block', fontSize: 9 }}>{fmtTs(tx.timestamp)}{tx.last4 ? ` · ****${tx.last4}` : ''}</span>
+                      </span>
+                      <strong className="mono" style={{ color: isIn ? 'var(--good)' : 'var(--bad)', whiteSpace: 'nowrap' }}>
+                        {isIn ? '+' : tx.direction === 'out' ? '−' : ''}{fmtAmt(tx.amount, tx.currency as CashCurrency)}
+                      </strong>
+                    </summary>
+                    <div style={{ marginTop: 6, display: 'grid', gap: 3, fontSize: 10, color: 'var(--muted)' }}>
+                      <div>Bank: <strong>{officialBankName(tx.sender)}</strong> · Account: <strong>****{tx.last4 || '—'}</strong></div>
+                      <div>Direction: <strong>{tx.direction}</strong> · Channel: <strong>{tx.channel}</strong>{tx.reference ? ` · Reference: ${tx.reference}` : ''}</div>
+                      <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', font: 'inherit', color: 'var(--text)' }}>{tx.body}</pre>
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {usedTypes.length > 1 && (
@@ -3215,6 +3254,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
 
   // ── Bank SMS links: a linked bank account's balance follows its SMS ──
   const [smsBalances, setSmsBalances] = useState<ParsedBalance[]>([]);
+  const [smsTransactions, setSmsTransactions] = useState<BankTransaction[]>([]);
   useEffect(() => {
     if (!cloudLoaded) return;
     // Accounts linked by the first version were named "<sender> <digits>";
@@ -3269,7 +3309,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     applyState({ ...state, cashAccounts: accounts.map(a => (a.id === accountId ? { ...a, smsLink: undefined } : a)) });
     toast.success(t('smsUnlinked'));
   };
-  const smsPanel = <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} />;
+  const smsPanel = <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} onTransactions={setSmsTransactions} />;
 
   const activeAccounts = accounts.filter(a => a.status === 'active');
   const totalQAR = useMemo(() => deriveCashQAR(accounts, ledger), [accounts, ledger]);
@@ -6117,6 +6157,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
             account={acc}
             entries={ledger.filter(e => e.accountId === acc.id)}
             accounts={accounts}
+            smsTransactions={smsTransactions}
             balance={balances.get(acc.id) || 0}
             typeLabels={LEDGER_TYPE_LABELS}
             isMobile={isMobile}
