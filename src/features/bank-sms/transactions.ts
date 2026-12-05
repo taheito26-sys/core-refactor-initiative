@@ -34,7 +34,7 @@ const NUMBER = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?';
 const AMOUNT_RE = new RegExp(`(?:(${CURRENCY})\\s*(${NUMBER})(?![\\d,]))|(?:(?<![\\d.,])(${NUMBER})\\s*(${CURRENCY}))`, 'i');
 
 const BALANCE_CLAUSE_RE = new RegExp(
-  `(?:available\\s+balance|avail(?:able)?\\.?\\s*bal(?:ance)?\\.?|avl\\.?\\s*bal(?:ance)?\\.?|current\\s+balance|remaining\\s+balance|new\\s+balance|ledger\\s+balance|balance|\\bbal\\b|الرصيد\\s+المتاح|رصيدك\\s+المتاح|رصيدك\\s+الحالي|رصيدك|الرصيد\\s+الحالي|الرصيد\\s+المتبقي|الرصيد|رصيد)[^.]*?(?:${NUMBER})[^.\\n]*`,
+  `(?:\\bavailable\\s+balance\\b|avail(?:able)?\\.?\\s*bal(?:ance)?\\.?|avl\\.?\\s*bal(?:ance)?\\.?|current\\s+balance|remaining\\s+balance|new\\s+balance|ledger\\s+balance|\\bbalance\\b|\\bbal\\b|الرصيد\\s+المتاح|رصيدك\\s+المتاح|رصيدك\\s+الحالي|رصيدك|الرصيد\\s+الحالي|الرصيد\\s+المتبقي|الرصيد|رصيد)[^.]*?(?:${NUMBER})[^.\\n]*`,
   'i',
 );
 
@@ -105,6 +105,9 @@ export function parseTransactionSms(sms: RawSms): BankTransaction | null {
 
   const balance = parseBalanceSms(sms);
   // The balance clause carries a number too; read the amount from the rest.
+  // Keep the original body for merchant extraction: a legitimate merchant can
+  // contain a balance keyword, so balance cleanup must not run before this.
+  const cardMerchant = CARD_MERCHANT_RE.exec(body)?.[1]?.replace(/[.\s]+$/, '').trim() ?? '';
   const rest = body.replace(BALANCE_CLAUSE_RE, ' ');
   const m = AMOUNT_RE.exec(rest);
   if (!m) return null;
@@ -122,8 +125,7 @@ export function parseTransactionSms(sms: RawSms): BankTransaction | null {
   // the generic prose matcher so Alias, Alias type, and balance fields never
   // become part of the displayed name.
   const labeledSender = pickLabeledSender(rest);
-  const cardMerchant = channel === 'card' ? CARD_MERCHANT_RE.exec(rest)?.[1]?.replace(/[.\s]+$/, '').trim() ?? '' : '';
-  const counterparty = labeledSender || cardMerchant || (dir === 'out' ? pickName(rest, TO_RE) || pickName(rest, FROM_RE) : pickName(rest, FROM_RE) || pickName(rest, TO_RE));
+  const counterparty = labeledSender || (channel === 'card' ? cardMerchant : '') || (dir === 'out' ? pickName(rest, TO_RE) || pickName(rest, FROM_RE) : pickName(rest, FROM_RE) || pickName(rest, TO_RE));
   const sender = senderLabel(sms.address);
 
   return {

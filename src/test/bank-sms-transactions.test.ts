@@ -87,6 +87,11 @@ For queries call 8008555.`, 1000, 'DukhanBank'))!;
     expect(t).toMatchObject({ direction: 'out', amount: 13, counterparty: 'SALAT BALADNA FOR TRADOHDOHA' });
   });
 
+  it('does not truncate a merchant whose name contains a balance keyword', () => {
+    const t = parseTransactionSms(sms('Your card ending 1122 was used for QAR 9.00 for Purchase at BALANCE CAFE on 05/12/2026 at 10:00:00. Available Balance: QAR 451.85. To inquire about suspicious transactions, please call 44254040.'))!;
+    expect(t).toMatchObject({ direction: 'out', amount: 9, counterparty: 'BALANCE CAFE' });
+  });
+
   it('reads Arabic messages and Arabic-Indic digits', () => {
     const t = parseTransactionSms(sms('تم إيداع ٥٬٠٠٠ ريال قطري في حسابك من أحمد علي. رصيدك المتاح ١٢٬٠٠٠'))!;
     expect(t).toMatchObject({ direction: 'in', amount: 5000, currency: 'QAR', counterparty: 'أحمد علي' });
