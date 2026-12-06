@@ -108,6 +108,14 @@ describe('opening a Binance order in the app', () => {
     expect(navigate).toHaveBeenCalledWith(binanceAndroidIntentUrl('9'));
   });
 
+  it('opens the app link from the native WebView (Orders history button)', () => {
+    const navigate = vi.fn();
+    openBinanceOrder('22962629701420974080', {
+      isNative: true, isAndroid: true, navigate, openWeb: vi.fn(), appTookOver: () => true,
+    });
+    expect(navigate).toHaveBeenCalledWith('bnc://app.binance.com/fiat/orderDetails?id=22962629701420974080');
+  });
+
   it('falls back to the web page when the app did not open', () => {
     vi.useFakeTimers();
     const openWeb = vi.fn();
