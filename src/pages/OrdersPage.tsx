@@ -2278,8 +2278,11 @@ export default function OrdersPage() {
     const importedFiatLeg = pendingImport?.kind === 'order' && pendingImport.originalFiat
       ? { fiat: pendingImport.originalFiat, amount: pendingImport.originalFiatAmount, price: pendingImport.originalFiatPriceUSDT }
       : null;
-    const savedBuyer = nextCustomers.find(c => c.id === customerId);
-    const egpLeg = !importedFiatLeg && savedBuyer?.multiCurrency && saleEgpEnabled
+    // `multiCurrencyBuyer` is what showed the EGP panel; keying the saved leg
+    // off it (rather than only the materialized row) keeps what was entered
+    // and what is saved identical, even when the buyer resolves through a
+    // portal-linked duplicate row that does not carry the flag itself.
+    const egpLeg = !importedFiatLeg && multiCurrencyBuyer && saleEgpEnabled
       ? buildEgpFiatLeg(amountUSDT, saleEgpPriceNum)
       : null;
 
