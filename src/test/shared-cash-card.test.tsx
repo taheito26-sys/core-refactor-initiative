@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
+import type { ExchangeBalance } from '@/features/exchanges/types';
 
 vi.mock('@/lib/theme-context', () => ({ useTheme: () => ({ settings: { language: 'en' } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const apply = vi.fn().mockResolvedValue(undefined);
 let hook: Record<string, unknown> = {};
+let exchangeBalances: ExchangeBalance[] | undefined = [];
 vi.mock('@/features/cash/useCashShares', () => ({ useCashShares: () => hook }));
+vi.mock('@/features/exchanges/hooks/useExchangeBalances', () => ({ useExchangeBalances: () => ({ data: exchangeBalances }) }));
 import { SharedCashCard } from '@/features/cash/SharedCashCard';
 
 const acc = (id: string, over: Partial<CashAccount> = {}): CashAccount => ({ id, name: `Acc ${id}`, type: 'hand', currency: 'QAR', status: 'active', createdAt: 0, ...over });
@@ -15,7 +18,9 @@ const ledger: CashLedgerEntry[] = [{ id: 'l1', ts: 1, type: 'deposit', accountId
 const connections = [{ merchantId: 'M-B', name: 'Partner B' }, { merchantId: 'M-C', name: 'Partner C' }];
 const share = (recipient: string, accountId: string, over: Record<string, unknown> = {}) => ({ id: `${recipient}-${accountId}`, owner_merchant_id: 'M-ME', recipient_merchant_id: recipient, account_id: accountId, account_name: `Acc ${accountId}`, account_type: 'hand', currency: 'QAR', balance: 1000, ...over });
 const setup = (over: Record<string, unknown> = {}) => { hook = { myId: 'M-ME', isLoading: false, tableMissing: false, mine: [], received: [], connections, nameOf: (id: string) => id, apply, isSaving: false, ...over }; };
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
+const balance = (exchange: 'binance' | 'okx', account_type: 'spot' | 'funding', free: number, locked = 0): ExchangeBalance =>
+  ({ id: `${exchange}-${account_type}`, exchange, account_type, asset: 'USDT', free, locked, updated_at: '2026-01-01' });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); exchangeBalances = []; });
 
 describe('sharing cash account by account', () => {
   it('shares nothing until the merchant chooses', () => {
@@ -92,6 +97,56 @@ describe('keeping partners up to date', () => {
     render(<SharedCashCard accounts={[acc('a1'), acc('a2', { status: 'inactive' })]} ledger={ledger} loaded />);
     await act(async () => { vi.advanceTimersByTime(3000); });
     expect(apply.mock.calls[0][0].removeIds).toEqual(['M-B-a2']);
+  });
+
+  it('waits for exchange balances before judging an exchange share gone', async () => {
+    vi.useFakeTimers();
+    exchangeBalances = undefined;
+    setup({ mine: [share('M-B', 'exchange:binance', { account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT' })] });
+    const view = render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(apply).not.toHaveBeenCalled();
+    exchangeBalances = [];
+    view.rerender(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(apply.mock.calls[0][0].removeIds).toEqual(['M-B-exchange:binance']);
+  });
+});
+
+describe('sharing exchange USDT', () => {
+  it('offers the exchange balance next to the cash accounts', () => {
+    exchangeBalances = [balance('binance', 'spot', 100.456), balance('binance', 'funding', 50, 10)];
+    setup();
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    expect(screen.getAllByRole('checkbox').map(b => b.getAttribute('aria-label'))).toEqual([
+      'Partner B: Acc a1', 'Partner B: Acc a2', 'Partner B: Binance — USDT',
+      'Partner C: Acc a1', 'Partner C: Acc a2', 'Partner C: Binance — USDT',
+    ]);
+    const field = screen.getByText('Partner B').closest('fieldset') as HTMLElement;
+    expect(within(field).getByText('USDT · Spot + funding')).toBeTruthy();
+    expect(within(field).getByText('160')).toBeTruthy();
+  });
+
+  it('saves the exchange balance with account_type exchange', async () => {
+    exchangeBalances = [balance('binance', 'spot', 250)];
+    setup();
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sharing' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Partner B: Binance — USDT' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    expect(apply.mock.calls[0][0].writes).toEqual([expect.objectContaining({
+      recipient_merchant_id: 'M-B', account_id: 'exchange:binance', account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: 250,
+    })]);
+  });
+
+  it('keeps a shared exchange balance current', async () => {
+    vi.useFakeTimers();
+    exchangeBalances = [balance('binance', 'spot', 250)];
+    setup({ mine: [share('M-B', 'exchange:binance', { account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: 200 })] });
+    render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(apply.mock.calls[0][0].writes[0]).toMatchObject({ account_id: 'exchange:binance', balance: 250, currency: 'USDT' });
   });
 });
 

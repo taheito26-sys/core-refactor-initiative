@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
-import { groupReceived, pairKey, planShareChange, planShareSync, shareableAccounts, type CashShareRow } from '@/features/cash/cash-shares-model';
+import type { ExchangeBalance } from '@/features/exchanges/types';
+import { exchangeShareSources, groupReceived, pairKey, planShareChange, planShareSync, shareableAccounts, type CashShareRow } from '@/features/cash/cash-shares-model';
 
 const acc = (id: string, over: Partial<CashAccount> = {}): CashAccount => ({ id, name: `Acc ${id}`, type: 'hand', currency: 'QAR', status: 'active', createdAt: 0, ...over });
 const inflow = (accountId: string, amount: number): CashLedgerEntry => ({ id: `l-${accountId}-${amount}`, ts: 1, type: 'deposit', accountId, direction: 'in', amount, currency: 'QAR' });
@@ -10,6 +11,8 @@ const row = (recipient: string, accountId: string, over: Partial<CashShareRow> =
   id: `${recipient}-${accountId}`, owner_merchant_id: 'M-ME', recipient_merchant_id: recipient, account_id: accountId, account_name: `Acc ${accountId}`,
   account_type: 'hand', currency: 'QAR', balance: 1000, ...over,
 });
+const balance = (exchange: 'binance' | 'okx', account_type: 'spot' | 'funding', asset: string, free: number, locked = 0): ExchangeBalance =>
+  ({ id: `${exchange}-${account_type}-${asset}`, exchange, account_type, asset, free, locked, updated_at: '2026-01-01' });
 
 describe('which accounts can be shared', () => {
   it('offers active accounts but never custody (another merchant\'s money) or closed ones', () => {
@@ -68,6 +71,51 @@ describe('keeping shared balances current', () => {
 
   it('does nothing when everything is already current', () => {
     expect(planShareSync('M-ME', accounts, ledger, [row('M-B', 'a1')])).toEqual({ writes: [], removeIds: [] });
+  });
+});
+
+describe('sharing exchange USDT', () => {
+  const balances = [
+    balance('binance', 'spot', 'USDT', 100.456),
+    balance('binance', 'funding', 'USDT', 50, 10),
+    balance('okx', 'spot', 'USDT', 25),
+    balance('binance', 'spot', 'BTC', 1),
+  ];
+
+  it('offers one entry per exchange with spot + funding combined, and no other assets', () => {
+    const sources = exchangeShareSources(balances);
+    expect(sources.map(s => s.id)).toEqual(['exchange:binance', 'exchange:okx']);
+    expect(sources[0]).toMatchObject({ name: 'Binance — USDT', type: 'exchange', currency: 'USDT', balance: 160.46 });
+    expect(sources[1].balance).toBe(25);
+  });
+
+  it('offers nothing when no exchange balance has been synced', () => {
+    expect(exchangeShareSources(undefined)).toEqual([]);
+    expect(exchangeShareSources([])).toEqual([]);
+  });
+
+  it('shares an exchange entry like any cash account', () => {
+    const plan = planShareChange('M-ME', accounts, ledger, [], new Set([pairKey('M-B', 'exchange:binance')]), exchangeShareSources(balances));
+    expect(plan.writes).toEqual([expect.objectContaining({
+      recipient_merchant_id: 'M-B', account_id: 'exchange:binance', account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: 160.46,
+    })]);
+  });
+
+  it('keeps a shared exchange balance current', () => {
+    const existing = [row('M-B', 'exchange:binance', { account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: 100 })];
+    const plan = planShareSync('M-ME', accounts, ledger, existing, exchangeShareSources(balances));
+    expect(plan.writes.map(w => w.balance)).toEqual([160.46]);
+    expect(plan.removeIds).toEqual([]);
+  });
+
+  it('leaves a current exchange share alone', () => {
+    const existing = [row('M-B', 'exchange:binance', { account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: 160.46 })];
+    expect(planShareSync('M-ME', accounts, ledger, existing, exchangeShareSources(balances))).toEqual({ writes: [], removeIds: [] });
+  });
+
+  it('stops sharing an exchange that no longer reports a balance', () => {
+    const existing = [row('M-B', 'exchange:binance', { account_type: 'exchange', currency: 'USDT' })];
+    expect(planShareSync('M-ME', accounts, ledger, existing, []).removeIds).toEqual(['M-B-exchange:binance']);
   });
 });
 

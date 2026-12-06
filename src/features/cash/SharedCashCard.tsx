@@ -3,10 +3,10 @@ import { toast } from 'sonner';
 import { Share2, Users } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashLedgerEntry } from '@/lib/tracker-helpers';
-import { getAccountBalance } from '@/lib/tracker-helpers';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { groupReceived, pairKey, planShareChange, planShareSync, shareableAccounts } from './cash-shares-model';
+import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
+import { cashShareSources, exchangeShareSources, groupReceived, pairKey, planShareChange, planShareSync } from './cash-shares-model';
 import { useCashShares } from './useCashShares';
 
 interface Props {
@@ -24,12 +24,16 @@ interface Props {
 export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const t = useT();
   const cs = useCashShares();
+  const { data: exchangeBalances } = useExchangeBalances();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Set<string>>(new Set());
-  const usable = useMemo(() => shareableAccounts(accounts), [accounts]);
+  const exchangeSources = useMemo(() => exchangeShareSources(exchangeBalances), [exchangeBalances]);
+  const sources = useMemo(() => [...cashShareSources(accounts, ledger), ...exchangeSources], [accounts, ledger, exchangeSources]);
+  // Until the exchange balances have loaded, exchange shares must not be treated as gone.
+  const exchangeReady = exchangeBalances !== undefined;
 
   // Keep partners' view in step with my books, once my own state is known to be current.
-  const sync = useMemo(() => (cs.myId && loaded && !cs.isLoading && !cs.tableMissing ? planShareSync(cs.myId, accounts, ledger, cs.mine) : { writes: [], removeIds: [] }), [cs.myId, loaded, cs.isLoading, cs.tableMissing, accounts, ledger, cs.mine]);
+  const sync = useMemo(() => (cs.myId && loaded && exchangeReady && !cs.isLoading && !cs.tableMissing ? planShareSync(cs.myId, accounts, ledger, cs.mine, exchangeSources) : { writes: [], removeIds: [] }), [cs.myId, loaded, exchangeReady, cs.isLoading, cs.tableMissing, accounts, ledger, cs.mine, exchangeSources]);
   const syncKey = JSON.stringify([sync.writes.map(w => [w.recipient_merchant_id, w.account_id, w.balance, w.account_name]), sync.removeIds]);
   useEffect(() => {
     if (!sync.writes.length && !sync.removeIds.length) return;
@@ -42,10 +46,10 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
 
   const openPicker = () => { setDraft(new Set(cs.mine.map(r => pairKey(r.recipient_merchant_id, r.account_id)))); setOpen(true); };
   const toggle = (key: string, on: boolean) => setDraft(prev => { const next = new Set(prev); if (on) next.add(key); else next.delete(key); return next; });
-  const setAllFor = (merchantId: string, on: boolean) => setDraft(prev => { const next = new Set(prev); for (const a of usable) { if (on) next.add(pairKey(merchantId, a.id)); else next.delete(pairKey(merchantId, a.id)); } return next; });
+  const setAllFor = (merchantId: string, on: boolean) => setDraft(prev => { const next = new Set(prev); for (const s of sources) { if (on) next.add(pairKey(merchantId, s.id)); else next.delete(pairKey(merchantId, s.id)); } return next; });
   const save = async () => {
     try {
-      await cs.apply(planShareChange(cs.myId as string, accounts, ledger, cs.mine, draft));
+      await cs.apply(planShareChange(cs.myId as string, accounts, ledger, cs.mine, draft, exchangeSources));
       toast.success(t('cashShareSaved'));
       setOpen(false);
     } catch { toast.error(t('cashShareFailed')); }
@@ -83,23 +87,23 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
           <DialogDescription>{t('cashShareDialogDesc')}</DialogDescription>
         </DialogHeader>
         {!cs.connections.length ? <p className="lx-none">{t('cashShareNoConnections')}</p>
-          : !usable.length ? <p className="lx-none">{t('cashShareNoAccounts')}</p>
+          : !sources.length ? <p className="lx-none">{t('cashShareNoAccounts')}</p>
             : cs.connections.map(c => {
-              const chosen = usable.filter(a => draft.has(pairKey(c.merchantId, a.id))).length;
+              const chosen = sources.filter(s => draft.has(pairKey(c.merchantId, s.id))).length;
               return <fieldset className="lx-share-merchant" key={c.merchantId}>
                 <legend>{c.name}</legend>
                 <div className="lx-share-bulk">
-                  <small>{chosen}/{usable.length}</small>
-                  <button type="button" onClick={() => setAllFor(c.merchantId, true)} disabled={chosen === usable.length}>{t('cashShareSelectAll')}</button>
+                  <small>{chosen}/{sources.length}</small>
+                  <button type="button" onClick={() => setAllFor(c.merchantId, true)} disabled={chosen === sources.length}>{t('cashShareSelectAll')}</button>
                   <button type="button" onClick={() => setAllFor(c.merchantId, false)} disabled={!chosen}>{t('cashShareClear')}</button>
                 </div>
-                {usable.map(a => {
-                  const key = pairKey(c.merchantId, a.id);
+                {sources.map(s => {
+                  const key = pairKey(c.merchantId, s.id);
                   const id = `share-${key}`;
                   return <label className="lx-share-pick" key={key} htmlFor={id}>
-                    <Checkbox id={id} checked={draft.has(key)} onCheckedChange={v => toggle(key, v === true)} aria-label={`${c.name}: ${a.name}`} />
-                    <span><b>{a.name}</b><small>{a.currency}</small></span>
-                    <strong>{fmtTotal(getAccountBalance(a.id, ledger))}</strong>
+                    <Checkbox id={id} checked={draft.has(key)} onCheckedChange={v => toggle(key, v === true)} aria-label={`${c.name}: ${s.name}`} />
+                    <span><b>{s.name}</b><small>{s.currency}{s.type === 'exchange' ? ` · ${t('cashShareExchangeHint')}` : ''}</small></span>
+                    <strong>{fmtTotal(s.balance)}</strong>
                   </label>;
                 })}
               </fieldset>;
