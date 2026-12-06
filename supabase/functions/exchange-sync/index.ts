@@ -561,6 +561,101 @@ async function upsertTransferRows(
   return transfers.length;
 }
 
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Keep the merchant's shared exchange balance in step with the real wallet.
+ * Sharing used to mirror whatever the owner's phone last saw; this makes the
+ * server write it on every sync (and on a partner's refresh), so a merchant
+ * who is not on the phone still shows the right number to his partners.
+ */
+async function updateExchangeShare(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  ownerUserId: string,
+  exchange: Exchange,
+  totalUsdt: number,
+): Promise<number | null> {
+  const { data: profile, error: profileErr } = await admin
+    .from("merchant_profiles")
+    .select("merchant_id")
+    .eq("user_id", ownerUserId)
+    .maybeSingle();
+  if (profileErr) throw profileErr;
+  const merchantId = profile?.merchant_id as string | undefined;
+  if (!merchantId) return null;
+  const accountId = `exchange:${exchange}`;
+  const { data: shares, error: shareErr } = await admin
+    .from("cash_account_shares")
+    .select("id")
+    .eq("owner_merchant_id", merchantId)
+    .eq("account_id", accountId);
+  if (shareErr) throw shareErr;
+  if (!shares || shares.length === 0) return null;
+  const balance = round2(totalUsdt);
+  const { error } = await admin
+    .from("cash_account_shares")
+    .update({ balance, updated_at: new Date().toISOString() })
+    .eq("owner_merchant_id", merchantId)
+    .eq("account_id", accountId);
+  if (error) throw error;
+  return balance;
+}
+
+function totalUsdt(balances: { asset: string; free: number; locked: number }[]): number {
+  return balances
+    .filter((b) => b.asset === TRACKED_ASSET)
+    .reduce((sum, b) => sum + Number(b.free || 0) + Number(b.locked || 0), 0);
+}
+
+/**
+ * A connected partner may ask for the owner's balance to be refreshed when the
+ * owner's own app has gone quiet. Only balances can be refreshed this way, and
+ * only when an active relationship and an exchange share both exist. The
+ * owner's last_synced_at throttles it so a partner cannot hammer the exchange.
+ */
+async function resolvePartnerRefresh(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  callerUserId: string,
+  ownerMerchantId: string,
+): Promise<{ ownerUserId: string } | { error: string; status: number }> {
+  const { data: me } = await admin
+    .from("merchant_profiles")
+    .select("merchant_id")
+    .eq("user_id", callerUserId)
+    .maybeSingle();
+  const myMerchantId = me?.merchant_id as string | undefined;
+  if (!myMerchantId) return { error: "No merchant profile", status: 403 };
+  if (myMerchantId === ownerMerchantId) {
+    return { ownerUserId: callerUserId };
+  }
+  const { data: rels } = await admin
+    .from("merchant_relationships")
+    .select("id, merchant_a_id, merchant_b_id, status")
+    .or(`merchant_a_id.eq.${myMerchantId},merchant_b_id.eq.${myMerchantId}`);
+  const linked = ((rels || []) as { merchant_a_id: string; merchant_b_id: string; status: string }[])
+    .some((r) => r.status === "active" && (r.merchant_a_id === ownerMerchantId || r.merchant_b_id === ownerMerchantId));
+  if (!linked) return { error: "Not connected to this merchant", status: 403 };
+  const { data: share } = await admin
+    .from("cash_account_shares")
+    .select("id")
+    .eq("owner_merchant_id", ownerMerchantId)
+    .eq("recipient_merchant_id", myMerchantId)
+    .like("account_id", "exchange:%")
+    .limit(1);
+  if (!share || share.length === 0) return { error: "This merchant does not share an exchange balance", status: 403 };
+  const { data: owner } = await admin
+    .from("merchant_profiles")
+    .select("user_id")
+    .eq("merchant_id", ownerMerchantId)
+    .maybeSingle();
+  const ownerUserId = owner?.user_id as string | undefined;
+  if (!ownerUserId) return { error: "Merchant not found", status: 404 };
+  return { ownerUserId };
+}
+
 async function fetchOkxP2POrders(creds: Credentials) {
   const orders: {
     order_number: string;
@@ -656,13 +751,34 @@ Deno.serve(async (req: Request) => {
     }
 
     // Service-role client for reading credentials and writing results (RLS-safe,
-    // scoped manually to userId below).
+    // scoped manually to the owner below).
     const admin = createClient(supabaseUrl, serviceRoleKey);
+
+    // A connected partner can ask for the owner's balances to be refreshed
+    // (only balances, never orders or transfers).
+    const forMerchantId = typeof body.forMerchantId === "string" ? body.forMerchantId.trim() : "";
+    let syncUserId = userId;
+    if (forMerchantId && action !== "balances") {
+      return new Response(JSON.stringify({ error: "Partner refresh only supports balances" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (forMerchantId) {
+      const resolved = await resolvePartnerRefresh(admin, userId, forMerchantId);
+      if ("error" in resolved) {
+        return new Response(JSON.stringify({ error: resolved.error }), {
+          status: resolved.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      syncUserId = resolved.ownerUserId;
+    }
 
     const { data: credRow, error: credErr } = await admin
       .from("exchange_credentials")
-      .select("api_key, api_secret, passphrase")
-      .eq("user_id", userId)
+      .select("api_key, api_secret, passphrase, last_synced_at")
+      .eq("user_id", syncUserId)
       .eq("exchange", exchange)
       .maybeSingle();
 
@@ -698,31 +814,50 @@ Deno.serve(async (req: Request) => {
 
     const summary: Record<string, number> = {};
     const errors: Record<string, string> = {};
+    let skippedSync = false;
 
     if (action === "balances" || action === "all") {
-      try {
-        const balances = exchange === "binance"
-          ? await fetchBinanceBalances(creds)
-          : await fetchOkxBalances(creds);
+      // A partner refresh is throttled by the owner's last sync so a partner
+      // tapping "refresh" cannot hammer the exchange on the owner's key.
+      const lastSync = credRow.last_synced_at ? new Date(credRow.last_synced_at).getTime() : 0;
+      const partnerThrottled = !!forMerchantId && lastSync > 0 && Date.now() - lastSync < 60_000;
+      if (!partnerThrottled) {
+        try {
+          const balances = exchange === "binance"
+            ? await fetchBinanceBalances(creds)
+            : await fetchOkxBalances(creds);
 
-        // Replace this exchange's balance snapshot for the user.
-        await admin.from("exchange_balances").delete().eq("user_id", userId).eq("exchange", exchange);
-        if (balances.length > 0) {
-          const { error } = await admin.from("exchange_balances").insert(
-            balances.map((b) => ({
-              user_id: userId,
-              exchange,
-              account_type: b.account_type,
-              asset: b.asset,
-              free: b.free,
-              locked: b.locked,
-            })),
-          );
-          if (error) throw error;
+          // Replace this exchange's balance snapshot for the owner.
+          await admin.from("exchange_balances").delete().eq("user_id", syncUserId).eq("exchange", exchange);
+          if (balances.length > 0) {
+            const { error } = await admin.from("exchange_balances").insert(
+              balances.map((b) => ({
+                user_id: syncUserId,
+                exchange,
+                account_type: b.account_type,
+                asset: b.asset,
+                free: b.free,
+                locked: b.locked,
+              })),
+            );
+            if (error) throw error;
+          }
+          summary.balances = balances.length;
+          const shared = await updateExchangeShare(admin, syncUserId, exchange, totalUsdt(balances));
+          if (shared != null) summary.sharedBalance = shared;
+        } catch (err) {
+          errors.balances = errMsg(err);
         }
-        summary.balances = balances.length;
-      } catch (err) {
-        errors.balances = errMsg(err);
+      } else {
+        skippedSync = true;
+        // Too soon: return the stored balance and the shared row as they are.
+        const { data: stored } = await admin
+          .from("exchange_balances")
+          .select("free, locked, asset")
+          .eq("user_id", syncUserId)
+          .eq("exchange", exchange);
+        summary.balances = (stored || []).length;
+        summary.throttled = 1;
       }
     }
 
@@ -813,11 +948,13 @@ Deno.serve(async (req: Request) => {
       .map(([section, msg]) => `${section}: ${msg}`)
       .join(" | ") || null;
 
-    await admin
-      .from("exchange_credentials")
-      .update({ last_synced_at: new Date().toISOString(), last_sync_error: combinedError })
-      .eq("user_id", userId)
-      .eq("exchange", exchange);
+    if (!skippedSync) {
+      await admin
+        .from("exchange_credentials")
+        .update({ last_synced_at: new Date().toISOString(), last_sync_error: combinedError })
+        .eq("user_id", syncUserId)
+        .eq("exchange", exchange);
+    }
 
     // Only fail the whole request if every requested section failed outright
     // (a section that returned partial data alongside a warning still counts as succeeded).

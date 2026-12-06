@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect, useCallback, useRef, Fragment, type Mutab
 import { ModernSelect } from '@/components/shared/ModernSelect';
 import { CashFlowPanel } from './CashFlowPanel';
 import { SharedCashCard } from '@/features/cash/SharedCashCard';
+import { CashUsdtPanel } from '@/features/cash/CashUsdtPanel';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -3096,7 +3097,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     loan_repayment: t('ledgerLoanRepayment'),
   }), [t]);
 
-  const [innerTab, setInnerTab] = useState<'accounts' | 'flow' | 'loans' | 'position' | 'statements'>('accounts');
+  const [innerTab, setInnerTab] = useState<'accounts' | 'flow' | 'loans' | 'usdt' | 'position' | 'statements'>('accounts');
   // ── Redesigned phone layout (classic stays one tap away, or ?cash=classic) ──
   const [design] = useCashDesign();
   const v2 = !redesigned && isMobile && usesNewLayout(design);
@@ -4539,6 +4540,10 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
       </>}
 
       {/* ── CASH FLOW TAB ── */}
+      {innerTab === 'usdt' && (
+        <CashUsdtPanel state={state} applyStateAndCommit={async (next) => { await commit(next); }} />
+      )}
+
       {innerTab === 'flow' && (
         <CashFlowPanel ledger={ledger} accounts={accounts} typeLabel={ty => LEDGER_TYPE_LABELS[ty as LedgerEntryType] || ty} t={t} isMobile={isMobile} onOpenAccount={setAccountDetailId} v2={v2} />
       )}

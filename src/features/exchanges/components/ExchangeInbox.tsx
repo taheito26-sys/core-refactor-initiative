@@ -122,6 +122,12 @@ export function ExchangeInbox({
   trackerAmounts,
   monthKey,
   onLoanClick,
+  /**
+   * "Merchant transfer" on a row: USDT exchanged with another merchant at the
+   * same cost price, so it is not an order. When omitted, rows carry no such
+   * button.
+   */
+  onMerchantTransferClick,
 }: {
   side: 'buy' | 'sell';
   onPick: (order: ExchangeOrderPayload) => void;
@@ -163,6 +169,7 @@ export function ExchangeInbox({
    * carry no loan button.
    */
   onLoanClick?: (source: LoanSource) => void;
+  onMerchantTransferClick?: (transfer: ExchangeTransfer) => void;
 }) {
   const t = useT();
   const { data: orders } = useExchangeP2POrders();
@@ -578,8 +585,24 @@ export function ExchangeInbox({
               </button>
               {!imported && <RowActions source="transfer" id={tr.id} />}
               </div>
-              {onLoanClick && !imported && (
-                <LoanButton label={t(tr.direction === 'in' ? 'inboxLoanIn' : 'inboxLoanOut')} source={{ type: 'exchange_transfer', transfer: tr as ExchangeTransfer }} />
+              {!imported && (onLoanClick || onMerchantTransferClick) && (
+                <div className="flex gap-1">
+                  {onLoanClick && (
+                    <div className="flex-1">
+                      <LoanButton label={t(tr.direction === 'in' ? 'inboxLoanIn' : 'inboxLoanOut')} source={{ type: 'exchange_transfer', transfer: tr as ExchangeTransfer }} />
+                    </div>
+                  )}
+                  {onMerchantTransferClick && (
+                    <button
+                      type="button"
+                      title={t('merchantTransferDesc')}
+                      onClick={() => onMerchantTransferClick(tr as ExchangeTransfer)}
+                      className="flex-1 rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-start text-[11px] font-bold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                    >
+                      {t('merchantTransferButton')}
+                    </button>
+                  )}
+                </div>
               )}
               </div>
             );

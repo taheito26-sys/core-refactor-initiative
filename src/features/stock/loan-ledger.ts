@@ -22,6 +22,7 @@ import type { TrackerState } from '@/lib/tracker-helpers';
 import { voidTransferFees } from './transfer-fee';
 import {
   getUsdtTransferBalances,
+  isMerchantTransfer,
   isTransferActive,
   isTransferIn,
   transferCounterpartyKey,
@@ -296,7 +297,7 @@ export interface MonthGroup {
 export function buildMerchantStatements(transfers: UsdtTransfer[] | undefined): MerchantStatement[] {
   const byKey = new Map<string, UsdtTransfer[]>();
   for (const t of transfers || []) {
-    if (!isTransferActive(t) || t.hiddenFromLoans) continue;
+    if (!isTransferActive(t) || t.hiddenFromLoans || isMerchantTransfer(t)) continue;
     const key = transferCounterpartyKey(t);
     const list = byKey.get(key) || [];
     list.push(t);

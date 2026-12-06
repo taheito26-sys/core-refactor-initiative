@@ -59,6 +59,17 @@ export type UsdtTransferSource =
     }
   | { type: 'exchange_order'; exchange: 'binance' | 'okx'; orderId: string; orderNumber: string; side: 'buy' | 'sell' };
 
+/**
+ * A merchant-to-merchant USDT exchange at cost: not a sale, not an order and
+ * not a loan. Stock moves at the agreed price, and the same value leaves the
+ * cash account that holds the other merchant's money.
+ */
+export interface MerchantTransferMeta {
+  priceQAR: number;
+  cashEntryId: string;
+  merchantName: string;
+}
+
 export interface UsdtTransfer {
   id: string;
   ts: number;
@@ -76,6 +87,8 @@ export interface UsdtTransfer {
   note?: string;
   /** Where this movement was tagged from; absent for a hand-typed one. */
   source?: UsdtTransferSource;
+  /** Set on a merchant transfer at cost; such a row never counts as a loan balance. */
+  merchantTransfer?: MerchantTransferMeta;
   /**
    * Shared by the parts of one merchant-loan entry that crossed zero (e.g.
    * sending 8k while owing 5k = 5k repayment + 3k lent), so they are shown
@@ -114,6 +127,10 @@ export function isTransferIn(t: Pick<UsdtTransfer, 'kind'>): boolean {
 
 export function isTransferActive(t: UsdtTransfer | null | undefined): t is UsdtTransfer {
   return !!t && !t.voided && Number(t.amountUSDT) > 0 && Number.isFinite(Number(t.ts));
+}
+
+export function isMerchantTransfer(t: Pick<UsdtTransfer, 'merchantTransfer'> | null | undefined): boolean {
+  return !!t?.merchantTransfer && Number(t.merchantTransfer.priceQAR) > 0;
 }
 
 /** USDT tagged out of each batch (or trade) by active transfers, keyed by source id. */
@@ -178,6 +195,7 @@ export function getUsdtTransferBalances(transfers: UsdtTransfer[] | undefined): 
   const map = new Map<string, UsdtTransferBalance>();
   for (const t of transfers || []) {
     if (!isTransferActive(t)) continue;
+    if (isMerchantTransfer(t)) continue;
     const key = transferCounterpartyKey(t);
     const row = map.get(key) || {
       key,
@@ -239,6 +257,7 @@ export function latestBatchPrice(batches: Batch[]): number {
  * entered on it; returned USDT uses the purchase price nearest its date.
  */
 export function provisionalTransferPrice(t: UsdtTransfer, batches: Batch[]): number {
+  if (isMerchantTransfer(t)) return Number(t.merchantTransfer?.priceQAR) || 0;
   if (t.kind === 'borrow_in') {
     if (Number(t.refPriceQAR) > 0) return Number(t.refPriceQAR);
     return latestBatchPrice(batches);
@@ -269,6 +288,7 @@ export function resolveTransferInPrices(
   const prices = new Map<string, number>();
   const groups = new Map<string, { ins: UsdtTransfer[]; outs: UsdtTransfer[] }>();
   for (const t of transfers) {
+    if (isMerchantTransfer(t)) continue;
     const pair = t.kind === 'borrow_in' || t.kind === 'borrow_repay' ? 'borrow' : 'lend';
     const key = `${pair}|${transferCounterpartyKey(t)}`;
     const g = groups.get(key) || { ins: [], outs: [] };

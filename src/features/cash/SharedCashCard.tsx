@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeftRight, Landmark, Share2, ShieldCheck, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Landmark, RefreshCw, Share2, ShieldCheck, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashLedgerEntry } from '@/lib/tracker-helpers';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
+import { supabase } from '@/integrations/supabase/client';
 import { cashShareSources, exchangeShareSources, groupReceived, pairKey, planShareChange, planShareSync } from './cash-shares-model';
 import { useCashShares } from './useCashShares';
 
@@ -29,6 +30,7 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const { data: exchangeBalances } = useExchangeBalances();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [refreshing, setRefreshing] = useState(false);
   const exchangeSources = useMemo(() => exchangeShareSources(exchangeBalances), [exchangeBalances]);
   const sources = useMemo(() => [...cashShareSources(accounts, ledger), ...exchangeSources], [accounts, ledger, exchangeSources]);
   // Until the exchange balances have loaded, exchange shares must not be treated as gone.
@@ -59,13 +61,46 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
 
   const sharingNow = cs.connections.map(c => ({ ...c, rows: cs.mine.filter(r => r.recipient_merchant_id === c.merchantId) })).filter(c => c.rows.length);
   const received = groupReceived(cs.received);
+  const exchangeShares = useMemo(() => {
+    const pairs = new Map<string, { merchantId: string; exchange: 'binance' | 'okx' }>();
+    for (const g of received) for (const r of g.rows) {
+      if (r.account_type !== 'exchange' || !r.account_id.startsWith('exchange:')) continue;
+      const exchange = r.account_id.slice('exchange:'.length);
+      if (exchange === 'binance' || exchange === 'okx') pairs.set(`${g.merchantId}:${exchange}`, { merchantId: g.merchantId, exchange });
+    }
+    return [...pairs.values()];
+  }, [received]);
+
+  const refreshReceived = async () => {
+    if (!exchangeShares.length) return;
+    setRefreshing(true);
+    try {
+      const results = await Promise.all(exchangeShares.map(({ merchantId, exchange }) =>
+        supabase.functions.invoke('exchange-sync', { body: { exchange, action: 'balances', forMerchantId: merchantId } }),
+      ));
+      if (results.some(r => r.error)) toast.error(t('cashShareRefreshFailed'));
+      else toast.success(t('cashShareRefreshed'));
+      void cs.refresh();
+    } catch {
+      toast.error(t('cashShareRefreshFailed'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const time = (iso?: string) => iso ? new Date(iso).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const typeName = (type: string) => type === 'bank' ? t('cashShareTypeBank') : type === 'vault' ? t('cashShareTypeVault') : type === 'exchange' ? t('cashShareTypeExchange') : t('cashShareTypeCash');
 
   return <>
     <div className="lx-share-panel">
       <section className="lx-card lx-share" aria-label={t('cashSharedWithMe')}>
-        <h2><Users />{t('cashSharedWithMe')}</h2>
+        <div className="lx-share-title">
+          <h2><Users />{t('cashSharedWithMe')}</h2>
+          {exchangeShares.length > 0 && (
+            <button type="button" className="lx-share-refresh" disabled={refreshing} onClick={() => { void refreshReceived(); }}>
+              <RefreshCw className={refreshing ? 'is-spinning' : ''} /> {refreshing ? t('cashShareRefreshing') : t('cashShareRefresh')}
+            </button>
+          )}
+        </div>
         <p className="lx-share-hint">{t('cashSharedHint')}</p>
         {received.length ? received.map(g => <div className="lx-share-group" key={g.merchantId}>
           <div className="lx-share-group-head">

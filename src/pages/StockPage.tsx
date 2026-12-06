@@ -49,7 +49,7 @@ import { addOrderLink, dismissExchangeRecord, markTransfersLinked } from '@/feat
 import { useQueryClient } from '@tanstack/react-query';
 import { ExchangeReferenceSearch } from '@/features/exchanges/components/ExchangeReferenceSearch';
 import { buildBalanceFixBatch, canApplyBalanceReductions, planManualFix } from '@/features/stock/manual-fix';
-import { EXCHANGE_LABELS } from '@/features/exchanges/types';
+import { EXCHANGE_LABELS, type ExchangeTransfer } from '@/features/exchanges/types';
 import { P2PAuditButton } from '@/features/exchanges/components/P2PAuditButton';
 import { ExchangeInbox, type ExchangeTransferPayload } from '@/features/exchanges/components/ExchangeInbox';
 import { useExchangeMonthSync } from '@/features/exchanges/hooks/useExchangeMonthSync';
@@ -61,6 +61,7 @@ import { SuppliersPanel } from '@/features/suppliers/SuppliersPanel';
 import { LoansPanel } from '@/features/stock/components/LoansPanel';
 import { ConsignmentsPanel } from '@/features/stock/components/ConsignmentsPanel';
 import { MerchantLoanDialog } from '@/features/stock/components/MerchantLoanDialog';
+import { MerchantTransferDialog } from '@/features/stock/components/MerchantTransferDialog';
 import { usePendingExchangeItems } from '@/features/stock/hooks/usePendingExchangeItems';
 import { batchUntaggedUSDT } from '@/features/stock/usdt-tagging';
 import type { LoanSource } from '@/features/stock/loan-ledger';
@@ -252,6 +253,7 @@ export default function StockPage() {
   // "🤝 Merchant loan" on an exchange-inbox row or a batch card opens the
   // merchant-loan dialog for it instead of importing it as a purchase.
   const [loanSources, setLoanSources] = useState<LoanSource[] | null>(null);
+  const [merchantTransferSource, setMerchantTransferSource] = useState<ExchangeTransfer | null>(null);
 
   // Pagination for batches table
   const [stockPage, setStockPage] = useState(1);
@@ -1926,6 +1928,7 @@ export default function StockPage() {
                     trackerAmounts={savedExchangeAmounts}
                   monthKey={selectedMonth}
                   onLoanClick={(src) => setLoanSources([src])}
+                  onMerchantTransferClick={setMerchantTransferSource}
                 />
                 {activeAccounts.length > 0 && (
                   <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
@@ -2236,6 +2239,7 @@ export default function StockPage() {
                     trackerAmounts={savedExchangeAmounts}
                       monthKey={selectedMonth}
                       onLoanClick={(src) => setLoanSources([src])}
+                      onMerchantTransferClick={setMerchantTransferSource}
                     />
                     {activeAccounts.length > 0 && (
                       <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
@@ -2542,6 +2546,16 @@ export default function StockPage() {
       })()}
 
       {/* ─── FIX MISMATCH (reconciliation) DIALOG ─── */}
+      {merchantTransferSource && (
+        <MerchantTransferDialog
+          open
+          state={state}
+          applyStateAndCommit={applyStateAndCommit}
+          source={merchantTransferSource}
+          onClose={() => setMerchantTransferSource(null)}
+        />
+      )}
+
       {loanSources && (
         <MerchantLoanDialog
           open

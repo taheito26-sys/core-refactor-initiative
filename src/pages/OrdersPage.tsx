@@ -50,10 +50,11 @@ import {
 } from '@/features/orders/split-plan';
 import { consumeTrackerImportPrefill, extractImportedReference, buildImportNote } from '@/features/exchanges/tracker-import';
 import { addOrderLink, markTransfersLinked } from '@/features/exchanges/api';
-import { EXCHANGE_LABELS } from '@/features/exchanges/types';
+import { EXCHANGE_LABELS, type ExchangeTransfer } from '@/features/exchanges/types';
 import { ExchangeInbox, type ExchangeTransferPayload } from '@/features/exchanges/components/ExchangeInbox';
 import { UsdtTransfersTab } from '@/features/stock/components/UsdtTransfersTab';
 import { MerchantLoanDialog } from '@/features/stock/components/MerchantLoanDialog';
+import { MerchantTransferDialog } from '@/features/stock/components/MerchantTransferDialog';
 import { isTradeTaggable } from '@/features/stock/usdt-tagging';
 import type { LoanSource } from '@/features/stock/loan-ledger';
 import { useExchangeMonthSync } from '@/features/exchanges/hooks/useExchangeMonthSync';
@@ -711,6 +712,7 @@ export default function OrdersPage() {
   // the merchant-loan dialog (USDT sent back to a lender, or lent out)
   // instead of recording it as a sale.
   const [loanSources, setLoanSources] = useState<LoanSource[] | null>(null);
+  const [merchantTransferSource, setMerchantTransferSource] = useState<ExchangeTransfer | null>(null);
   // An order tagged as a USDT borrow repayment / loan-out is voided but still
   // accounts for its exchange record, so the inbox must not re-offer it.
   // Borrow/lend movements tagged from a P2P order hold that order's split
@@ -5441,6 +5443,7 @@ export default function OrdersPage() {
                     customerNames={state.customers.map((c) => c.name)}
                     monthKey={selectedMonth}
                     onLoanClick={(src) => setLoanSources([src])}
+                    onMerchantTransferClick={setMerchantTransferSource}
                   />
                 </div>
 
@@ -7337,6 +7340,16 @@ export default function OrdersPage() {
       )}
 
       {taheito && renderTaheitoSheet()}
+
+      {merchantTransferSource && (
+        <MerchantTransferDialog
+          open
+          state={state}
+          applyStateAndCommit={applyStateAndCommit}
+          source={merchantTransferSource}
+          onClose={() => setMerchantTransferSource(null)}
+        />
+      )}
 
       {loanSources && (
         <MerchantLoanDialog

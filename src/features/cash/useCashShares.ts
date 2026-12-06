@@ -84,5 +84,6 @@ export function useCashShares() {
     nameOf: (merchantId: string) => names?.get(merchantId) || data?.connections.find(c => c.merchantId === merchantId)?.name || merchantId,
     apply: apply.mutateAsync,
     isSaving: apply.isPending,
+    refresh: () => qc.invalidateQueries({ queryKey: ['cash-shares', myId] }),
   };
 }

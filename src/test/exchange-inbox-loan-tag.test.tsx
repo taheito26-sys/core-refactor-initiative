@@ -33,10 +33,10 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ExchangeInbox } from '@/features/exchanges/components/ExchangeInbox';
 
-function renderInbox(onLoanClick?: (src: unknown) => void) {
+function renderInbox(onLoanClick?: (src: unknown) => void, onMerchantTransferClick?: (tr: unknown) => void) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ExchangeInbox side="sell" onPick={vi.fn()} onPickTransfer={vi.fn()} activeEntityIds={new Set()} onLoanClick={onLoanClick} />
+      <ExchangeInbox side="sell" onPick={vi.fn()} onPickTransfer={vi.fn()} activeEntityIds={new Set()} onLoanClick={onLoanClick} onMerchantTransferClick={onMerchantTransferClick} />
     </QueryClientProvider>,
   );
 }
@@ -69,5 +69,12 @@ describe('ExchangeInbox merchant-loan button', () => {
   it('shows no loan button when the page does not support it', () => {
     renderInbox();
     expect(screen.queryAllByTitle('mloanInboxButton')).toHaveLength(0);
+  });
+
+  it('hands the page a transfer as a merchant transfer', () => {
+    const onMerchantTransferClick = vi.fn();
+    renderInbox(vi.fn(), onMerchantTransferClick);
+    fireEvent.click(screen.getAllByText('merchantTransferButton')[0]);
+    expect(onMerchantTransferClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'net1', amount: 10999.9, direction: 'out' }));
   });
 });

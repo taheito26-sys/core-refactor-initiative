@@ -3,6 +3,7 @@ import { isMeaningfulBuyerName, normalizeBuyerName } from './buyer-name.ts';
 import {
   taggedAmountBySource,
   isTransferActive,
+  isMerchantTransfer,
   isTransferIn,
   provisionalTransferPrice,
   resolveTransferInPrices,
@@ -1005,6 +1006,9 @@ export function computeFIFO(allBatches: Batch[], allTrades: Trade[], transfers?:
   let derived = runFIFO(batches, trades, activeTransfers, prices);
   for (let i = 0; i < 12; i += 1) {
     const next = resolveTransferInPrices(activeTransfers, derived.transferCalc, provisional);
+    // A merchant transfer carries its own agreed price; it never borrows the
+    // cost of whatever loan it happens to pair with.
+    for (const t of activeTransfers) if (isMerchantTransfer(t)) next.set(t.id, Number(t.merchantTransfer?.priceQAR) || 0);
     let delta = 0;
     for (const [id, p] of next) delta = Math.max(delta, Math.abs(p - (prices.get(id) ?? 0)));
     prices = next;
@@ -1069,11 +1073,15 @@ function runFIFO(
         const rem = remaining.get(row.layerId) || 0;
         remaining.set(row.layerId, Math.max(0, rem - row.qty));
       }
+      // A merchant transfer leaves stock at the price the two merchants
+      // agreed on, not at whatever FIFO layers happen to be consumed.
+      const merchantPrice = isMerchantTransfer(x) ? Number(x.merchantTransfer?.priceQAR) || 0 : 0;
+      const totalCost = merchantPrice > 0 ? Number(x.amountUSDT) * merchantPrice : fifo.totalCost;
       transferCalc.set(x.id, {
         coveredQty: fifo.coveredQty,
         shortfallQty: fifo.shortfallQty,
-        totalCost: fifo.totalCost,
-        unitCost: fifo.unitCost,
+        totalCost,
+        unitCost: merchantPrice > 0 ? merchantPrice : fifo.unitCost,
         slices: fifo.consumed.map(row => ({ batchId: row.layerId, qty: row.qty, cost: row.cost })),
       });
       continue;

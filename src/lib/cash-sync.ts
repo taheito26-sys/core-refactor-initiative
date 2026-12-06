@@ -59,11 +59,14 @@ const DB_ALLOWED_LEDGER_TYPES = new Set([
   'opening', 'deposit', 'withdrawal',
   'transfer_in', 'transfer_out',
   'stock_purchase', 'stock_refund', 'stock_edit_adjust',
-  'reconcile', 'order_receipt',
+  'reconcile', 'order_receipt', 'sale_deposit',
+  'merchant_funding_out', 'merchant_funding_return', 'merchant_sale_proceeds',
+  'merchant_settlement_in', 'merchant_settlement_out', 'merchant_fee', 'merchant_adjustment',
+  'loan_disbursement', 'loan_repayment',
 ]);
 
 /** Values accepted by the cash_ledger_linked_entity_type_check constraint. */
-const DB_ALLOWED_LINKED_ENTITY_TYPES = new Set(['batch', 'trade', 'customer_order']);
+const DB_ALLOWED_LINKED_ENTITY_TYPES = new Set(['batch', 'trade', 'customer_order', 'relationship', 'settlement', 'loan']);
 
 function normalizeLegacyAccountType(type: CashAccount['type']): 'hand' | 'bank' | 'vault' {
   return type === 'merchant_custody' ? 'vault' : type;
@@ -173,7 +176,9 @@ export function decodeNoteWithBreakdown(
 }
 
 function entryToRow(e: CashLedgerEntry, userId: string) {
-  const mappedType = LEGACY_LEDGER_TYPE_MAP[e.type] ?? e.type;
+  // A type the database already accepts keeps its own name; only genuinely
+  // unknown values fall back to the legacy generic mapping.
+  const mappedType = DB_ALLOWED_LEDGER_TYPES.has(e.type) ? e.type : (LEGACY_LEDGER_TYPE_MAP[e.type] ?? e.type);
   // Never send a value the CHECK constraint would reject — a single rejected
   // row fails the whole batch upsert and the entry is lost without a trace.
   const normalizedType = DB_ALLOWED_LEDGER_TYPES.has(mappedType)
