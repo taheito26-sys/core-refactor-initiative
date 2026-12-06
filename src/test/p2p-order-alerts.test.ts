@@ -96,7 +96,7 @@ import { vi } from 'vitest';
 
 describe('opening a Binance order in the app', () => {
   it('builds app and intent links for the order', () => {
-    expect(binanceAppUrl('123')).toMatch(/^bnc:\/\/app\.binance\.com\/.*orderNo=123$/);
+    expect(binanceAppUrl('123')).toMatch(/^bnc:\/\/app\.binance\.com\/fiat\/orderDetails\?id=123$/);
     const intent = binanceAndroidIntentUrl('123');
     expect(intent).toContain('package=com.binance.dev');
     expect(intent).toContain(encodeURIComponent(binanceOrderUrl('123')));

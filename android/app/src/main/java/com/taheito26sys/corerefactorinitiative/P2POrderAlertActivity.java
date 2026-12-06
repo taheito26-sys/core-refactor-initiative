@@ -33,7 +33,7 @@ public class P2POrderAlertActivity extends AppCompatActivity {
         "com.taheito26sys.corerefactorinitiative.P2P_ALERT_ACKED";
 
     /** The Binance app's own order link, the same one the Orders history opens. */
-    private static final String BINANCE_APP_ORDER_URL = "bnc://app.binance.com/c2c/orderDetail?orderNo=";
+    private static final String BINANCE_APP_ORDER_URL = "bnc://app.binance.com/fiat/orderDetails?id=";
     /** Web page, used only when the Binance app is not installed. */
     private static final String BINANCE_WEB_ORDER_URL = "https://p2p.binance.com/en/fiatOrderDetail?orderNo=";
 

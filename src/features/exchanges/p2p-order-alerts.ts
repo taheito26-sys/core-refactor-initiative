@@ -26,16 +26,16 @@ export function binanceOrderUrl(orderNumber: string): string {
 }
 
 const BINANCE_ANDROID_PACKAGE = 'com.binance.dev';
-const BINANCE_APP_PATH = '/c2c/orderDetail';
+const BINANCE_APP_PATH = '/fiat/orderDetails';
 
 /** The Binance app's own `bnc://` link to the order (its trade chat opens from there). */
 export function binanceAppUrl(orderNumber: string): string {
-  return `bnc://app.binance.com${BINANCE_APP_PATH}?orderNo=${encodeURIComponent(orderNumber)}`;
+  return `bnc://app.binance.com${BINANCE_APP_PATH}?id=${encodeURIComponent(orderNumber)}`;
 }
 
 /** Android intent that targets the Binance app and falls back to the web page by itself. */
 export function binanceAndroidIntentUrl(orderNumber: string): string {
-  const query = `?orderNo=${encodeURIComponent(orderNumber)}`;
+  const query = `?id=${encodeURIComponent(orderNumber)}`;
   return (
     `intent://app.binance.com${BINANCE_APP_PATH}${query}#Intent;scheme=bnc;package=${BINANCE_ANDROID_PACKAGE};` +
     `S.browser_fallback_url=${encodeURIComponent(binanceOrderUrl(orderNumber))};end`
