@@ -497,6 +497,13 @@ export interface Customer {
    * docs/customer-identity-lifecycle.md.
    */
   portalUserId?: string;
+  /**
+   * This buyer trades in a second currency (EGP): when picked as the buyer on
+   * a new sale, the order form offers an EGP leg so the sale is recorded like
+   * an imported P2P EGP order — same QAR price, plus the EGP amount the buyer
+   * actually paid — and the customer portal shows the order in EGP.
+   */
+  multiCurrency?: boolean;
 }
 
 /** Picks the name matching the active language, falling back to the other language then the legacy `name`. */

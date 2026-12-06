@@ -1,6 +1,7 @@
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
 import { isFullBuyerName, isMeaningfulBuyerName, normalizeBuyerName } from '@/lib/buyer-name';
 import { canSaveOrderBuyer, materializeOrderBuyer, hasSavedOrderBuyer, resolveSavedOrderBuyer } from '@/features/orders/utils/order-buyer';
+import { buildEgpFiatLeg } from '@/features/orders/utils/egp-sale';
 import React, { useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -178,6 +179,12 @@ export default function OrdersPage() {
   const [isLoanSale, setIsLoanSale] = useState(false);
   const [isEmergencySale, setIsEmergencySale] = useState(false);
   const [buyerId, setBuyerId] = useState('');
+  // Multi-currency buyer (EGP): the sale carries the EGP amount the buyer
+  // actually paid, stored on the trade exactly like an imported P2P EGP
+  // order's fiat leg, so profit stays in QAR while the customer portal and
+  // order tables show EGP.
+  const [saleEgpEnabled, setSaleEgpEnabled] = useState(false);
+  const [saleEgpPrice, setSaleEgpPrice] = useState('');
   // Split-at-registration: carve part of a brand-new sale off to a second
   // buyer in the same submit, rather than saving the full amount and then
   // reopening it in Edit to split afterward. Loans are created per leg; a
@@ -658,6 +665,48 @@ export default function OrdersPage() {
   );
   const selectedSaleBuyer = useMemo(() => resolveSavedOrderBuyer(allBuyerOptions, buyerName, buyerId), [allBuyerOptions, buyerName, buyerId]);
   const saleBuyerId = selectedSaleBuyer ? (selectedSaleBuyer.source === 'connected' ? selectedSaleBuyer.customerUserId : selectedSaleBuyer.id) : '';
+  // Every saved record that is this buyer: the picked id plus any duplicate
+  // records sharing one of their names (a buyer can be spread across a local
+  // row and a portal-linked row), so the multi-currency flag is found
+  // whichever record carries it.
+  const saleBuyerCustomerIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (saleBuyerId) ids.add(saleBuyerId);
+    const typed = normalizeBuyerName(buyerName).toLowerCase();
+    if (typed) {
+      for (const c of state.customers) {
+        if (customerNameVariants(c).some(v => normalizeBuyerName(v).toLowerCase() === typed)) ids.add(c.id);
+      }
+    }
+    return ids;
+  }, [state.customers, saleBuyerId, buyerName]);
+  const multiCurrencyBuyer = useMemo(
+    () => state.customers.some(c => saleBuyerCustomerIds.has(c.id) && c.multiCurrency === true),
+    [state.customers, saleBuyerCustomerIds],
+  );
+  // The buyer's most recent EGP price per USDT, used to prefill the EGP sale
+  // section so it reads like their last P2P EGP order.
+  const lastEgpPriceForBuyer = useMemo(() => {
+    let latest: { ts: number; price: number } | null = null;
+    for (const tr of state.trades) {
+      if (tr.voided || !saleBuyerCustomerIds.has(tr.customerId) || tr.originalFiat !== 'EGP') continue;
+      const price = (tr.originalFiatPriceUSDT || 0) > 0
+        ? (tr.originalFiatPriceUSDT as number)
+        : (tr.originalFiatAmount || 0) > 0 && tr.amountUSDT > 0 ? (tr.originalFiatAmount as number) / tr.amountUSDT : 0;
+      if (price > 0 && (!latest || tr.ts > latest.ts)) latest = { ts: tr.ts, price };
+    }
+    return latest?.price ?? 0;
+  }, [state.trades, saleBuyerCustomerIds]);
+  // Picking a multi-currency buyer turns the EGP leg on and prefills their
+  // last EGP price; picking anyone else turns it off. Keyed on the buyer, not
+  // on every form keystroke, so a hand-typed EGP price survives edits.
+  const egpBuyerKey = saleBuyerId || normalizeBuyerName(buyerName).toLowerCase();
+  useEffect(() => {
+    if (!multiCurrencyBuyer) { setSaleEgpEnabled(false); setSaleEgpPrice(''); return; }
+    setSaleEgpEnabled(true);
+    setSaleEgpPrice(lastEgpPriceForBuyer > 0 ? String(lastEgpPriceForBuyer) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [egpBuyerKey, multiCurrencyBuyer]);
   // "🤝 Merchant loan" on an exchange-inbox row or an existing order opens
   // the merchant-loan dialog (USDT sent back to a lender, or lent out)
   // instead of recording it as a sale.
@@ -686,6 +735,10 @@ export default function OrdersPage() {
     saleSell,
     saleFee,
   }), [saleEntryMode, saleMode, saleUsdtQty, saleAmount, saleSell, saleFee]);
+  const saleEgpPriceNum = Number(saleEgpPrice) || 0;
+  const saleEgpTotal = round2(saleDraft.quantityUsdt * saleEgpPriceNum);
+  // The buyer's own conversion: EGP paid per QAR of this sale.
+  const saleEgpPerQar = saleDraft.sellPriceQar > 0 && saleEgpPriceNum > 0 ? saleEgpPriceNum / saleDraft.sellPriceQar : 0;
   const availableFifoUsdt = useMemo(
     () => derived.batches.reduce((sum, b) => sum + Math.max(0, b.remainingUSDT), 0),
     [derived.batches],
@@ -2217,6 +2270,19 @@ export default function OrdersPage() {
       return;
     }
 
+    // The sale's second fiat leg, if any. An imported exchange order already
+    // carries the exchange's own fiat figures; otherwise a multi-currency
+    // buyer's EGP sale stores the EGP amount they paid the same way, so every
+    // downstream view (orders table, statements, customer portal) treats it
+    // exactly like a P2P EGP order.
+    const importedFiatLeg = pendingImport?.kind === 'order' && pendingImport.originalFiat
+      ? { fiat: pendingImport.originalFiat, amount: pendingImport.originalFiatAmount, price: pendingImport.originalFiatPriceUSDT }
+      : null;
+    const savedBuyer = nextCustomers.find(c => c.id === customerId);
+    const egpLeg = !importedFiatLeg && savedBuyer?.multiCurrency && saleEgpEnabled
+      ? buildEgpFiatLeg(amountUSDT, saleEgpPriceNum)
+      : null;
+
     // Remember which customer this exchange counterparty resolved to, so the
     // next import from the same person prefills correctly on its own --
     // whatever name the sale actually got saved under (auto-matched,
@@ -2251,9 +2317,9 @@ export default function OrdersPage() {
         pendingImport?.note || '',
       ].filter(Boolean).join(' | '),
       importedFrom: pendingImport?.exchange,
-      originalFiat: pendingImport?.kind === 'order' ? pendingImport.originalFiat : undefined,
-      originalFiatAmount: pendingImport?.kind === 'order' ? pendingImport.originalFiatAmount : undefined,
-      originalFiatPriceUSDT: pendingImport?.kind === 'order' ? pendingImport.originalFiatPriceUSDT : undefined,
+      originalFiat: importedFiatLeg?.fiat ?? egpLeg?.fiat,
+      originalFiatAmount: importedFiatLeg ? importedFiatLeg.amount : egpLeg?.amount,
+      originalFiatPriceUSDT: importedFiatLeg ? importedFiatLeg.price : egpLeg?.price,
       exchangeOrderNumber: pendingImport?.kind === 'order' ? pendingImport.exchangeOrderNumber : undefined,
       exchangeCounterparty: pendingImport?.kind === 'order' ? pendingImport.exchangeCounterparty : undefined,
       voided: false, usesStock: useStock, revisions: [], customerId,
@@ -2614,7 +2680,15 @@ export default function OrdersPage() {
       const secondPortalUserId = resolveCustomerPortalUserId(splitCustomers, resolveCustomerPortalLinks(splitCustomers, connectedCustomers), secondCustomerId);
 
       const { primaryTrade, secondTrade } = splitOrder({
-        trade: { ...baseTrade, amountUSDT: newSaleSplitAnchorTotal },
+        trade: {
+          ...baseTrade,
+          amountUSDT: newSaleSplitAnchorTotal,
+          // baseTrade's EGP amount was computed for the first buyer's
+          // remainder; the split is carved from the frozen pre-split total,
+          // so the fiat leg must be scaled to that total before splitOrder
+          // divides it between the two halves.
+          ...(egpLeg ? { originalFiatAmount: round2(newSaleSplitAnchorTotal * egpLeg.price) } : {}),
+        },
         splitAmountUsdt: splitAmountNum,
         targetCustomerId: secondCustomerId,
         newTradeId: uid(),
@@ -5518,6 +5592,41 @@ export default function OrdersPage() {
                     )}
                   </div>
                 </div>
+
+                {multiCurrencyBuyer && !pendingImport?.originalFiat && (
+                  <div className="previewBox" style={{ marginTop: 6, borderColor: 'var(--warn)' }}>
+                    <div className="pt" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      💱 {t('egpSaleTitle')}
+                      <span style={{ fontSize: 9, color: 'var(--muted)', fontWeight: 400 }}>{t('egpSaleLikeP2p')}</span>
+                    </div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, cursor: 'pointer', color: saleEgpEnabled ? 'var(--warn)' : 'var(--muted)', fontWeight: saleEgpEnabled ? 700 : 400 }}>
+                      <input type="checkbox" checked={saleEgpEnabled} onChange={e => setSaleEgpEnabled(e.target.checked)} />
+                      {t('egpSaleToggle')}
+                    </label>
+                    {saleEgpEnabled && (
+                      <div style={{ marginTop: 6 }}>
+                        <div className="g2tight">
+                          <div className="field2">
+                            <div className="lbl">{t('egpSalePrice')}</div>
+                            <div className="inputBox"><input inputMode="decimal" placeholder="0.00" value={saleEgpPrice} onChange={numericOnly(setSaleEgpPrice)} style={mobileInputStyle} /></div>
+                          </div>
+                          <div className="field2">
+                            <div className="lbl">{t('egpSaleTotal')}</div>
+                            <div className="inputBox" style={{ display: 'flex', alignItems: 'center', fontWeight: 700 }}>
+                              {saleEgpTotal > 0 ? `${fmtTotal(saleEgpTotal)} EGP` : '—'}
+                            </div>
+                          </div>
+                        </div>
+                        {saleEgpPerQar > 0 && (
+                          <div style={{ fontSize: 9, color: 'var(--good)', marginTop: 3 }}>
+                            {t('egpSaleImplied').replace('{rate}', saleEgpPerQar.toFixed(2))}
+                          </div>
+                        )}
+                        <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 3 }}>{t('egpSaleHint')}</div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, cursor: 'pointer', color: isLoanSale ? 'var(--warn)' : 'var(--muted)', marginTop: 6, fontWeight: isLoanSale ? 700 : 400 }}>
                   <input type="checkbox" checked={isLoanSale} onChange={e => { setIsLoanSale(e.target.checked); if (!e.target.checked) setIsEmergencySale(false); }} />

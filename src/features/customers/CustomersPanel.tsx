@@ -22,7 +22,7 @@ import { ModernSelect } from '@/components/shared/ModernSelect';
 
 // ── Blank customer factory ────────────────────────────────────────────
 const blankCustomer = (): Omit<Customer, 'id' | 'createdAt'> => ({
-  name: '', nameEn: '', nameAr: '', phone: '', tier: 'C', dailyLimitUSDT: 0, notes: '',
+  name: '', nameEn: '', nameAr: '', phone: '', tier: 'C', dailyLimitUSDT: 0, notes: '', multiCurrency: false,
 });
 
 // ── Modal wrapper — defined OUTSIDE the panel so React never remounts it ──
@@ -306,6 +306,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
     setCustForm({
       name: c.name, nameEn: c.nameEn || '', nameAr: c.nameAr || '',
       phone: c.phone, tier: c.tier, dailyLimitUSDT: c.dailyLimitUSDT, notes: c.notes,
+      multiCurrency: !!c.multiCurrency,
     });
     setCustError('');
     setShowCustModal(true);
@@ -331,8 +332,16 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
     if (existing) { setCustError('A customer with this name already exists.'); return; }
 
     const patch = { ...custForm, nameEn, nameAr, name };
+    // One real buyer can be spread across duplicate records (a local row and
+    // a portal-linked row). The multi-currency flag belongs to the buyer, not
+    // the row, so keep it the same on every record sharing this name —
+    // otherwise picking the buyer through a different row loses the flag.
+    const nameKeys = new Set([canonicalizeName(name), ...entered].filter(Boolean));
+    const sameBuyer = (c: Customer) => customerNameVariants(c).some(v => nameKeys.has(canonicalizeName(v)));
     const next = editingCust
-      ? customers.map(c => c.id === editingCust.id ? { ...c, ...patch } : c)
+      ? customers.map(c => c.id === editingCust.id
+        ? { ...c, ...patch }
+        : sameBuyer(c) ? { ...c, multiCurrency: patch.multiCurrency } : c)
       : [...customers, { id: uid(), createdAt: Date.now(), ...patch } as Customer];
 
     applyState({ ...state, customers: next });
@@ -461,6 +470,9 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                       {c.linkedPortalUserId && (
                         <span className="pill good" style={{ fontSize: 9 }} title={t('customerPortalLinkedHint')}>Connected</span>
                       )}
+                      {c.multiCurrency && (
+                        <span className="pill warn" style={{ fontSize: 9 }} title="Multi-currency customer — sales can carry an EGP leg">EGP</span>
+                      )}
                     </div>
                     <span className="mono" style={{ fontSize: 9, color: 'var(--muted)' }}>{shortRef('CUS', c.id)}</span>
                     {c.portalUsername && <span className="mono" style={{ fontSize: 10, color: 'var(--brand)' }}>@{c.portalUsername}</span>}
@@ -543,6 +555,9 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                         {c.portalUsername && <span className="mono" style={{ fontSize: 10, color: 'var(--brand)' }}>@{c.portalUsername}</span>}
                         {c.linkedPortalUserId && (
                           <span className="pill good" style={{ fontSize: 10 }} title={t('customerPortalLinkedHint')}>Connected</span>
+                        )}
+                        {c.multiCurrency && (
+                          <span className="pill warn" style={{ fontSize: 10 }} title="Multi-currency customer — sales can carry an EGP leg">EGP</span>
                         )}
                       </div>
                     </td>
@@ -663,6 +678,20 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
               onChange={e => setCustForm(f => ({ ...f, notes: e.target.value }))}
             />
           </FormField>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: custForm.multiCurrency ? 'color-mix(in srgb, var(--warn) 10%, transparent)' : undefined }}>
+            <input
+              type="checkbox"
+              checked={!!custForm.multiCurrency}
+              onChange={e => setCustForm(f => ({ ...f, multiCurrency: e.target.checked }))}
+              style={{ marginTop: 2, accentColor: 'var(--warn)', width: 16, height: 16 }}
+            />
+            <span>
+              <strong style={{ fontSize: 12 }}>Multi-currency customer — sells in EGP</strong>
+              <span style={{ display: 'block', fontSize: 10, color: 'var(--muted)', marginTop: 2, lineHeight: 1.45 }}>
+                When this buyer is picked on a new order, an EGP sale section appears. The sale keeps its QAR price, carries the EGP amount the buyer paid (like a P2P EGP order), and shows in their customer portal in EGP.
+              </span>
+            </span>
+          </label>
         </CustomerModal>
       )}
 
