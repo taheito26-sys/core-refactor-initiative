@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/auth-context';
 import { supabase } from '@/integrations/supabase/client';
@@ -6,12 +6,32 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getNativePlugin, isNativeApp } from '@/platform/runtime';
 import { readOAuthCallbackPayload } from '@/features/auth/oauth-callback';
+import { NATIVE_APP_SCHEME, NATIVE_OAUTH_CALLBACK_HOST } from '@/features/auth/auth-redirects';
 
 type BrowserPlugin = {
   close?: () => Promise<void>;
 };
 
 type AuthSession = Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'];
+
+/**
+ * Whether this browser started a PKCE sign-in itself. When the callback
+ * arrives from the app's sign-in, the verifier lives in the app, not here.
+ */
+function hasPkceVerifier(): boolean {
+  try {
+    const ref = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+    if (!ref) return true;
+    const prefix = `sb-${ref}-auth-token`;
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(prefix) && key.includes('code-verifier')) return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
 
 /**
  * OAuthCallbackPage — rendered at /auth/callback after Google OAuth.
@@ -24,6 +44,7 @@ export default function OAuthCallbackPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const redirectedRef = useRef(false);
+  const [handoffUrl, setHandoffUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -54,6 +75,17 @@ export default function OAuthCallbackPage() {
           navigate('/login', { replace: true });
         }
 
+        return;
+      }
+
+      // The app's sign-in came back through the browser (the phone did not
+      // hand the App Link back). The code can only be exchanged where the
+      // PKCE verifier lives, so forward it to the app instead of failing.
+      if (code && !isNativeApp() && !hasPkceVerifier()) {
+        const schemeUrl = `${NATIVE_APP_SCHEME}://${NATIVE_OAUTH_CALLBACK_HOST}${window.location.search}${window.location.hash}`;
+        console.info('[OAuthCallback] No PKCE verifier in this browser; offering app handoff');
+        redirectedRef.current = true;
+        if (isMounted) setHandoffUrl(schemeUrl);
         return;
       }
 
@@ -171,6 +203,28 @@ export default function OAuthCallbackPage() {
     }, 15_000);
     return () => clearTimeout(timer);
   }, [navigate]);
+
+  if (handoffUrl) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-foreground">Finish signing in</h1>
+          <p className="text-sm text-muted-foreground">
+            Google sign-in is ready. Open the Raseed app to complete it.
+          </p>
+          <a
+            href={handoffUrl}
+            className="block rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
+          >
+            Open Raseed app
+          </a>
+          <p className="text-xs text-muted-foreground">
+            If nothing happens, go back to the app and try signing in again.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">

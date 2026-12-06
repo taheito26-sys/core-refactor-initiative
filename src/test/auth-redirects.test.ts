@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   isAuthCallbackUrl,
   mapIncomingAuthCallbackToRoute,
-  NATIVE_APP_SCHEME,
   NATIVE_OAUTH_CALLBACK_URL,
   PUBLIC_APP_ORIGIN,
 } from '@/features/auth/auth-redirects';
 
 describe('native auth redirects', () => {
-  it('returns the OAuth callback through the app scheme', () => {
-    expect(NATIVE_OAUTH_CALLBACK_URL).toBe(`${NATIVE_APP_SCHEME}://login-callback`);
+  it('uses the verified HTTPS App Link for the OAuth callback', () => {
+    expect(NATIVE_OAUTH_CALLBACK_URL).toBe(`${PUBLIC_APP_ORIGIN}/auth/callback`);
   });
 
   it('maps the HTTPS callback and preserves the query string', () => {
