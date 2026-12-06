@@ -8,11 +8,13 @@ export const NATIVE_RESET_CALLBACK_HOST = 'reset-password-callback';
 export const PUBLIC_APP_ORIGIN = 'https://qtrp2ptracker.vercel.app';
 
 /**
- * Native OAuth returns through a verified HTTPS App Link. Google accepts this
- * redirect shape for every account, unlike a custom scheme embedded in the
- * provider URL. The custom scheme constants below are kept for older builds.
+ * Native OAuth returns through the app's own scheme: the OS hands the URL to
+ * the app directly, so the return does not depend on App Link verification or
+ * on the Custom Tab browser honouring verified links (Edge keeps the link in
+ * the browser, which loses the PKCE verifier). Supabase allows this redirect
+ * target and the manifest already declares it.
  */
-export const NATIVE_OAUTH_CALLBACK_URL = `${PUBLIC_APP_ORIGIN}/auth/callback`;
+export const NATIVE_OAUTH_CALLBACK_URL = `${NATIVE_APP_SCHEME}://${NATIVE_OAUTH_CALLBACK_HOST}`;
 export const NATIVE_PASSWORD_RESET_CALLBACK_URL = `${PUBLIC_APP_ORIGIN}/reset-password`;
 
 export function isNativeRuntime(): boolean {
