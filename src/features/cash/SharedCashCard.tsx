@@ -110,9 +110,10 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
           </div>
           {g.rows.map(r => {
             const Icon = SHARE_TYPE_ICON[r.account_type] ?? Wallet;
+            const stale = r.account_type === 'exchange' && Date.now() - new Date(r.updated_at).getTime() > 15 * 60 * 1000;
             return <div className="lx-share-item" key={r.id}>
               <span className={`lx-share-type is-${r.account_type}`} aria-hidden="true"><Icon /></span>
-              <span className="lx-share-item-id"><b>{r.account_name}</b><small>{typeName(r.account_type)} · {t('cashShareUpdated')} {time(r.updated_at)}</small></span>
+              <span className="lx-share-item-id"><b>{r.account_name}</b><small className={stale ? 'is-stale' : ''}>{typeName(r.account_type)} · {t('cashShareUpdated')} {time(r.updated_at)}{stale ? ` · ${t('cashShareStale')}` : ''}</small></span>
               <strong>{fmtTotal(Number(r.balance))} <small>{r.currency}</small></strong>
             </div>;
           })}

@@ -3066,6 +3066,7 @@ const translations = {
   cashShareRefreshing:   { en: 'Refreshing…',                ar: 'جارٍ التحديث…' },
   cashShareRefreshed:    { en: 'Balances refreshed',         ar: 'تم تحديث الأرصدة' },
   cashShareRefreshFailed:{ en: 'Could not refresh balances', ar: 'تعذر تحديث الأرصدة' },
+  cashShareStale:        { en: 'may be stale — refresh',      ar: 'قد يكون قديماً — حدّثه' },
   cashUsdtTab:           { en: 'USDT',                       ar: 'USDT' },
   cashUsdtTitle:         { en: 'Merchant USDT transfers',    ar: 'تحويلات USDT بين التجار' },
   cashUsdtDesc:          { en: 'USDT you send or receive from another merchant at the same cost price is not a sale. Record it here and the cash you hold for him moves by the same value.', ar: 'الـ USDT الذي ترسله أو تستلمه من تاجر آخر بنفس سعر التكلفة ليس بيعاً. سجّله هنا وسيتحرك النقد الذي تحتفظ به له بنفس القيمة.' },
