@@ -12,8 +12,8 @@ import '@/styles/cash-overview.css';
 // Loaded after cash-overview.css so the page's own button sizes win.
 import '@/styles/cash-lux.css';
 
-export type CashSection = 'accounts' | 'flow' | 'loans' | 'usdt' | 'position' | 'statements';
-export type CashAccountAction = 'ledger' | 'deposit' | 'withdrawal' | 'transfer' | 'notes' | 'edit' | 'clear' | 'delete' | 'funding' | 'proceeds' | 'settlement';
+export type CashSection = 'accounts' | 'flow' | 'loans' | 'position' | 'statements';
+export type CashAccountAction = 'ledger' | 'deposit' | 'withdrawal' | 'transfer' | 'notes' | 'edit' | 'clear' | 'delete' | 'funding' | 'proceeds' | 'settlement' | 'usdt_settlement';
 interface Props {
   state: TrackerState;
   section: CashSection;
@@ -51,7 +51,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
   const hasFilters = type !== 'all' || currency !== 'all' || status !== 'all';
   const change = (n: number | null) => n === null ? '—' : `${n > 0 ? '+' : ''}${Math.round(n)}%`;
   const tabs: { id: CashSection; label: string; Icon: LucideIcon }[] = [
-    { id: 'accounts', label: clean(t('cashAccountsTab')), Icon: Wallet }, { id: 'flow', label: clean(t('cashFlowTab')), Icon: ArrowLeftRight }, { id: 'loans', label: clean(t('cashLoansTab')), Icon: Database }, { id: 'usdt', label: t('cashUsdtTab'), Icon: Coins }, { id: 'statements', label: clean(t('cashStatementsTab')), Icon: BarChart3 }, { id: 'position', label: clean(t('cashPositionTab')), Icon: PieChart },
+    { id: 'accounts', label: clean(t('cashAccountsTab')), Icon: Wallet }, { id: 'flow', label: clean(t('cashFlowTab')), Icon: ArrowLeftRight }, { id: 'loans', label: clean(t('cashLoansTab')), Icon: Database }, { id: 'statements', label: clean(t('cashStatementsTab')), Icon: BarChart3 }, { id: 'position', label: clean(t('cashPositionTab')), Icon: PieChart },
   ];
   const exportStatement = (account: CashAccount) => {
     const entries = (state.cashLedger || []).filter(e => e.accountId === account.id).sort((a, b) => a.ts - b.ts);

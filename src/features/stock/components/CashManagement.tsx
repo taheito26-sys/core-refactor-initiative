@@ -6,7 +6,7 @@ import { useState, useMemo, useEffect, useCallback, useRef, Fragment, type Mutab
 import { ModernSelect } from '@/components/shared/ModernSelect';
 import { CashFlowPanel } from './CashFlowPanel';
 import { SharedCashCard } from '@/features/cash/SharedCashCard';
-import { CashUsdtPanel } from '@/features/cash/CashUsdtPanel';
+import { UsdtSettlementDialog } from '@/features/cash/UsdtSettlementDialog';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -3097,7 +3097,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     loan_repayment: t('ledgerLoanRepayment'),
   }), [t]);
 
-  const [innerTab, setInnerTab] = useState<'accounts' | 'flow' | 'loans' | 'usdt' | 'position' | 'statements'>('accounts');
+  const [innerTab, setInnerTab] = useState<'accounts' | 'flow' | 'loans' | 'position' | 'statements'>('accounts');
   // ── Redesigned phone layout (classic stays one tap away, or ?cash=classic) ──
   const [design] = useCashDesign();
   const v2 = !redesigned && isMobile && usesNewLayout(design);
@@ -3181,6 +3181,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferFromId, setTransferFromId] = useState<string | undefined>();
   const [showDeposit, setShowDeposit] = useState<{ account: CashAccount; mode: 'deposit' | 'withdrawal' | 'funding' | 'proceeds' | 'settlement' } | null>(null);
+  const [usdtSettlementAccount, setUsdtSettlementAccount] = useState<CashAccount | null>(null);
   const [showNotesDetails, setShowNotesDetails] = useState<CashAccount | null>(null);
   const [clearLedgerPromptId, setClearLedgerPromptId] = useState<string | null>(null);
   const [showCashCounter, setShowCashCounter] = useState(false);
@@ -4390,6 +4391,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
           else if (action === 'edit') setEditingAccount(account);
           else if (action === 'clear') setClearLedgerPromptId(account.id);
           else if (action === 'delete') setDeleteAccountPromptId(account.id);
+          else if (action === 'usdt_settlement') setUsdtSettlementAccount(account);
           else setShowDeposit({ account, mode: action });
         }}
       />}
@@ -4540,10 +4542,6 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
       </>}
 
       {/* ── CASH FLOW TAB ── */}
-      {innerTab === 'usdt' && (
-        <CashUsdtPanel state={state} applyStateAndCommit={async (next) => { await commit(next); }} />
-      )}
-
       {innerTab === 'flow' && (
         <CashFlowPanel ledger={ledger} accounts={accounts} typeLabel={ty => LEDGER_TYPE_LABELS[ty as LedgerEntryType] || ty} t={t} isMobile={isMobile} onOpenAccount={setAccountDetailId} v2={v2} />
       )}
@@ -6025,6 +6023,15 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
           isMobile={isMobile}
           onSave={addLedgerEntry}
           onClose={() => setShowDeposit(null)}
+        />
+      )}
+      {usdtSettlementAccount && (
+        <UsdtSettlementDialog
+          open
+          account={usdtSettlementAccount}
+          state={state}
+          applyStateAndCommit={applyStateAndCommit}
+          onClose={() => setUsdtSettlementAccount(null)}
         />
       )}
       {showNotesDetails && (

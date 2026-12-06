@@ -44,6 +44,7 @@ export function MerchantTransferDialog({
   state,
   applyStateAndCommit,
   source,
+  fixedAccountId,
   onClose,
 }: {
   open: boolean;
@@ -51,6 +52,8 @@ export function MerchantTransferDialog({
   applyStateAndCommit: (next: TrackerState) => Promise<void>;
   /** An exchange transfer being reclassified; absent for a manual entry. */
   source?: ExchangeTransfer | null;
+  /** The cash account the cash moves on, when the dialog is opened from that account's menu. */
+  fixedAccountId?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -94,7 +97,7 @@ export function MerchantTransferDialog({
     setManualMode(!!counterparty && !known);
     setAmount(source ? String(source.amount) : '');
     setPrice(defaultPrice > 0 ? String(Math.round(defaultPrice * 10000) / 10000) : '');
-    setAccountId(preferredAccount(known?.name ?? counterparty, known?.relationshipId));
+    setAccountId(fixedAccountId ?? preferredAccount(known?.name ?? counterparty, known?.relationshipId));
     setNote('');
     setDate(nowInput());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +120,7 @@ export function MerchantTransferDialog({
     setManualMode(false);
     setName(value);
     const option = merchants.find(m => m.name === value);
-    setAccountId(preferredAccount(value, option?.relationshipId));
+    if (!fixedAccountId) setAccountId(preferredAccount(value, option?.relationshipId));
   };
 
   const amountNum = num(amount, 0);
@@ -280,12 +283,19 @@ export function MerchantTransferDialog({
 
           <div className="ld-field">
             <label htmlFor="mt-account">{t('merchantTransferCashAccount')}</label>
-            <ModernSelect value={accountId} onChange={(e) => setAccountId(e.target.value)} placeholder={t('merchantTransferCashAccount')} ariaLabel={t('merchantTransferCashAccount')}>
-              {accounts.map(a => (
-                <option key={a.id} value={a.id}>{a.name} · {fmtTotal(cashBalance(state, a.id))} QAR</option>
-              ))}
-            </ModernSelect>
-            <small>{t('merchantTransferCashHint')}</small>
+            {fixedAccountId ? (
+              <div className="ld-input" aria-label={t('merchantTransferCashAccount')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>{account?.name ?? '—'}</span>
+                <span style={{ color: 'var(--muted)' }}>{fmtTotal(cashBefore)} QAR</span>
+              </div>
+            ) : (
+              <ModernSelect value={accountId} onChange={(e) => setAccountId(e.target.value)} placeholder={t('merchantTransferCashAccount')} ariaLabel={t('merchantTransferCashAccount')}>
+                {accounts.map(a => (
+                  <option key={a.id} value={a.id}>{a.name} · {fmtTotal(cashBalance(state, a.id))} QAR</option>
+                ))}
+              </ModernSelect>
+            )}
+            <small>{fixedAccountId ? t('usdtSettlementFixedHint') : t('merchantTransferCashHint')}</small>
           </div>
 
           <div className="ld-form-grid">

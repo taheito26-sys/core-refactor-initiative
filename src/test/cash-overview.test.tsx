@@ -17,6 +17,7 @@ describe('cash management reference layout', () => {
   it('shows real accounts, searches and switches cards/list view', () => {
     show(); expect(screen.queryByRole('heading', { name: 'Cash Management' })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'USDT' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search accounts…' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bank' } });
     expect(screen.getAllByRole('article')).toHaveLength(1);
@@ -48,6 +49,9 @@ describe('cash management reference layout', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Manage · Cash' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Transfer' }));
     expect(onAccountAction).toHaveBeenLastCalledWith(state.cashAccounts[0], 'transfer');
+    fireEvent.click(within(card).getByRole('button', { name: 'Manage · Cash' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'USDT settlement' }));
+    expect(onAccountAction).toHaveBeenLastCalledWith(state.cashAccounts[0], 'usdt_settlement');
   });
   it('filters account type and exports the selected account ledger only', () => {
     show(); fireEvent.click(screen.getByRole('button', { name: 'Search accounts…' }));

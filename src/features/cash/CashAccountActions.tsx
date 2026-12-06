@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, BookOpen, FileText, NotebookPen, Pencil, Trash2, RotateCcw, HandCoins, Plus, Minus, MoreHorizontal } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, BookOpen, Coins, FileText, NotebookPen, Pencil, Trash2, RotateCcw, HandCoins, Plus, Minus, MoreHorizontal } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount } from '@/lib/tracker-helpers';
@@ -27,6 +27,7 @@ export function CashAccountActions({ account, balance, canTransfer, onAction, on
       { label: custody ? t('saleProceeds') : t('cmRemoveCash'), Icon: ArrowUpRight, run: remove },
       { label: t('transferLbl'), Icon: ArrowLeftRight, run: () => onAction(account, 'transfer'), disabled: !canTransfer },
       ...(custody ? [{ label: t('settleBack'), Icon: HandCoins, run: () => onAction(account, 'settlement') }] : []),
+      ...(account.currency === 'QAR' ? [{ label: t('usdtSettlementAction'), Icon: Coins, run: () => onAction(account, 'usdt_settlement') }] : []),
       { label: t('notesDetailsBtn'), Icon: NotebookPen, run: () => onAction(account, 'notes') },
     ] : []),
     { label: t('edit'), Icon: Pencil, run: () => onAction(account, 'edit') },

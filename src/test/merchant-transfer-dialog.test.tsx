@@ -101,7 +101,7 @@ describe('MerchantTransferDialog', () => {
     const applyStateAndCommit = vi.fn(async () => {});
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MerchantTransferDialog open state={custodyState()} applyStateAndCommit={applyStateAndCommit} source={incoming} onClose={vi.fn()} />
+        <MerchantTransferDialog open state={custodyState()} applyStateAndCommit={applyStateAndCommit} source={incoming} fixedAccountId="cash-zack" onClose={vi.fn()} />
       </QueryClientProvider>,
     );
 

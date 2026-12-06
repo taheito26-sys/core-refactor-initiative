@@ -496,6 +496,26 @@
 .ld-manual-link { align-self: flex-start; border: 0; background: transparent; color: var(--brand); font-size: 10px; font-weight: 750; padding: 0; cursor: pointer; }
 .ld-manual-link:hover { text-decoration: underline; }
 
+/* Cash-account USDT settlement picker */
+.ld-pick-chips { display: inline-flex; align-self: flex-start; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 5%, var(--card-bg)); }
+.ld-pick-chips button { border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 750; padding: 5px 12px; cursor: pointer; }
+.ld-pick-chips button.is-active { background: var(--card-bg); color: var(--text); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+.ld-pick-list { display: flex; flex-direction: column; gap: 7px; max-height: 46dvh; overflow-y: auto; }
+.ld-pick-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--card-bg); color: var(--text); text-align: start; cursor: pointer; }
+.ld-pick-row:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.ld-pick-row.static { cursor: default; }
+.ld-pick-dir { display: grid; place-items: center; flex: none; width: 29px; height: 29px; border-radius: 50%; }
+.ld-pick-dir svg { width: 14px; height: 14px; }
+.ld-pick-dir.in { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.ld-pick-dir.out { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.ld-pick-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ld-pick-main strong { font-size: 12.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.ld-pick-main span { font-size: 9.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-pick-chevron { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.ld-pick-empty { margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 11px; color: var(--muted); font-size: 10.5px; text-align: center; }
+.ld-pick-sub { margin: 2px 0 0; color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; }
+@media (max-width: 560px) { .ld-pick-main span { white-space: normal; } }
+
 .ld-statement-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ld-statement-name { display: flex; align-items: center; gap: 9px; }
 .ld-statement-name .ld-avatar { width: 36px; height: 36px; border-radius: 10px; font-size: 11px; }
