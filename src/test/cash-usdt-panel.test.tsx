@@ -89,6 +89,12 @@ describe('CashUsdtPanel', () => {
     expect(screen.getByText('dialog:out1')).toBeTruthy();
   });
 
+  it('offers the incoming transfer too, so it can be recorded as received', () => {
+    renderPanel();
+    fireEvent.click(screen.getAllByText('merchantTransferButton')[1]);
+    expect(screen.getByText('dialog:in1')).toBeTruthy();
+  });
+
   it('filters to sent transfers', () => {
     renderPanel();
     fireEvent.click(screen.getByText('cashUsdtSent'));
