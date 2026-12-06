@@ -19,6 +19,7 @@ import { AUTO_MIRROR_TRADES_TO_PORTAL, ensureStatementLinks, portalSignature, sy
 import { extractFunctionErrorMessage } from '@/lib/edge-function-error';
 import { supabase } from '@/integrations/supabase/client';
 import { ModernSelect } from '@/components/shared/ModernSelect';
+import { keepsOwnCustomerNames, seedCustomerNameFields } from '@/features/customers/customer-edit';
 
 // ── Blank customer factory ────────────────────────────────────────────
 const blankCustomer = (): Omit<Customer, 'id' | 'createdAt'> => ({
@@ -304,7 +305,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
   const openEditCustomer = (c: Customer) => {
     setEditingCust(c);
     setCustForm({
-      name: c.name, nameEn: c.nameEn || '', nameAr: c.nameAr || '',
+      name: c.name, ...seedCustomerNameFields(c),
       phone: c.phone, tier: c.tier, dailyLimitUSDT: c.dailyLimitUSDT, notes: c.notes,
       multiCurrency: !!c.multiCurrency,
     });
@@ -325,10 +326,13 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
     // never depends on which language the merchant happened to be using.
     const name = editingCust ? editingCust.name : (nameEn || nameAr);
     const entered = [nameEn, nameAr].filter(Boolean).map(canonicalizeName);
-    const existing = customers.find(
+    // Editing a record that already shares its name with a duplicate row
+    // (the same buyer saved twice) must not be blocked for keeping that
+    // name; only a name that is new to this record can collide.
+    const existing = !keepsOwnCustomerNames(editingCust, entered) ? customers.find(
       c => c.id !== editingCust?.id
         && customerNameVariants(c).some(v => entered.includes(canonicalizeName(v))),
-    );
+    ) : undefined;
     if (existing) { setCustError('A customer with this name already exists.'); return; }
 
     const patch = { ...custForm, nameEn, nameAr, name };
