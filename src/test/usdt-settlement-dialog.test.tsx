@@ -96,17 +96,20 @@ const renderDialog = () => render(
 describe('UsdtSettlementDialog', () => {
   beforeEach(() => commitSpy.mockClear());
 
-  it('shows sent transfers by default and hides linked, dismissed and already tagged ones', () => {
+  it('shows pending transfers and hides linked, dismissed and already tagged ones', () => {
     renderDialog();
     expect(screen.getAllByText(/8,000/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/500/)).toBeNull();
+    expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/700/)).toBeNull();
     expect(screen.queryByText(/900/)).toBeNull();
     expect(screen.queryByText(/1,000/)).toBeNull();
   });
 
-  it('switches to received and all transfers', () => {
+  it('filters sent, received and all transfers', () => {
     renderDialog();
+    fireEvent.click(screen.getByText('cashUsdtSent'));
+    expect(screen.getByText(/Taheito/)).toBeTruthy();
+    expect(screen.queryByText(/Sami/)).toBeNull();
     fireEvent.click(screen.getByText('cashUsdtReceived'));
     expect(screen.getByText(/Sami/)).toBeTruthy();
     expect(screen.queryByText(/Taheito/)).toBeNull();

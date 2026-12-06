@@ -46,13 +46,13 @@ export function UsdtSettlementDialog({
   const { commit, busy } = useBorrowLendCommit(applyStateAndCommit);
   const [source, setSource] = useState<ExchangeTransfer | null>(null);
   const [manual, setManual] = useState(false);
-  const [filter, setFilter] = useState<Filter>('sent');
+  const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     if (!open) {
       setSource(null);
       setManual(false);
-      setFilter('sent');
+      setFilter('all');
     }
   }, [open, account?.id]);
 
@@ -123,7 +123,7 @@ export function UsdtSettlementDialog({
           </div>
 
           <div className="ld-pick-chips" role="tablist" aria-label={t('usdtSettlementPick')}>
-            {(['sent', 'received', 'all'] as Filter[]).map(f => (
+            {(['all', 'sent', 'received'] as Filter[]).map(f => (
               <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'is-active' : ''} onClick={() => setFilter(f)}>
                 {t(f === 'sent' ? 'cashUsdtSent' : f === 'received' ? 'cashUsdtReceived' : 'cashUsdtAll')}
               </button>
