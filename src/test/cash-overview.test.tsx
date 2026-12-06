@@ -65,4 +65,13 @@ describe('cash management reference layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quick Actions' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add Account' })); expect(onAddAccount).toHaveBeenCalledOnce();
   });
+  it('puts sharing directly under the accounts and before the cash flow', () => {
+    render(<MemoryRouter><CashOverview state={state} section="accounts" onSection={onSection} onAccountAction={onAccountAction} onAddAccount={onAddAccount} onAddCash={onAddCash} onTransfer={onTransfer} onCustody={onCustody} loaded now={new Date(2026, 9, 29, 12).getTime()} sharePanel={<div data-testid="share-panel" />} smsPanel={<div data-testid="sms-panel" />} /></MemoryRouter>);
+    const accounts = document.querySelector('.lx-accounts') as HTMLElement;
+    const share = screen.getByTestId('share-panel');
+    const flow = screen.getByRole('region', { name: 'Cash Flow' });
+    expect(accounts.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(share.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(share.compareDocumentPosition(screen.getByTestId('sms-panel')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

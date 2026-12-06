@@ -157,12 +157,16 @@ describe('cash shared with me', () => {
       received: [
         { id: 'r1', owner_merchant_id: 'M-X', recipient_merchant_id: 'M-ME', account_id: 'x1', account_name: 'X Safe', account_type: 'hand', currency: 'QAR', balance: '125000', updated_at: new Date().toISOString() },
         { id: 'r2', owner_merchant_id: 'M-X', recipient_merchant_id: 'M-ME', account_id: 'x2', account_name: 'X CIB', account_type: 'bank', currency: 'EGP', balance: '900000.5', updated_at: new Date().toISOString() },
+        { id: 'r3', owner_merchant_id: 'M-X', recipient_merchant_id: 'M-ME', account_id: 'exchange:binance', account_name: 'Binance — USDT', account_type: 'exchange', currency: 'USDT', balance: '2268.55', updated_at: new Date().toISOString() },
       ],
     });
     render(<SharedCashCard accounts={accounts} ledger={ledger} loaded />);
     expect(screen.getByText('Merchant X')).toBeTruthy();
     expect(screen.getByText('X Safe')).toBeTruthy();
     expect(screen.getByText('X CIB')).toBeTruthy();
+    expect(screen.getByText('Binance — USDT')).toBeTruthy();
+    expect(screen.getByText(/Exchange · Updated/)).toBeTruthy();
+    expect(document.querySelector('.lx-share-type.is-exchange')).toBeTruthy();
     expect(screen.getByText(/125,000 QAR/)).toBeTruthy();
   });
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Share2, Users } from 'lucide-react';
+import { ArrowLeftRight, Landmark, Share2, ShieldCheck, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, type CashAccount, type CashLedgerEntry } from '@/lib/tracker-helpers';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,10 +16,12 @@ interface Props {
   loaded: boolean;
 }
 
+const SHARE_TYPE_ICON: Record<string, LucideIcon> = { hand: Wallet, bank: Landmark, vault: ShieldCheck, exchange: ArrowLeftRight };
+
 /**
  * The merchant chooses which accounts each connected merchant can see. Nothing is shared until
  * they choose, and a share can cover one account or all of them, for one merchant or several.
- * Below it, the accounts other merchants share with this one.
+ * Beside it, the cash and USDT other merchants share with this one.
  */
 export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const t = useT();
@@ -58,27 +60,39 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const sharingNow = cs.connections.map(c => ({ ...c, rows: cs.mine.filter(r => r.recipient_merchant_id === c.merchantId) })).filter(c => c.rows.length);
   const received = groupReceived(cs.received);
   const time = (iso?: string) => iso ? new Date(iso).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const typeName = (type: string) => type === 'bank' ? t('cashShareTypeBank') : type === 'vault' ? t('cashShareTypeVault') : type === 'exchange' ? t('cashShareTypeExchange') : t('cashShareTypeCash');
 
   return <>
-    <section className="lx-card lx-share" aria-label={t('cashShareTitle')}>
-      <h2><Share2 />{t('cashShareTitle')}</h2>
-      <p className="lx-share-hint">{t('cashShareDesc')}</p>
-      {sharingNow.length ? sharingNow.map(c => <div className="lx-share-row" key={c.merchantId}>
-        <span><b>{c.name}</b><small>{c.rows.map(r => r.account_name).join(' · ')}</small></span>
-      </div>) : <p className="lx-none">{t('cashShareNone')}</p>}
-      <button type="button" className="lx-share-manage" onClick={openPicker} disabled={cs.isLoading}>{t('cashShareManage')}</button>
-    </section>
+    <div className="lx-share-panel">
+      <section className="lx-card lx-share" aria-label={t('cashSharedWithMe')}>
+        <h2><Users />{t('cashSharedWithMe')}</h2>
+        <p className="lx-share-hint">{t('cashSharedHint')}</p>
+        {received.length ? received.map(g => <div className="lx-share-group" key={g.merchantId}>
+          <div className="lx-share-group-head">
+            <span className="lx-share-avatar" aria-hidden="true"><Users /></span>
+            <span className="lx-share-group-id"><b>{cs.nameOf(g.merchantId)}</b></span>
+            <span className="lx-share-totals">{g.totals.map(x => <span className="lx-share-total" key={x.currency}>{`${fmtTotal(x.amount)} ${x.currency}`}</span>)}</span>
+          </div>
+          {g.rows.map(r => {
+            const Icon = SHARE_TYPE_ICON[r.account_type] ?? Wallet;
+            return <div className="lx-share-item" key={r.id}>
+              <span className={`lx-share-type is-${r.account_type}`} aria-hidden="true"><Icon /></span>
+              <span className="lx-share-item-id"><b>{r.account_name}</b><small>{typeName(r.account_type)} · {t('cashShareUpdated')} {time(r.updated_at)}</small></span>
+              <strong>{fmtTotal(Number(r.balance))} <small>{r.currency}</small></strong>
+            </div>;
+          })}
+        </div>) : <p className="lx-none">{t('cashSharedEmpty')}</p>}
+      </section>
 
-    <section className="lx-card lx-share" aria-label={t('cashSharedWithMe')}>
-      <h2><Users />{t('cashSharedWithMe')}</h2>
-      {received.length ? received.map(g => <div className="lx-share-group" key={g.merchantId}>
-        <div className="lx-share-row"><span><b>{cs.nameOf(g.merchantId)}</b></span><strong className="lx-good">{g.totals.map(x => `${fmtTotal(x.amount)} ${x.currency}`).join(' · ')}</strong></div>
-        {g.rows.map(r => <div className="lx-share-row lx-share-sub" key={r.id}>
-          <span><b>{r.account_name}</b><small>{t('cashShareUpdated')} {time(r.updated_at)}</small></span>
-          <strong>{fmtTotal(Number(r.balance))} <small>{r.currency}</small></strong>
-        </div>)}
-      </div>) : <p className="lx-none">{t('cashSharedEmpty')}</p>}
-    </section>
+      <section className="lx-card lx-share" aria-label={t('cashShareTitle')}>
+        <h2><Share2 />{t('cashShareTitle')}</h2>
+        <p className="lx-share-hint">{t('cashShareDesc')}</p>
+        {sharingNow.length ? sharingNow.map(c => <div className="lx-share-row" key={c.merchantId}>
+          <span><b>{c.name}</b><small>{c.rows.map(r => r.account_name).join(' · ')}</small></span>
+        </div>) : <p className="lx-none">{t('cashShareNone')}</p>}
+        <button type="button" className="lx-share-manage" onClick={openPicker} disabled={cs.isLoading}>{t('cashShareManage')}</button>
+      </section>
+    </div>
 
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="lx-share-dialog max-h-[85vh] overflow-y-auto">

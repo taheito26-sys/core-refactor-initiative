@@ -197,6 +197,29 @@
 .lx-share-row + .lx-share-row { border-top: 1px solid var(--lx-line); }
 .lx-share-row > span { display: flex; flex-direction: column; min-width: 0; font-size: calc(13 * var(--u)); }
 .lx-share-row small, .lx-share-time { font-size: calc(11 * var(--u)); color: var(--lx-muted); font-weight: 500; }
+/* Sharing sits directly under the accounts: what partners share with me first, then what I share. */
+.lx-share-panel { display: grid; gap: calc(10 * var(--u)); margin: 0 var(--lx-gutter); }
+.lx-share-panel .lx-share { margin: 0; }
+@media (min-width: 768px) { .lx-share-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.lx-share-group { margin-top: calc(10 * var(--u)); padding: 0 calc(10 * var(--u)) calc(4 * var(--u)); border: 1px solid var(--lx-line); border-radius: calc(12 * var(--u)); background: color-mix(in srgb, var(--lx-card) 94%, var(--lx-soft)); }
+.lx-share-group-head { display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(9 * var(--u)) 0; border-bottom: 1px solid var(--lx-line); }
+.lx-share-avatar { display: grid; place-items: center; flex: 0 0 auto; width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; background: var(--lx-green-soft); color: var(--lx-green); }
+.lx-root .lx-share-avatar svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+.lx-share-group-id { flex: 1; min-width: 0; }
+.lx-share-group-id b { display: block; font-size: calc(14 * var(--u)); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-share-totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(4 * var(--u)); }
+.lx-share-total { padding: calc(3 * var(--u)) calc(8 * var(--u)); border-radius: 999px; background: var(--lx-green-soft); color: var(--lx-green); font-size: calc(11.5 * var(--u)); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; }
+.lx-share-item { display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(8 * var(--u)) 0; min-width: 0; }
+.lx-share-item + .lx-share-item { border-top: 1px solid var(--lx-line); }
+.lx-share-type { display: grid; place-items: center; flex: 0 0 auto; width: calc(28 * var(--u)); height: calc(28 * var(--u)); border-radius: 50%; background: var(--lx-soft); color: var(--lx-gold-deep); }
+.lx-root .lx-share-type svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+.lx-share-type.is-bank { color: var(--lx-blue); background: color-mix(in srgb, var(--lx-blue) 14%, var(--lx-card)); }
+.lx-share-type.is-exchange { color: var(--lx-green); background: var(--lx-green-soft); }
+.lx-share-item-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lx-share-item-id b { font-size: calc(13 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-share-item-id small { font-size: calc(10.5 * var(--u)); color: var(--lx-muted); }
+.lx-share-item > strong { white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; font-size: calc(14 * var(--u)); }
+.lx-share-item > strong small { font-size: .72em; color: var(--lx-muted); }
 .lx-share-row > strong { white-space: nowrap; font-variant-numeric: tabular-nums; direction: ltr; font-size: calc(14 * var(--u)); }
 
 .lx-recent h2 button { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent; font-size: calc(13.5 * var(--u)); font-weight: 600; }

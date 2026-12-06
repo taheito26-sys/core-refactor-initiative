@@ -28,7 +28,7 @@ interface Props {
   now?: number;
   /** The bank-SMS card, shown between the cash flow and recent activity. */
   smsPanel?: ReactNode;
-  /** Cash sharing with connected merchants, shown after the bank-SMS card. */
+  /** Cash and USDT sharing with connected merchants, shown under the accounts and before the cash flow. */
   sharePanel?: ReactNode;
 }
 const TYPE_ICONS: Record<CashAccountType, LucideIcon> = { hand: Wallet, bank: Landmark, vault: ShieldCheck, merchant_custody: HandCoins };
@@ -110,6 +110,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
           <p className="lx-acc-meta"><span>{row.batches} {t('caBatches')}</span>{share !== null && <span>{t('cv2Share')} {Math.round(share)}%</span>}</p>
         </article>;
       })}</div>}
+      {sharePanel}
       <div className="lx-duo">
         {data.loan.given > 0 && !query && !hasFilters && <article className="lx-loan" aria-label={t('cmLoanPortfolio')}>
           <button type="button" className="lx-loan-open" aria-label={t('cashLoansTab')} onClick={() => onSection('loans')}>
@@ -125,7 +126,6 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
         <CashFlowCard state={state} now={now} range={range} rangeLabel={rangeLabels[range]} />
       </div>
       {smsPanel}
-      {sharePanel}
       <RecentActivityCard state={state} now={now} range={range} onSection={onSection} />
     </>}
   </div>;
