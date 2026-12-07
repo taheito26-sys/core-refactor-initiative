@@ -8,6 +8,11 @@ verify_jwt = false
 [functions.p2p-scraper]
 verify_jwt = false
 
+# Called by pg_cron every minute without a session. The data is public
+# Binance P2P market data and the function only writes with the service role.
+[functions.p2p-market-radar]
+verify_jwt = false
+
 [functions.push-send]
 verify_jwt = false
 
