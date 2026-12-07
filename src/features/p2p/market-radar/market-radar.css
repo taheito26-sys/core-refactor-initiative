@@ -395,7 +395,7 @@
   padding: 5px 3px 0;
   overflow: hidden;
 }
-.pmr-chart-wrap svg { width: 100%; height: 220px; display: block; }
+.pmr-chart-wrap svg { width: 100%; height: 240px; display: block; }
 .pmr-gridline { stroke: var(--pm-line); stroke-width: 1; }
 .pmr-axis-text {
   fill: var(--pm-muted);
@@ -752,7 +752,7 @@
   .pmr-pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pmr-pulse > div:nth-child(3) { border: 0; padding-inline-start: 0; }
   .pmr-pulse > div:nth-child(4) { border-inline-start: 1px solid var(--pm-line); padding-inline-start: 10px; }
-  .pmr-chart-wrap svg { height: 185px; }
+  .pmr-chart-wrap svg { height: 220px; }
   .pmr-table { min-width: 790px; }
   .pmr-table th, .pmr-table td { padding: 6px; }
   .pmr-signal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -771,9 +771,12 @@
 
 @media (max-width: 390px) {
   .pmr-big-price { font-size: 39px; }
-  .pmr-stat-grid { grid-template-columns: minmax(0, 1fr); }
   .pmr-pulse strong { font-size: 13px; }
   .pmr-link-row { flex-wrap: wrap; }
   .pmr-link-row input { flex-basis: 100%; }
   .pmr-link-row button { margin-inline-start: auto; }
+}
+
+@media (max-width: 340px) {
+  .pmr-stat-grid { grid-template-columns: minmax(0, 1fr); }
 }

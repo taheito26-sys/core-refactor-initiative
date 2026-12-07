@@ -94,6 +94,13 @@ function PriceBandChart({
   range: '24h' | '7d' | '30d';
   L: (en: string, ar: string) => string;
 }) {
+  const [width, setWidth] = useState(720);
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth < 640 ? 360 : 720);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
   const rangeMs = range === '24h' ? 86_400_000 : range === '7d' ? 7 * 86_400_000 : 30 * 86_400_000;
   const visible = useMemo(() => {
     const cutoff = Date.now() - rangeMs;
@@ -109,8 +116,7 @@ function PriceBandChart({
     );
   }
 
-  const width = 720;
-  const height = 240;
+  const height = width < 500 ? 220 : 240;
   const pad = { left: 46, right: 14, top: 16, bottom: 26 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
@@ -136,7 +142,8 @@ function PriceBandChart({
     : '';
 
   const yTicks = Array.from({ length: 4 }, (_, index) => yMin + ((yMax - yMin) * index) / 3);
-  const xTicks = Array.from({ length: 4 }, (_, index) => minTs + ((maxTs - minTs) * index) / 3);
+  const xTickCount = width < 500 ? 3 : 4;
+  const xTicks = Array.from({ length: xTickCount }, (_, index) => minTs + ((maxTs - minTs) * index) / (xTickCount - 1));
 
   return (
     <div className="pmr-chart-wrap" dir="ltr">
@@ -254,7 +261,7 @@ function MerchantDrawer({
 
         <div className="pmr-drawer-scroll">
           <div className="pmr-drawer-stats">
-            <div><span>{L('30d orders', 'طلبات 30 يوم')}</span><strong>{numberText(merchant.month_orders)}</strong></div>
+            <div><span>{L('30d orders', 'طلبات 30 يوم')}</span><strong>{numberText(merchant.monthOrders)}</strong></div>
             <div><span>{L('Sell / buy 30d', 'بيع / شراء 30 يوم')}</span><strong>{numberText(merchant.month_sell_orders)} / {numberText(merchant.month_buy_orders)}</strong></div>
             <div><span>{L('Completion', 'نسبة الإتمام')}</span><strong>{completion == null ? '—' : `${(completion * 100).toFixed(1)}%`}</strong></div>
             <div><span>{L('All-time orders', 'إجمالي الطلبات')}</span><strong>{numberText(merchant.total_orders)}</strong></div>
@@ -365,13 +372,17 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
   }, []);
 
   const own = ownUserNo ? offers.find((offer) => offer.userNo === ownUserNo) ?? null : null;
+  const volatility7d = useMemo(
+    () => priceVolatility(history.filter((point) => point.ts >= Date.now() - 7 * 86_400_000)),
+    [history],
+  );
   const recommendation = useMemo(() => recommendPrice({
     offers,
     targetRank,
     cost,
     ownPrice: own?.price ?? null,
-    volatility7d: priceVolatility(history),
-  }), [offers, targetRank, cost, own?.price, history]);
+    volatility7d,
+  }), [offers, targetRank, cost, own?.price, volatility7d]);
   const signals = useMemo(() => scan ? buildRadarSignals(scan, history) : [], [scan, history]);
 
   const scanAge = scan ? Date.now() - new Date(scan.scanned_at).getTime() : null;
@@ -466,6 +477,9 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
             </button>
           </div>
         </header>
+        {(error || actionError) && (
+          <div className="pmr-error-bar" role="alert"><Info size={13} /> {error ?? actionError}</div>
+        )}
 
         <div className="pmr-hero-grid">
           <div className="pmr-quote">
@@ -532,7 +546,7 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
           <div><span>{L('#4 price', 'سعر المركز 4')}</span><strong>{priceText(scan.rank4)}</strong><small>{L('target zone', 'منطقة الهدف')}</small></div>
           <div><span>{L('Top-5 average', 'متوسط أعلى 5')}</span><strong>{priceText(scan.top5Avg)}</strong><small>{L('median', 'الوسيط')} {priceText(scan.median)}</small></div>
           <div><span>{L('Visible depth', 'العمق الظاهر')}</span><strong>{numberText(scan.depth)}</strong><small>USDT</small></div>
-          <div><span>{L('Top-15 spread', 'فارق أعلى 15')}</span><strong>{pctText(scan.spreadPct)}</strong><small>{scan.merchantCount} {L('merchants', 'تاجر')}</small></div>
+          <div><span>{L('Top-15 spread', 'فارق أعلى 15')}</span><strong>{scan.spreadPct == null ? '—' : `${scan.spreadPct.toFixed(2)}%`}</strong><small>{scan.merchantCount} {L('merchants', 'تاجر')}</small></div>
         </div>
       </section>
 
@@ -630,7 +644,6 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
         </div>
       </section>
 
-      {actionError && <div className="pmr-error-bar"><Info size={13} /> {actionError}</div>}
       {selected && (
         <MerchantDrawer
           merchant={selected}
