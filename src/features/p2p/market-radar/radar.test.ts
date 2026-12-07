@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRadarSignals,
   dedupeRadarOffers,
+  parseBinanceUserNo,
   priceVolatility,
   recommendPrice,
   summarizeOffers,
@@ -177,5 +178,24 @@ describe('history helpers', () => {
     );
     expect(signals[0]).toMatchObject({ key: 'rank4', direction: 'up' });
     expect(signals[0].changePct).toBeGreaterThan(0);
+  });
+});
+
+describe('parseBinanceUserNo', () => {
+  const id = 's009c93ea25753959a06c4736d75d6eb9';
+
+  it('accepts the raw merchant number, uppercase and profile links', () => {
+    expect(parseBinanceUserNo(id)).toBe(id);
+    expect(parseBinanceUserNo(id.toUpperCase())).toBe(id);
+    expect(parseBinanceUserNo(`https://p2p.binance.com/en/advertiserDetail?advertiserNo=${id}`)).toBe(id);
+    expect(parseBinanceUserNo(`https://p2p.binance.com/en/advertiserDetail?userNo=${id}&tab=buy`)).toBe(id);
+    expect(parseBinanceUserNo(`https://p2p.binance.com/en/advertiserDetail?advertiserNo=${encodeURIComponent(id)}`)).toBe(id);
+  });
+
+  it('rejects missing, malformed and 64-character IDs', () => {
+    expect(parseBinanceUserNo('')).toBeNull();
+    expect(parseBinanceUserNo('not a merchant')).toBeNull();
+    expect(parseBinanceUserNo('s1234')).toBeNull();
+    expect(parseBinanceUserNo('a'.repeat(64))).toBeNull();
   });
 });

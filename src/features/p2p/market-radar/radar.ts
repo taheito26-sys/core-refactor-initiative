@@ -357,3 +357,28 @@ export function buildRadarSignals(
 }
 
 export const radarPrice = round3;
+
+/**
+ * Accepts the formats Binance actually gives a merchant:
+ *   s009c93ea25753959a06c4736d75d6eb9
+ *   https://p2p.binance.com/en/advertiserDetail?advertiserNo=s009...
+ *   ...?userNo=s009... / merchantNo=... / uid=...
+ * Returns the normalized s+32-hex merchant number, or null.
+ */
+export function parseBinanceUserNo(input: string): string | null {
+  const text = input.trim();
+  if (!text) return null;
+
+  let decoded = text;
+  try {
+    decoded = decodeURIComponent(text);
+  } catch {
+    // Keep the original text if the link has a malformed escape.
+  }
+
+  const labeled = decoded.match(/(?:advertiserNo|advertiser_no|userNo|user_no|merchantNo|merchant_no|uid)=([^&#\s]+)/i);
+  const raw = labeled?.[1] ?? decoded;
+  const match = raw.match(/(?:^|[^0-9a-f])(s?[0-9a-f]{32})(?:[^0-9a-f]|$)/i);
+  const hex = match?.[1]?.replace(/^s/i, '').toLowerCase() ?? '';
+  return /^[0-9a-f]{32}$/.test(hex) ? `s${hex}` : null;
+}

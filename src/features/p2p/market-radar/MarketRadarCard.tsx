@@ -33,6 +33,7 @@ import {
   type TargetRank,
 } from './radar';
 import { useMarketRadar, type MerchantDailyPoint, type RadarMerchant } from './useMarketRadar';
+import { OwnAdLinkDialog } from './OwnAdLinkDialog';
 import './market-radar.css';
 
 const OWN_USER_KEY = 'raseed.radar.ownUserNo';
@@ -55,9 +56,7 @@ const normalizeRate = (value: number | null | undefined) => {
   return value > 1 ? value / 100 : value;
 };
 
-const userNoFromText = (text: string) => text.match(/s[0-9a-f]{32}/i)?.[0]?.toLowerCase() ?? null;
-
-const reasonText = (reason: RadarReason, L: (en: string, ar: string) => string) => {
+export const reasonText = (reason: RadarReason, L: (en: string, ar: string) => string) => {
   switch (reason) {
     case 'middle': return L('Top 3–5 zone', 'منطقة المراكز 3–5');
     case 'one-tick': return L('One tick under target', 'أقل بخطوة من السعر المستهدف');
@@ -70,7 +69,7 @@ const reasonText = (reason: RadarReason, L: (en: string, ar: string) => string) 
   }
 };
 
-const actionText = (action: RadarRecommendation['action'], L: (en: string, ar: string) => string) => {
+export const actionText = (action: RadarRecommendation['action'], L: (en: string, ar: string) => string) => {
   switch (action) {
     case 'lower': return L('Lower your ad', 'اخفض إعلانك');
     case 'raise': return L('Raise your ad', 'ارفع إعلانك');
@@ -83,7 +82,7 @@ function initial(name: string) {
   return (name.trim()[0] || '?').toUpperCase();
 }
 
-function PriceBandChart({
+export function PriceBandChart({
   points,
   recommendation,
   range,
@@ -210,7 +209,7 @@ function MerchantTrend({ daily, kind }: { daily: MerchantDailyPoint[]; kind: 'pr
   );
 }
 
-function MerchantDrawer({
+export function MerchantDrawer({
   merchant,
   daily,
   onClose,
@@ -262,7 +261,7 @@ function MerchantDrawer({
         <div className="pmr-drawer-scroll">
           <div className="pmr-drawer-stats">
             <div><span>{L('30d orders', 'طلبات 30 يوم')}</span><strong>{numberText(merchant.monthOrders)}</strong></div>
-            <div><span>{L('Sell / buy 30d', 'بيع / شراء 30 يوم')}</span><strong>{numberText(merchant.month_sell_orders)} / {numberText(merchant.month_buy_orders)}</strong></div>
+            <div><span>{L('Buy / sell 30d', 'شراء / بيع 30 يوم')}</span><strong><span className="pmr-buy">{numberText(merchant.month_buy_orders)}</span> / <span className="pmr-sell">{numberText(merchant.month_sell_orders)}</span></strong></div>
             <div><span>{L('Completion', 'نسبة الإتمام')}</span><strong>{completion == null ? '—' : `${(completion * 100).toFixed(1)}%`}</strong></div>
             <div><span>{L('All-time orders', 'إجمالي الطلبات')}</span><strong>{numberText(merchant.total_orders)}</strong></div>
             <div><span>{L('Avg release', 'متوسط الإفراج')}</span><strong>{merchant.avg_release_minutes == null ? '—' : `${merchant.avg_release_minutes.toFixed(1)}m`}</strong></div>
@@ -326,7 +325,7 @@ function MerchantDrawer({
   );
 }
 
-function SignalCard({ signal, L }: { signal: RadarSignal; L: (en: string, ar: string) => string }) {
+export function SignalCard({ signal, L }: { signal: RadarSignal; L: (en: string, ar: string) => string }) {
   const labels: Record<RadarSignal['key'], [string, string]> = {
     rank4: ['#4 price', 'سعر المركز 4'],
     lowest: ['Lowest ask', 'أدنى عرض'],
@@ -356,7 +355,7 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
   const [ownUserNo, setOwnUserNo] = useState<string | null>(() => {
     try { return localStorage.getItem(OWN_USER_KEY); } catch { return null; }
   });
-  const [linkInput, setLinkInput] = useState('');
+  const [linkOpen, setLinkOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -403,15 +402,9 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
     }
   };
 
-  const saveOwnAd = () => {
-    const id = userNoFromText(linkInput.trim()) ?? linkInput.trim().toLowerCase();
-    if (!/^s[0-9a-f]{32}$/.test(id)) {
-      setActionError(L('Paste your Binance profile link or merchant ID (starts with s).', 'الصق رابط ملفك في Binance أو معرّف التاجر (يبدأ بحرف s).'));
-      return;
-    }
-    try { localStorage.setItem(OWN_USER_KEY, id); } catch { /* private mode */ }
-    setOwnUserNo(id);
-    setLinkInput('');
+  const saveOwnAd = (userNo: string) => {
+    try { localStorage.setItem(OWN_USER_KEY, userNo); } catch { /* private mode */ }
+    setOwnUserNo(userNo);
     setActionError(null);
   };
 
@@ -525,18 +518,11 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
                 <button type="button" className="pmr-text-btn" onClick={unlinkOwnAd}><Trash2 size={12} /> {L('Unlink', 'إلغاء الربط')}</button>
               </div>
             ) : (
-              <div className="pmr-link-row">
+              <button type="button" className="pmr-link-cta" onClick={() => setLinkOpen(true)}>
                 <Link2 size={14} />
-                <input
-                  value={linkInput}
-                  onChange={(event) => setLinkInput(event.target.value)}
-                  onKeyDown={(event) => { if (event.key === 'Enter') saveOwnAd(); }}
-                  placeholder={L('Paste your Binance profile link / merchant ID', 'الصق رابط ملف Binance أو معرّف التاجر')}
-                  aria-label={L('Your Binance profile link or merchant ID', 'رابط ملف Binance أو معرّف التاجر')}
-                  dir="ltr"
-                />
-                <button type="button" onClick={saveOwnAd}>{L('Link ad', 'ربط الإعلان')}</button>
-              </div>
+                <span>{L('Link your Binance ad', 'اربط إعلانك في Binance')}</span>
+                <ChevronRight size={14} />
+              </button>
             )}
           </div>
         </div>
@@ -581,7 +567,7 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
                 <th>{L('Merchant', 'التاجر')}</th>
                 <th>{L('Price', 'السعر')}</th>
                 <th>{L('30d orders', 'طلبات 30 يوم')}</th>
-                <th>{L('Sell / buy', 'بيع / شراء')}</th>
+                <th>{L('Buy / sell', 'شراء / بيع')}</th>
                 <th>{L('Done', 'الإتمام')}</th>
                 <th>{L('Stock', 'المخزون')}</th>
                 <th>{L('7d stock', 'مخزون 7 أيام')}</th>
@@ -611,7 +597,7 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
                     </td>
                     <td className="pmr-price-cell">{priceText(offer.price)}</td>
                     <td>{numberText(offer.monthOrders)}</td>
-                    <td><span className="pmr-split"><b>{numberText(offer.month_sell_orders)}</b><i>/</i>{numberText(offer.month_buy_orders)}</span></td>
+                    <td><span className="pmr-split"><b className="pmr-buy">{numberText(offer.month_buy_orders)}</b><i>/</i><span className="pmr-sell">{numberText(offer.month_sell_orders)}</span></span></td>
                     <td>{completion == null ? '—' : `${(completion * 100).toFixed(1)}%`}</td>
                     <td>{numberText(offer.available)}</td>
                     <td className={delta == null ? '' : delta >= 0 ? 'pmr-up' : 'pmr-down'}>{delta == null ? '—' : `${delta >= 0 ? '+' : ''}${numberText(delta)}`}</td>
@@ -653,6 +639,15 @@ export function MarketRadarCard({ market = 'qatar' }: { market?: string }) {
           lang={lang}
         />
       )}
+
+      <OwnAdLinkDialog
+        open={linkOpen}
+        offers={offers}
+        currentUserNo={ownUserNo}
+        onClose={() => setLinkOpen(false)}
+        onLink={saveOwnAd}
+        L={L}
+      />
     </>
   );
 }
