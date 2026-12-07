@@ -204,6 +204,7 @@ const ChatPage = React.lazy(() => import('./pages/ChatPage'));
 const ChatPreview = React.lazy(() => import('./pages/ChatPreview'));
 const MarketplacePage = React.lazy(() => import('./features/marketplace/pages/MarketplacePage'));
 const PublicBuyerStatementPage = React.lazy(() => import('./pages/public/PublicBuyerStatementPage'));
+const PublicRadarPage = React.lazy(() => import('./pages/public/PublicRadarPage'));
 const NotificationsPage = React.lazy(() => import('./pages/NotificationsPage'));
 
 const MessagesPage = createPlaceholderPage('Messages', 'Direct messages');
@@ -364,6 +365,8 @@ const App = () => (
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/chat-preview" element={<ChatPreview />} />
                 <Route path="/statements/:token" element={<PublicBuyerStatementPage />} />
+                <Route path="/radar" element={<PublicRadarPage />} />
+                <Route path="/market-radar" element={<Navigate to="/radar" replace />} />
 
                 {/* Pending approval — requires auth but not profile */}
                 <Route path="/pending-approval" element={

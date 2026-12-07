@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/features/auth/auth-context';
 
 export interface ChatPrivacySettings {
   user_id: string;
@@ -68,11 +69,16 @@ async function updatePrivacySettings(input: UpdatePrivacySettingsInput): Promise
 
 export function usePrivacySettings() {
   const qc = useQueryClient();
+  const { userId } = useAuth();
 
   const query = useQuery({
     queryKey: PRIVACY_SETTINGS_KEY,
     queryFn: getPrivacySettings,
     staleTime: 15_000,
+    // Public pages (e.g. /radar, buyer statements) mount the chat runtime
+    // before a session exists; the RPC rejects anonymous callers, so wait
+    // until there is a user instead of firing three failing requests.
+    enabled: Boolean(userId),
   });
 
   const mutation = useMutation({
