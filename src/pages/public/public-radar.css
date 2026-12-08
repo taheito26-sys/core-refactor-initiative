@@ -21,7 +21,11 @@
 .rr-shell {
   width: min(1440px, 100%);
   margin: 0 auto;
-  padding: 18px clamp(14px, 3vw, 38px) 36px;
+  padding:
+    max(18px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))
+    max(clamp(14px, 3vw, 38px), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+    max(36px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+    max(clamp(14px, 3vw, 38px), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
 }
 
 /* In-app mode: same dashboard, without the public page chrome. */
@@ -385,7 +389,13 @@
 }
 
 @media (max-width: 640px) {
-  .rr-shell { padding: 12px 11px 28px; }
+  .rr-shell {
+    padding:
+      max(12px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))
+      max(11px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+      max(28px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+      max(11px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  }
   .rr-nav { align-items: flex-start; }
   .rr-brand small { display: none; }
   .rr-brand-mark { width: 36px; height: 36px; border-radius: 10px; }

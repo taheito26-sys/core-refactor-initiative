@@ -81,7 +81,16 @@ export function CustomerLayout() {
   const allNav = [...PRIMARY_NAV, ...DRAWER_NAV];
 
   const sidebar = (
-    <aside aria-label={isRTL ? 'القائمة الجانبية' : 'Sidebar'} className="flex h-full w-60 shrink-0 flex-col border-r border-border/50 bg-background">
+    <aside
+      aria-label={isRTL ? 'القائمة الجانبية' : 'Sidebar'}
+      className="flex h-full w-60 shrink-0 flex-col border-r border-border/50 bg-background"
+      style={isMobile ? {
+        paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'var(--safe-area-inset-left, env(safe-area-inset-left, 0px))',
+        paddingRight: 'var(--safe-area-inset-right, env(safe-area-inset-right, 0px))',
+      } : undefined}
+    >
       <div className="flex items-center justify-between px-4 py-4">
         <span className="text-sm font-black uppercase tracking-widest">{isRTL ? 'رصيد' : 'Raseed'}</span>
         {isMobile && <button aria-label={isRTL ? 'إغلاق القائمة' : 'Close menu'} onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
@@ -124,7 +133,15 @@ export function CustomerLayout() {
 
       <div className="main-shell flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top bar */}
-        {!ownsShell && <header className="app-topbar sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border/50 bg-background/95 px-3 backdrop-blur">
+        {!ownsShell && <header
+          className="app-topbar sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border/50 bg-background/95 px-3 backdrop-blur"
+          style={isMobile ? {
+            height: 'calc(3rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))',
+            paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
+            paddingLeft: 'max(12px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)))',
+            paddingRight: 'max(12px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))',
+          } : undefined}
+        >
           {isMobile && <button aria-label={isRTL ? 'فتح القائمة' : 'Open menu'} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><Menu className="h-4 w-4" /></button>}
           <span className="text-sm font-semibold truncate">{displayName ?? 'Customer'}</span>
           <div className="flex-1" />
@@ -147,7 +164,7 @@ export function CustomerLayout() {
             the chat route, the message composer). */}
         <main
           className={cn('flex-1 min-h-0', isChatRoute ? 'overflow-hidden' : 'overflow-y-auto')}
-          style={ownsShell ? { background: 'var(--th-page, #f1f8f5)' } : isMobile ? { paddingBottom: 'calc(56px + env(safe-area-inset-bottom, 0px))' } : undefined}
+          style={ownsShell ? { background: 'var(--th-page, #f1f8f5)' } : isMobile ? { paddingBottom: 'calc(56px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))' } : undefined}
         >
           {isChatRoute ? (
             <div className="flex h-full min-h-0 flex-col overflow-hidden"><Outlet /></div>
@@ -178,7 +195,12 @@ export function CustomerLayout() {
           <nav
             aria-label={isRTL ? 'التنقل الرئيسي' : 'Main navigation'}
             className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-stretch border-t border-border/50 bg-background/95 backdrop-blur"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+            style={{
+              height: 'calc(3.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))',
+              paddingBottom: 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))',
+              paddingLeft: 'var(--safe-area-inset-left, env(safe-area-inset-left, 0px))',
+              paddingRight: 'var(--safe-area-inset-right, env(safe-area-inset-right, 0px))',
+            }}
           >
             {PRIMARY_NAV.map(item => {
               const active = isActive(item.path);

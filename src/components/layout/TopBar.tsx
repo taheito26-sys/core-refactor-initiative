@@ -90,9 +90,9 @@ export function TopBar({ isMobile = false, loansReference = false, onMenuClick }
       ref={headerRef}
       className={cn('app-topbar sticky top-0 z-20 flex items-center bg-background/95 backdrop-blur-sm', isMobile ? 'flex-nowrap gap-[2px] px-1 py-1' : 'gap-1 md:gap-2 px-2 md:px-3 py-1.5', 'border-b border-border')}
       style={isMobile ? {
-        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 5px)',
-        paddingLeft: 'max(4px, env(safe-area-inset-left, 0px))',
-        paddingRight: 'max(4px, env(safe-area-inset-right, 0px))',
+        paddingTop: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 5px)',
+        paddingLeft: 'max(4px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)))',
+        paddingRight: 'max(4px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))',
       } : undefined}
     >
       <div ref={rowRef} className={isMobile ? 'flex w-max shrink-0 flex-nowrap items-center gap-[2px]' : 'contents'} style={isMobile ? { zoom: fit } : undefined}>

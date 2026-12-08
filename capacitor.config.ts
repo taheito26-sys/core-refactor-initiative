@@ -40,6 +40,11 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     captureInput: true,
+    // Android 15+ forces edge-to-edge for targetSdk 35+. Keep the WebView
+    // inside the system bars on those devices so the app does not depend on
+    // env(safe-area-inset-*) support in older Android WebViews. Android 14
+    // and below already inset the WebView, so this is a no-op there.
+    adjustMarginsForEdgeToEdge: "auto",
   },
 };
 
