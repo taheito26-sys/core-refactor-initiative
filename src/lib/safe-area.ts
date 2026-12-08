@@ -20,3 +20,11 @@ export const mobileSheetMaxHeight = (visualViewportHeight: number | null) =>
   visualViewportHeight
     ? `min(${MOBILE_SHEET_MAX_HEIGHT}, calc(${visualViewportHeight}px - 24px - ${safeAreaInset('top')} - ${safeAreaInset('bottom')}))`
     : MOBILE_SHEET_MAX_HEIGHT;
+
+/**
+ * How much of the layout viewport the keyboard (and any visual-viewport pan)
+ * covers. Fixed bottom sheets are positioned against the layout viewport, so
+ * they need this offset as well as the reduced max height.
+ */
+export const keyboardInset = (layoutHeight: number, visualHeight: number, visualOffsetTop = 0) =>
+  Math.max(0, layoutHeight - visualHeight - visualOffsetTop);

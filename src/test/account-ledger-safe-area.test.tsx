@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import type { CashAccount, CashLedgerEntry } from '@/lib/tracker-helpers';
-import { MOBILE_MODAL_PADDING, MOBILE_SHEET_MAX_HEIGHT, MOBILE_SHEET_PADDING } from '@/lib/safe-area';
+import { keyboardInset, MOBILE_MODAL_PADDING, MOBILE_SHEET_MAX_HEIGHT, MOBILE_SHEET_PADDING, mobileSheetMaxHeight } from '@/lib/safe-area';
 
 vi.mock('@/lib/i18n', () => ({
   useT: () => {
@@ -43,6 +43,14 @@ describe('AccountLedgerModal safe-area geometry', () => {
     expect(MOBILE_SHEET_MAX_HEIGHT).toContain('100dvh');
     expect(MOBILE_SHEET_MAX_HEIGHT).toContain('--safe-area-inset-top');
     expect(MOBILE_SHEET_MAX_HEIGHT).toContain('--safe-area-inset-bottom');
+  });
+
+  it('moves a fixed sheet above the keyboard and caps its height', () => {
+    expect(keyboardInset(844, 544)).toBe(300);
+    expect(keyboardInset(844, 544, 50)).toBe(250);
+    expect(keyboardInset(544, 544)).toBe(0);
+    expect(mobileSheetMaxHeight(544)).toContain('min(');
+    expect(mobileSheetMaxHeight(544)).toContain('calc(544px - 24px');
   });
 
   it('renders the mobile ledger with the shared sheet geometry', () => {

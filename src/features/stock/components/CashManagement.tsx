@@ -47,6 +47,7 @@ import { findMatchingClaimBatch, findPaymentBatch, findPaymentRowsByRef } from '
 import { PublicStatementReport, type PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { canonicalizeName } from '@/lib/text-normalize';
 import { MOBILE_MODAL_PADDING, MOBILE_SHEET_MAX_HEIGHT, MOBILE_SHEET_PADDING, mobileSheetMaxHeight, safeAreaInset } from '@/lib/safe-area';
+import { useMobileViewport } from '@/hooks/use-mobile-viewport';
 import { EXPENSE_CATEGORIES } from '@/lib/trading/expense-categories';
 import { ArrowLeftRight, Banknote, CheckCircle2, FileText, HandCoins, Landmark, ListChecks, Scale, Wallet } from 'lucide-react';
 import { OrdersV2Card, OrdersV2Kpis, OrdersV2Months, OrdersV2SearchBar, OrdersV2Tabs, type V2Kpi, type V2MenuItem } from '@/features/orders/v2/OrdersV2';
@@ -225,22 +226,7 @@ function AddAccountModal({ existingAccount, existingAccounts = [], currentBalanc
   const [allowNegative, setAllowNegative] = useState(!!existingAccount?.allowNegative);
   const [err, setErr] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!isMobile || typeof window === 'undefined') return;
-    const updateViewport = () => {
-      const vv = window.visualViewport;
-      setViewportHeight(vv ? vv.height : window.innerHeight);
-    };
-    updateViewport();
-    window.visualViewport?.addEventListener('resize', updateViewport);
-    window.addEventListener('resize', updateViewport);
-    return () => {
-      window.visualViewport?.removeEventListener('resize', updateViewport);
-      window.removeEventListener('resize', updateViewport);
-    };
-  }, [isMobile]);
+  const { height: viewportHeight, keyboardInset } = useMobileViewport(isMobile);
 
   const handleSave = async () => {
     if (submitting) return; // guard against double-click / rapid re-fire creating duplicates
@@ -305,7 +291,7 @@ function AddAccountModal({ existingAccount, existingAccounts = [], currentBalanc
   };
 
   return (
-    <div className="tracker-root" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
+    <div className="tracker-root" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: keyboardInset, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(4px)' }} />
       <div
         style={{
@@ -436,7 +422,7 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
   const [expenseCategory, setExpenseCategory] = useState('');
   const [err, setErr] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const { height: viewportHeight, keyboardInset } = useMobileViewport(isMobile);
   const [showBanknotes, setShowBanknotes] = useState(false);
   const [banknoteCounts, setBanknoteCounts] = useState<Record<number, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -482,21 +468,6 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
     deposit: 'in', withdrawal: 'out', funding: 'in', proceeds: 'in', settlement: 'out'
   };
 
-  useEffect(() => {
-    if (!isMobile || typeof window === 'undefined') return;
-    const updateViewport = () => {
-      const vv = window.visualViewport;
-      setViewportHeight(vv ? vv.height : window.innerHeight);
-    };
-    updateViewport();
-    window.visualViewport?.addEventListener('resize', updateViewport);
-    window.addEventListener('resize', updateViewport);
-    return () => {
-      window.visualViewport?.removeEventListener('resize', updateViewport);
-      window.removeEventListener('resize', updateViewport);
-    };
-  }, [isMobile]);
-
   const handle = () => {
     if (submitting) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -532,7 +503,7 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
   };
 
   return (
-    <div className="tracker-root" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
+    <div className="tracker-root" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: keyboardInset, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(4px)' }} />
       <div style={{ position: 'relative', zIndex: 1, background: 'var(--panel2)', border: '1px solid var(--line)', borderRadius: isMobile ? 14 : 12, padding: isMobile ? MOBILE_SHEET_PADDING : '22px 24px', width: '100%', maxWidth: 400, boxShadow: '0 20px 60px rgba(0,0,0,.5)', maxHeight: isMobile ? mobileSheetMaxHeight(viewportHeight) : '88vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -668,27 +639,12 @@ function TransferModal({ accounts, balances, defaultFromId, onSave, onClose, isM
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const { height: viewportHeight, keyboardInset } = useMobileViewport(isMobile);
 
   const fromAcc = active.find(a => a.id === fromId);
   const toAcc = active.find(a => a.id === toId);
   const fromBal = balances.get(fromId) || 0;
   const amtNum = num(amount, 0);
-
-  useEffect(() => {
-    if (!isMobile || typeof window === 'undefined') return;
-    const updateViewport = () => {
-      const vv = window.visualViewport;
-      setViewportHeight(vv ? vv.height : window.innerHeight);
-    };
-    updateViewport();
-    window.visualViewport?.addEventListener('resize', updateViewport);
-    window.addEventListener('resize', updateViewport);
-    return () => {
-      window.visualViewport?.removeEventListener('resize', updateViewport);
-      window.removeEventListener('resize', updateViewport);
-    };
-  }, [isMobile]);
 
   const handle = () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -736,7 +692,7 @@ function TransferModal({ accounts, balances, defaultFromId, onSave, onClose, isM
   };
 
   return (
-    <div className="tracker-root" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
+    <div className="tracker-root" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: keyboardInset, zIndex: 9999, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? MOBILE_MODAL_PADDING : 0 }} onClick={onClose}>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(4px)' }} />
       <div style={{ position: 'relative', zIndex: 1, background: 'var(--panel2)', border: '1px solid var(--line)', borderRadius: isMobile ? 14 : 12, padding: isMobile ? MOBILE_SHEET_PADDING : '22px 24px', width: '100%', maxWidth: 420, boxShadow: '0 20px 60px rgba(0,0,0,.5)', maxHeight: isMobile ? mobileSheetMaxHeight(viewportHeight) : '88vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
