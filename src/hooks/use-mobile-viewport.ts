@@ -25,13 +25,13 @@ export function useMobileViewport(enabled: boolean): MobileViewport {
     const vv = window.visualViewport;
     const update = () => {
       if (!vv) {
-        setViewport({ height: window.innerHeight, keyboardInset: 0 });
+        const height = window.innerHeight;
+        setViewport(prev => prev.height === height && prev.keyboardInset === 0 ? prev : { height, keyboardInset: 0 });
         return;
       }
-      setViewport({
-        height: vv.height,
-        keyboardInset: keyboardInset(window.innerHeight, vv.height, vv.offsetTop),
-      });
+      const height = vv.height;
+      const inset = keyboardInset(window.innerHeight, vv.height, vv.offsetTop);
+      setViewport(prev => prev.height === height && prev.keyboardInset === inset ? prev : { height, keyboardInset: inset });
     };
 
     update();
