@@ -6,7 +6,7 @@
 // kept so the details view can always show exactly what the bank sent.
 
 import { canonicalCurrency, extractLast4, normalizeDigits, parseBalanceSms, senderLabel, type RawSms } from './parser';
-import { smsLinkKey } from './links';
+import { normalizeSender, smsLinkKey } from './links';
 
 export type TxDirection = 'in' | 'out' | 'unknown';
 export type TxChannel = 'transfer' | 'card' | 'cash' | 'other';
@@ -158,7 +158,15 @@ export function txTitle(t: Pick<BankTransaction, 'counterparty' | 'channel' | 'd
 
 export const txAccountKey = (t: Pick<BankTransaction, 'sender' | 'currency'>): string => smsLinkKey(t);
 
-const transactionKey = (t: Pick<BankTransaction, 'sender' | 'timestamp' | 'body'>): string => `${t.sender}|${t.timestamp}|${t.body}`;
+// Android can hand the same bank SMS to the app more than once, with a
+// slightly different sender label or a few milliseconds between copies.
+// Normalize those fields and group by minute so one bank movement is shown
+// once, while two genuinely separate movements still stay separate.
+const transactionKey = (t: Pick<BankTransaction, 'sender' | 'timestamp' | 'body'>): string => [
+  normalizeSender(t.sender),
+  Math.floor(t.timestamp / 60000),
+  t.body.replace(/\s+/g, ' ').trim(),
+].join('|');
 
 /** Newest first, each message once. */
 export function mergeTransactions(existing: BankTransaction[], incoming: BankTransaction[], max = 3000): BankTransaction[] {

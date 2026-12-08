@@ -118,6 +118,17 @@ describe('mergeTransactions', () => {
     expect(merged.map((t) => t.amount)).toEqual([30, 20, 10]);
   });
 
+  it('collapses duplicate SMS copies with sender-label or millisecond differences', () => {
+    const body = 'Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 6000 Sender : ZAICHUN LIN Available balance is QAR 54834.87.';
+    const first = parseTransactionSms(sms(body, 60000, 'DukhanBank'))!;
+    const duplicate = parseTransactionSms(sms(body, 60300, 'Dukhan Bank'))!;
+    const later = parseTransactionSms(sms(body, 120000, 'DukhanBank'))!;
+
+    const merged = mergeTransactions([first], [duplicate, later]);
+    expect(merged).toHaveLength(2);
+    expect(merged.map((t) => t.timestamp)).toEqual([120000, 60000]);
+  });
+
   it('reparses cached SMS bodies to update old sender names without combining rows', () => {
     const old = parseTransactionSms(sms('Account PSV079 is credited with a FAWRAN transfer. Amount : QAR 6000 Sender : ZAICHUN LIN Available balance is QAR 54834.87.', 2000, 'DukhanBank'))!;
     const cached = [{ ...old, counterparty: '' }];
