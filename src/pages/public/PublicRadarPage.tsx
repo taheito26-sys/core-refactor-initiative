@@ -395,6 +395,7 @@ function RadarNav({
   lang,
   onToggleLang,
   L,
+  embedded = false,
 }: {
   scanTime: string;
   stale: boolean;
@@ -403,16 +404,27 @@ function RadarNav({
   lang: 'en' | 'ar';
   onToggleLang: () => void;
   L: (en: string, ar: string) => string;
+  embedded?: boolean;
 }) {
   return (
-    <header className="rr-nav">
-      <Link to="/radar" className="rr-brand">
-        <span className="rr-brand-mark"><Radar size={21} /></span>
-        <span>
-          <b>Raseed <em>Radar</em></b>
-          <small>{L('Qatar P2P market intelligence', 'ذكاء سوق P2P القطري')}</small>
-        </span>
-      </Link>
+    <header className={`rr-nav ${embedded ? 'is-embedded' : ''}`}>
+      {embedded ? (
+        <div className="rr-brand rr-brand-static">
+          <span className="rr-brand-mark"><Radar size={21} /></span>
+          <span>
+            <b>Raseed <em>Radar</em></b>
+            <small>{L('Qatar P2P market intelligence', 'ذكاء سوق P2P القطري')}</small>
+          </span>
+        </div>
+      ) : (
+        <Link to="/radar" className="rr-brand">
+          <span className="rr-brand-mark"><Radar size={21} /></span>
+          <span>
+            <b>Raseed <em>Radar</em></b>
+            <small>{L('Qatar P2P market intelligence', 'ذكاء سوق P2P القطري')}</small>
+          </span>
+        </Link>
+      )}
       <div className="rr-nav-right">
         <span className="rr-market-pill">QATAR · USDT/QAR</span>
         <span className={`rr-live ${stale ? 'is-stale' : ''}`}><span /> {stale ? L('STALE', 'قديم') : L('LIVE', 'مباشر')}</span>
@@ -423,13 +435,13 @@ function RadarNav({
         <button type="button" className="rr-refresh" onClick={onRefresh} disabled={refreshing} aria-label={L('Refresh data', 'تحديث البيانات')}>
           <RefreshCw size={15} className={refreshing ? 'rr-spin' : ''} />
         </button>
-        <Link to="/login" className="rr-app-link">{L('Open app', 'افتح التطبيق')} <ArrowUpRight size={14} /></Link>
+        {!embedded && <Link to="/login" className="rr-app-link">{L('Open app', 'افتح التطبيق')} <ArrowUpRight size={14} /></Link>}
       </div>
     </header>
   );
 }
 
-export default function PublicRadarPage() {
+export default function PublicRadarPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [lang, setLang] = useState<'en' | 'ar'>(() => {
     try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch { return 'ar'; }
   });
@@ -446,6 +458,7 @@ export default function PublicRadarPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
+    if (embedded) return;
     document.title = L('Raseed Radar — Qatar P2P Market Intelligence', 'رصيد رادار — ذكاء سوق P2P القطري');
     const description = document.querySelector('meta[name="description"]');
     if (description) {
@@ -455,7 +468,7 @@ export default function PublicRadarPage() {
       ));
     }
     try { localStorage.setItem(LANG_KEY, lang); } catch { /* private mode */ }
-  }, [lang]);
+  }, [lang, embedded]);
 
   const cost = useMemo(() => {
     try {
@@ -573,9 +586,9 @@ export default function PublicRadarPage() {
 
   if (loading && !scan) {
     return (
-      <div className="pm-page rr-page">
+      <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`}>
         <div className="rr-shell">
-          <RadarNav scanTime="—" stale={false} refreshing={false} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} />
+          <RadarNav scanTime="—" stale={false} refreshing={false} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
           <div className="rr-loading">
             <Radar size={28} className="rr-spin-slow" />
             <b>{L('Reading the Qatar P2P book…', 'جارٍ قراءة سوق P2P القطري…')}</b>
@@ -588,9 +601,9 @@ export default function PublicRadarPage() {
 
   if (!scan || !intel || !recommendation) {
     return (
-      <div className="pm-page rr-page">
+      <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`}>
         <div className="rr-shell">
-          <RadarNav scanTime={scanTime} stale={false} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} />
+          <RadarNav scanTime={scanTime} stale={false} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
           <div className="rr-empty">
             <span className="rr-empty-icon"><Radar size={30} /></span>
             <span className="rr-eyebrow">{L('QATAR P2P MARKET INTELLIGENCE', 'ذكاء سوق P2P القطري')}</span>
@@ -624,9 +637,9 @@ export default function PublicRadarPage() {
   const ActionIcon = recommendation.action === 'raise' ? TrendingUp : recommendation.action === 'lower' ? TrendingDown : Target;
 
   return (
-    <div className="pm-page rr-page" dir={isRTL ? 'rtl' : 'ltr'}>
+    <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`} dir={isRTL ? 'rtl' : 'ltr'}>
       <div className="rr-shell">
-        <RadarNav scanTime={scanTime} stale={stale} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} />
+        <RadarNav scanTime={scanTime} stale={stale} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
 
         <main>
           <section className="rr-hero">
@@ -869,7 +882,7 @@ export default function PublicRadarPage() {
         <footer className="rr-footer">
           <span><Radar size={14} /> Raseed Radar · {L('Qatar P2P market intelligence', 'ذكاء سوق P2P القطري')}</span>
           <span>{L('Public Binance P2P data. Not financial advice. Est. sold is visible stock drain, not Binance’s private sold count.', 'بيانات Binance P2P عامة. ليست نصيحة مالية. المبيع التقديري هو نقص المخزون الظاهر وليس عدد المبيعات الخاص في Binance.')}</span>
-          <Link to="/login">{L('Open trader app', 'افتح تطبيق التاجر')} <ExternalLink size={12} /></Link>
+          {!embedded && <Link to="/login">{L('Open trader app', 'افتح تطبيق التاجر')} <ExternalLink size={12} /></Link>}
         </footer>
       </div>
 

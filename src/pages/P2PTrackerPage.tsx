@@ -25,7 +25,7 @@ import { DeepScanResults } from '@/features/p2p/components/DeepScanResults';
 import { computeDailySummaries } from '@/features/p2p/utils/converters';
 import { supabase } from '@/integrations/supabase/client';
 import { MerchantWatchCard } from '@/features/p2p/merchant-watch/MerchantWatchCard';
-import { MarketRadarCard } from '@/features/p2p/market-radar/MarketRadarCard';
+import PublicRadarPage from '@/pages/public/PublicRadarPage';
 
 export default function P2PTrackerPage() {
   const t = useT();
@@ -275,7 +275,7 @@ export default function P2PTrackerPage() {
       {error && <div role="alert" className="pm-panel text-destructive">{t('pmLoadError')} <button type="button" onClick={refresh}>{t('p2pRefresh')}</button></div>}
       {loading ? <div className="pm-panel pm-empty" role="status"><Loader2 className="animate-spin" />{t('loading')}</div> : hasNoData ? <div className="pm-panel pm-empty"><RefreshCw size={24} /><h2>{t('p2pCollectingData').replace('{market}', marketLabel)}</h2><p>{t('p2pSyncHint')}</p></div> : snapshot && <>
         <MarketOverview snapshot={snapshot} history={history} market={currentMarket} fetchedAt={latestFetchedAt} refreshing={loading} refresh={refresh} side={side} />
-        {market === 'qatar' && <MarketRadarCard market="qatar" />}
+        {market === 'qatar' && <PublicRadarPage embedded />}
         <section ref={scanRef} className="pm-panel pm-deep-scan" aria-label={t('pmDeepScan')}>
           <div className="pm-scan-title"><span className="pm-scan-icon"><ScanLine size={21} /></span><div><h2>{t('pmDeepScan')}</h2><p>{t('pmScanSubtitle')}</p></div></div>
           <label className="pm-scan-amount" htmlFor="pm-scan-amount">{t('pmWantBuy')}<span className="pm-scan-input"><input id="pm-scan-amount" aria-label={t('pmWantBuy')} type="number" min="0" step="any" value={scanAmount} onChange={event => setScanAmount(event.target.value)} aria-invalid={Boolean(scanError)} /><span>USDT</span></span></label>

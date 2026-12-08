@@ -24,6 +24,24 @@
   padding: 18px clamp(14px, 3vw, 38px) 36px;
 }
 
+/* In-app mode: same dashboard, without the public page chrome. */
+.rr-page.is-embedded {
+  min-height: 0;
+  padding: 0 !important;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+  background: transparent;
+}
+.rr-page.is-embedded .rr-shell { width: 100%; padding: 0; }
+.rr-page.is-embedded .rr-nav { padding: 0 0 14px; border-bottom: 0; }
+.rr-page.is-embedded .rr-nav-right { width: auto; flex: 1; }
+.rr-brand-static { cursor: default; }
+.rr-page.is-embedded .rr-hero { padding: 18px 0 18px; }
+.rr-page.is-embedded .rr-hero h1 { font-size: clamp(34px, 4.2vw, 58px); letter-spacing: -2px; }
+.rr-page.is-embedded .rr-loading,
+.rr-page.is-embedded .rr-empty { min-height: 32vh; }
+
 .rr-buy { color: var(--rr-green) !important; }
 .rr-sell { color: var(--rr-red) !important; }
 .rr-up { color: var(--rr-green) !important; }
