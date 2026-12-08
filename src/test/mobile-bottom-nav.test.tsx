@@ -32,6 +32,19 @@ describe('merchant mobile bottom navigation', () => {
     expect(items.at(-2)?.getAttribute('href')).toBe('/chat');
   });
 
+  it('keeps the standard tabs on the P2P page', () => {
+    render(<MemoryRouter initialEntries={['/trading/p2p']}><MobileBottomNav onMoreClick={() => {}} /></MemoryRouter>);
+    const links = [...document.body.querySelectorAll('nav.mobile-bottom-nav a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/dashboard',
+      '/trading/orders',
+      '/trading/stock',
+      '/trading/cash',
+      '/chat',
+    ]);
+    expect(document.body.querySelector('nav.pm-bottom-nav')).toBeNull();
+  });
+
   it('badges Messages with the total unread count', () => {
     act(() => { useChatStore.setState({ unreadCounts: { a: 2, b: 3, c: 0 } }); });
     render(<MemoryRouter><MobileBottomNav onMoreClick={() => {}} /></MemoryRouter>);

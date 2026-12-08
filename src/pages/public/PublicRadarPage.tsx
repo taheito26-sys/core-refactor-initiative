@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { computeFIFO, getWACOP, type TrackerState } from '@/lib/tracker-helpers';
 import { getCurrentTrackerState } from '@/lib/tracker-backup';
+import { useTheme } from '@/lib/theme-context';
 import {
   actionText,
   MerchantDrawer,
@@ -442,11 +443,20 @@ function RadarNav({
 }
 
 export default function PublicRadarPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const [lang, setLang] = useState<'en' | 'ar'>(() => {
+  const { settings, update } = useTheme();
+  const [publicLang, setPublicLang] = useState<'en' | 'ar'>(() => {
     try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch { return 'ar'; }
   });
+  const lang: 'en' | 'ar' = embedded ? (settings.language === 'en' ? 'en' : 'ar') : publicLang;
   const isRTL = lang === 'ar';
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
+  const toggleLang = () => {
+    if (embedded) {
+      update({ language: lang === 'ar' ? 'en' : 'ar' });
+      return;
+    }
+    setPublicLang((value) => (value === 'ar' ? 'en' : 'ar'));
+  };
   const { scan, offers, history, merchantDaily, loading, error, refresh } = useMarketRadar('qatar');
   const [targetRank, setTargetRank] = useState<TargetRank>(4);
   const [range, setRange] = useState<'24h' | '7d' | '30d'>('7d');
@@ -588,7 +598,7 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
     return (
       <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`}>
         <div className="rr-shell">
-          <RadarNav scanTime="—" stale={false} refreshing={false} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
+          <RadarNav scanTime="—" stale={false} refreshing={false} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={toggleLang} L={L} embedded={embedded} />
           <div className="rr-loading">
             <Radar size={28} className="rr-spin-slow" />
             <b>{L('Reading the Qatar P2P book…', 'جارٍ قراءة سوق P2P القطري…')}</b>
@@ -603,7 +613,7 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
     return (
       <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`}>
         <div className="rr-shell">
-          <RadarNav scanTime={scanTime} stale={false} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
+          <RadarNav scanTime={scanTime} stale={false} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={toggleLang} L={L} embedded={embedded} />
           <div className="rr-empty">
             <span className="rr-empty-icon"><Radar size={30} /></span>
             <span className="rr-eyebrow">{L('QATAR P2P MARKET INTELLIGENCE', 'ذكاء سوق P2P القطري')}</span>
@@ -639,7 +649,7 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
   return (
     <div className={`pm-page rr-page ${embedded ? 'is-embedded' : ''}`} dir={isRTL ? 'rtl' : 'ltr'}>
       <div className="rr-shell">
-        <RadarNav scanTime={scanTime} stale={stale} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={() => setLang((value) => value === 'ar' ? 'en' : 'ar')} L={L} embedded={embedded} />
+        <RadarNav scanTime={scanTime} stale={stale} refreshing={refreshing} onRefresh={() => void refreshNow()} lang={lang} onToggleLang={toggleLang} L={L} embedded={embedded} />
 
         <main>
           <section className="rr-hero">
