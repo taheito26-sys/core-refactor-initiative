@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { NoteEditor, type NoteEditorTarget } from './NoteEditor';
+import { OverallNoteSheet } from './OverallNoteSheet';
 import '../notes.css';
 
 interface MerchantNotebookProps {
@@ -73,6 +74,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [monthDirty, setMonthDirty] = useState(false);
   const [monthJustSaved, setMonthJustSaved] = useState(false);
   const [monthComposing, setMonthComposing] = useState(false);
+  const [overallOpen, setOverallOpen] = useState(false);
   const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
   const monthTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -91,8 +93,6 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     new Intl.DateTimeFormat(intlLocale, { month: 'long', year: 'numeric' }).format(monthDate(key));
   const formatFullDay = (key: string) =>
     new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dayDate(key));
-  const formatWeekday = (key: string) =>
-    new Intl.DateTimeFormat(intlLocale, { weekday: 'short' }).format(dayDate(key));
   const monthLabel = formatMonth(month);
   const relativeEdited = (ts: number) => formatDistanceToNow(new Date(ts), { addSuffix: true, locale });
 
@@ -142,6 +142,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     setMonthDirty(false);
     setMonthJustSaved(false);
     setMonthComposing(false);
+    setOverallOpen(false);
     // Only reset the draft when the visible month changes; autosave updates
     // monthNote while the user is typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,6 +208,11 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
       initialBody: note?.body ?? '',
       dateLabel: formatFullDay(day),
     });
+  };
+
+  const openDayFromOverall = (day: string) => {
+    setOverallOpen(false);
+    openDay(day);
   };
 
   const openMonthFromSearch = (monthToOpen: string) => {
@@ -484,83 +490,56 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
                   </div>
                 </section>
 
-                <section className="notes-day-section notes-overall-section">
-                  <div className="notes-section-head notes-overall-head">
-                    <div>
-                      <span className="notes-kicker">{t('noteOverallKicker')}</span>
-                      <h2>{t('noteOverallTitle')}</h2>
-                      <p className="notes-overall-subtitle">
-                        {month === currentMonth ? t('noteOverallSubtitleToday') : t('noteOverallSubtitleMonth')}
-                      </p>
+                <section className="notes-month-card notes-overall-card">
+                  <div className="notes-month-head">
+                    <div className="notes-month-title">
+                      <span className="notes-card-icon"><NotebookPen /></span>
+                      <div>
+                        <span className="notes-kicker">{t('noteOverallKicker')}</span>
+                        <h2>{t('noteOverallTitle')}</h2>
+                      </div>
                     </div>
                     <span className="notes-section-count">{overallNotedCount} / {overallDays.length} {t('noteDays')}</span>
                   </div>
-
-                  {overallDays.length === 0 ? (
-                    <div className="notes-empty notes-empty--small">
-                      <div className="notes-empty-icon"><NotebookPen /></div>
-                      <h3>{t('noteOverallFuture')}</h3>
-                    </div>
-                  ) : (
-                    <div className="notes-overall-note">
-                      <div className="notes-overall-paper-head">
-                        <strong>{monthLabel}</strong>
-                        <span>{t('noteOverallTitle')}</span>
-                      </div>
-                      <div className="notes-overall-list">
-                        {overallDays.map(({ day, note }) => (
-                          <article
-                            key={day}
-                            className={cn(
-                              'notes-day-card',
-                              'notes-overall-row',
-                              !note && 'is-empty',
-                              day === todayKey && 'is-today',
-                            )}
-                          >
-                            <button
-                              type="button"
-                              className="notes-day-main"
-                              onClick={() => openDay(day)}
-                              aria-label={formatFullDay(day)}
-                            >
-                              <span className="notes-day-date">
-                                <strong>{Number(day.slice(-2))}</strong>
-                                <span>{formatWeekday(day)}</span>
-                              </span>
-                              <span className="notes-day-content">
-                                <span className="notes-day-title-row">
-                                  <span className="notes-day-title">{formatFullDay(day)}</span>
-                                  {note ? (
-                                    <span className="notes-day-edited">{t('noteEdited')} {relativeEdited(note.updatedAt)}</span>
-                                  ) : day === todayKey ? (
-                                    <span className="notes-overall-today">{t('noteToday')}</span>
-                                  ) : null}
-                                </span>
-                                <span className="notes-day-body">
-                                  {note?.body || t('noteOverallEmptyDay')}
-                                </span>
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              className="notes-day-edit"
-                              onClick={() => openDay(day)}
-                              aria-label={t('noteOpenDay')}
-                            >
-                              {note ? <Pencil /> : <Plus />}
-                            </button>
-                          </article>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <p className="notes-month-hint">
+                    {month === currentMonth ? t('noteOverallSubtitleToday') : t('noteOverallSubtitleMonth')}
+                  </p>
+                  <button
+                    type="button"
+                    className="notes-overall-pen"
+                    onClick={() => setOverallOpen(true)}
+                    aria-label={t('noteOverallOpen')}
+                  >
+                    <span className="notes-overall-pen-icon"><Pencil /></span>
+                    <span className="notes-overall-pen-copy">
+                      <strong>{monthLabel}</strong>
+                      <small>{t('noteOverallTitle')}</small>
+                    </span>
+                    <span className="notes-overall-pen-action">{t('noteOverallOpen')}</span>
+                  </button>
                 </section>
               </>
             )}
           </main>
         </div>
       </div>
+
+      <OverallNoteSheet
+        open={overallOpen}
+        monthLabel={monthLabel}
+        entries={overallDays
+          .filter(({ note }) => Boolean(note?.body))
+          .map(({ day, note }) => ({
+            day,
+            label: formatFullDay(day),
+            body: note?.body ?? '',
+            isToday: day === todayKey,
+          }))}
+        notedCount={overallNotedCount}
+        totalDays={overallDays.length}
+        onOpenDay={openDayFromOverall}
+        onClose={() => setOverallOpen(false)}
+      />
 
       <NoteEditor
         target={editor}

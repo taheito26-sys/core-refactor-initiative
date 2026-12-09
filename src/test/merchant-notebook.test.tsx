@@ -77,7 +77,7 @@ describe('MerchantNotebook', () => {
     exportMocks.pdf.mockReset().mockResolvedValue(undefined);
   });
 
-  it('shows the selected month, its month note, and only that month\'s day notes', () => {
+  it('shows the selected month and its month note without mixing other months', () => {
     render(
       <MerchantNotebook
         notes={notes}
@@ -88,8 +88,8 @@ describe('MerchantNotebook', () => {
     );
 
     expect(screen.getByDisplayValue('December plan')).toBeInTheDocument();
-    expect(screen.getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
-    expect(screen.getByText('Follow up with Ali')).toBeInTheDocument();
+    expect(screen.getByText('2 / 9 noteDays')).toBeInTheDocument();
+    expect(screen.queryByText('Sent Mohamed 20,000 USDT at 3.77')).not.toBeInTheDocument();
     expect(screen.queryByText('November note')).not.toBeInTheDocument();
   });
 
@@ -283,7 +283,7 @@ describe('MerchantNotebook', () => {
     expect(trigger).toHaveAttribute('title', 'noteExportEmpty');
   });
 
-  it('builds one overall note from the 1st through today, day by day', () => {
+  it('opens the overall month as one note from the 1st through today', async () => {
     const { container } = render(
       <MerchantNotebook
         notes={notes}
@@ -293,19 +293,24 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    const overall = container.querySelector('.notes-overall-section');
-    expect(overall).not.toBeNull();
-    expect(within(overall as HTMLElement).getAllByText('noteOverallTitle')).toHaveLength(2);
-    expect(within(overall as HTMLElement).getByText('2 / 9 noteDays')).toBeInTheDocument();
-    expect(within(overall as HTMLElement).getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
-    expect(within(overall as HTMLElement).getByText('Follow up with Ali')).toBeInTheDocument();
-    expect(within(overall as HTMLElement).getByText(/December 1, 2026/)).toBeInTheDocument();
-    expect(within(overall as HTMLElement).getAllByText('noteOverallEmptyDay')).toHaveLength(7);
-    expect(within(overall as HTMLElement).queryByText(/December 10, 2026/)).not.toBeInTheDocument();
+    expect(container.querySelector('.notes-overall-section')).toBeNull();
+    expect(container.querySelector('.notes-overall-row')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('noteOverallTitle')).toBeInTheDocument();
+    expect(within(overall).getByText('2 / 9 noteDays')).toBeInTheDocument();
+    expect(within(overall).getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
+    expect(within(overall).getByText('Follow up with Ali')).toBeInTheDocument();
+    expect(within(overall).getByText(/December 8, 2026/)).toBeInTheDocument();
+    expect(within(overall).getByText(/December 9, 2026/)).toBeInTheDocument();
+    expect(within(overall).queryByText(/December 1, 2026/)).not.toBeInTheDocument();
+    expect(within(overall).queryByText('noteOverallEmptyDay')).not.toBeInTheDocument();
+    expect(within(overall).queryByText(/December 10, 2026/)).not.toBeInTheDocument();
   });
 
-  it('opens an empty day from the overall note so it can be filled in', async () => {
-    const { container } = render(
+  it('opens a day with a note from the overall note so it can be edited', async () => {
+    render(
       <MerchantNotebook
         notes={notes}
         onSave={vi.fn()}
@@ -314,15 +319,15 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    const overall = container.querySelector('.notes-overall-section') as HTMLElement;
-    fireEvent.click(within(overall).getByRole('button', { name: 'Tuesday, December 1, 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    fireEvent.click(within(overall).getByRole('button', { name: /noteOpenDay.*December 9, 2026/ }));
 
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('notePlaceholderDay')).toHaveValue('');
+    expect(await screen.findByPlaceholderText('notePlaceholderDay')).toHaveValue('Follow up with Ali');
   });
 
-  it('shows the full month in the overall note when viewing a past month', () => {
-    const { container } = render(
+  it('shows the full month in the overall note when viewing a past month', async () => {
+    render(
       <MerchantNotebook
         notes={notes}
         onSave={vi.fn()}
@@ -332,15 +337,16 @@ describe('MerchantNotebook', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'notePrevMonth' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
 
-    const overall = container.querySelector('.notes-overall-section') as HTMLElement;
+    const overall = await screen.findByRole('dialog');
     expect(within(overall).getByText('1 / 30 noteDays')).toBeInTheDocument();
     expect(within(overall).getByText('November note')).toBeInTheDocument();
-    expect(within(overall).getAllByText('noteOverallEmptyDay')).toHaveLength(29);
+    expect(within(overall).queryByText('noteOverallEmptyDay')).not.toBeInTheDocument();
     expect(within(overall).queryByText('Follow up with Ali')).not.toBeInTheDocument();
   });
 
-  it('shows a clear empty state for a future month', () => {
+  it('shows a clear empty state for a future month', async () => {
     render(
       <MerchantNotebook
         notes={notes}
@@ -351,9 +357,26 @@ describe('MerchantNotebook', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'noteNextMonth' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
 
-    expect(screen.getByText('noteOverallFuture')).toBeInTheDocument();
-    expect(screen.getByText('0 / 0 noteDays')).toBeInTheDocument();
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('noteOverallFuture')).toBeInTheDocument();
+    expect(within(overall).queryByText('noteOverallEmptyDay')).not.toBeInTheDocument();
+  });
+
+  it('shows a clear empty note when the current month has no daily notes', async () => {
+    render(
+      <MerchantNotebook
+        notes={[]}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('noteOverallEmptyMonth')).toBeInTheDocument();
   });
 });
 
