@@ -71,126 +71,72 @@ const notes: MerchantNote[] = [
   },
 ];
 
-const today = new Date(2026, 11, 9, 12);
-
-function renderNotebook(overrides: Partial<Parameters<typeof MerchantNotebook>[0]> = {}) {
-  return render(
-    <MerchantNotebook
-      notes={notes}
-      onSave={vi.fn()}
-      onDelete={vi.fn()}
-      today={today}
-      {...overrides}
-    />,
-  );
-}
-
-describe('MerchantNotebook journal', () => {
+describe('MerchantNotebook', () => {
   beforeEach(() => {
     exportMocks.markdown.mockReset();
     exportMocks.pdf.mockReset().mockResolvedValue(undefined);
   });
 
-  it('renders the journal header, month stats, calendar dots and day timeline', () => {
-    const { container } = renderNotebook();
+  it('shows the selected month and its month note without mixing other months', () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    expect(screen.getByText('notebookTitle')).toBeInTheDocument();
-    expect(screen.getByText('notebookSubtitle')).toBeInTheDocument();
-    expect(screen.getByText('December 2026')).toBeInTheDocument();
-
-    const stats = container.querySelectorAll('.journal-stat');
-    expect(stats).toHaveLength(4);
-    expect(within(stats[0] as HTMLElement).getByText('2')).toBeInTheDocument();
-    expect(within(stats[0] as HTMLElement).getByText('journalNotes')).toBeInTheDocument();
-    expect(within(stats[1] as HTMLElement).getByText('9')).toBeInTheDocument();
-    expect(within(stats[1] as HTMLElement).getByText('journalDays')).toBeInTheDocument();
-    expect(within(stats[2] as HTMLElement).getByText('22%')).toBeInTheDocument();
-    expect(within(stats[3] as HTMLElement).getByText('2')).toBeInTheDocument();
-
-    expect(container.querySelectorAll('.journal-calendar-dot')).toHaveLength(2);
-    expect(container.querySelectorAll('.journal-calendar-day.has-note')).toHaveLength(2);
-    expect(container.querySelectorAll('.journal-day')).toHaveLength(9);
-    expect(container.querySelectorAll('.journal-note:not(.journal-note--empty)')).toHaveLength(2);
+    expect(screen.getByDisplayValue('December plan')).toBeInTheDocument();
+    expect(screen.getByText('2 / 9 noteDays')).toBeInTheDocument();
+    expect(screen.queryByText('Sent Mohamed 20,000 USDT at 3.77')).not.toBeInTheDocument();
+    expect(screen.queryByText('November note')).not.toBeInTheDocument();
   });
 
-  it('opens and saves the month note from the journal toolbar', () => {
-    const onSave = vi.fn();
-    renderNotebook({ onSave });
+  it('opens today\'s note in the editor from the quick-capture action', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'noteMonthNote' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteAddToday' }));
 
-    const textarea = screen.getByDisplayValue('December plan') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'December plan, updated' } });
-    fireEvent.click(screen.getByRole('button', { name: 'noteSave' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Follow up with Ali')).toBeInTheDocument();
+  });
 
-    expect(onSave).toHaveBeenCalledWith({
-      kind: 'month',
-      period: '2026-12',
-      body: 'December plan, updated',
+  it('searches across months and filters the visible results', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('noteSearch'), { target: { value: 'Mohamed' } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
+      expect(screen.queryByText('Follow up with Ali')).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('December plan')).not.toBeInTheDocument();
     });
   });
 
-  it('opens a day note from the timeline and deletes it after confirmation', () => {
-    const onSave = vi.fn();
-    const onDelete = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderNotebook({ onSave, onDelete });
-
-    fireEvent.click(screen.getByText('Sent Mohamed 20,000 USDT at 3.77'));
-    expect(screen.getByDisplayValue('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
-
-    const textarea = screen.getByDisplayValue('Sent Mohamed 20,000 USDT at 3.77') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'Updated day note' } });
-    fireEvent.click(screen.getByRole('button', { name: 'noteSave' }));
-    expect(onSave).toHaveBeenCalledWith({
-      kind: 'day',
-      period: '2026-12-08',
-      body: 'Updated day note',
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'noteDelete' }));
-    expect(onDelete).toHaveBeenCalledWith('merchant-note:day:2026-12-08');
-    confirm.mockRestore();
-  });
-
-  it('searches across months and opens the matching day', () => {
-    const { container } = renderNotebook();
-
-    fireEvent.click(screen.getByRole('button', { name: 'noteSearch' }));
-    fireEvent.change(screen.getByPlaceholderText('noteSearch'), { target: { value: 'Mohamed' } });
-
-    expect(screen.getByText('noteSearchResults')).toBeInTheDocument();
-    expect(container.querySelectorAll('.journal-search-result')).toHaveLength(1);
-    expect(screen.getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Sent Mohamed 20,000 USDT at 3.77'));
-    expect(screen.getByDisplayValue('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText('noteSearch')).not.toBeInTheDocument();
-  });
-
-  it('sorts the timeline by newest first and notes first', () => {
-    const { container } = renderNotebook();
-
-    const sortTrigger = screen.getByRole('button', { name: 'journalSortNotes' });
-    sortTrigger.focus();
-    fireEvent.keyDown(sortTrigger, { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'journalNewestFirst' }));
-
-    const newestDays = container.querySelectorAll('.journal-day-date strong');
-    expect(newestDays[0]).toHaveTextContent('9');
-
-    sortTrigger.focus();
-    fireEvent.keyDown(sortTrigger, { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'journalNotesFirst' }));
-
-    const sortedRows = Array.from(container.querySelectorAll('.journal-day'));
-    expect(sortedRows[0]).toHaveClass('has-note');
-    expect(sortedRows[1]).toHaveClass('has-note');
-    expect(sortedRows[2]).not.toHaveClass('has-note');
-  });
-
-  it('exports the visible month as Markdown and PDF', async () => {
-    renderNotebook();
+  it('exports the visible month as Markdown and PDF from the footer menu', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
     const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
     trigger.focus();
@@ -217,20 +163,46 @@ describe('MerchantNotebook journal', () => {
     });
   });
 
-  it('disables export when the selected month has nothing to export', () => {
-    renderNotebook({ notes: [] });
+  it('exports an unsaved month draft and flushes it first', async () => {
+    const onSave = vi.fn();
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
+    fireEvent.change(screen.getByPlaceholderText('notePlaceholderMonth'), {
+      target: { value: 'December plan, updated' },
+    });
     const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
-    expect(trigger).toBeDisabled();
-    expect(trigger).toHaveAttribute('title', 'noteExportEmpty');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'noteExportMarkdown' }));
+
+    await waitFor(() => expect(exportMocks.markdown).toHaveBeenCalledTimes(1));
+    expect(exportMocks.markdown.mock.calls[0][0].monthBody).toBe('December plan, updated');
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'month',
+      period: '2026-12',
+      body: 'December plan, updated',
+    });
   });
 
   it('keeps the Arabic word the keyboard is still composing during a save re-render', async () => {
     const onSave = vi.fn();
-    const { rerender } = renderNotebook({ onSave });
+    const { rerender } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'noteMonthNote' }));
-    const textarea = screen.getByDisplayValue('December plan') as HTMLTextAreaElement;
+    const textarea = screen.getByPlaceholderText('notePlaceholderMonth') as HTMLTextAreaElement;
     fireEvent.compositionStart(textarea);
     // Android/Gboard keeps the unfinished word in the textarea DOM until the
     // composition ends; React state still holds the last committed text.
@@ -241,7 +213,7 @@ describe('MerchantNotebook journal', () => {
         notes={notes}
         onSave={onSave}
         onDelete={vi.fn()}
-        today={today}
+        today={new Date(2026, 11, 9, 12)}
       />,
     );
 
@@ -260,10 +232,17 @@ describe('MerchantNotebook journal', () => {
 
   it('keeps composing text in the day editor when autosave re-renders it', async () => {
     const onSave = vi.fn();
-    const { rerender } = renderNotebook({ onSave });
+    const { rerender } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    fireEvent.click(screen.getByText('Follow up with Ali'));
-    const textarea = screen.getByDisplayValue('Follow up with Ali') as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole('button', { name: 'noteAddToday' }));
+    const textarea = (await screen.findByDisplayValue('Follow up with Ali')) as HTMLTextAreaElement;
     fireEvent.compositionStart(textarea);
     textarea.value = 'Follow up with Ali جميعا';
 
@@ -272,7 +251,7 @@ describe('MerchantNotebook journal', () => {
         notes={notes}
         onSave={onSave}
         onDelete={vi.fn()}
-        today={today}
+        today={new Date(2026, 11, 9, 12)}
       />,
     );
 
@@ -289,30 +268,119 @@ describe('MerchantNotebook journal', () => {
     );
   });
 
-  it('inserts a quick voice note into today\'s day editor', () => {
-    renderNotebook();
+  it('disables export when the selected month has nothing to export', () => {
+    render(
+      <MerchantNotebook
+        notes={[]}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'journalVoiceNote' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'journalVoiceTitle' }), {
-      target: { value: 'Quick voice thought' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'journalInsertNote' }));
-
-    expect(document.querySelector('.note-editor-textarea')).toHaveValue('Follow up with Ali\n\nQuick voice thought');
+    const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute('title', 'noteExportEmpty');
   });
 
-  it('copies a day note from its action menu', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-    renderNotebook();
+  it('opens the overall month as one note from the 1st through today', async () => {
+    const { container } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
 
-    const row = screen.getByText('Follow up with Ali').closest('.journal-day') as HTMLElement;
-    const more = within(row).getByRole('button', { name: 'journalMore' });
-    more.focus();
-    fireEvent.keyDown(more, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'journalCopyNote' }));
+    expect(container.querySelector('.notes-overall-section')).toBeNull();
+    expect(container.querySelector('.notes-overall-row')).toBeNull();
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Follow up with Ali'));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('noteOverallTitle')).toBeInTheDocument();
+    expect(within(overall).getByText('2 / 9 noteDays')).toBeInTheDocument();
+    expect(within(overall).getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
+    expect(within(overall).getByText('Follow up with Ali')).toBeInTheDocument();
+    expect(within(overall).getByText(/December 1, 2026/)).toBeInTheDocument();
+    expect(within(overall).getByText(/December 8, 2026/)).toBeInTheDocument();
+    expect(within(overall).getByText(/December 9, 2026/)).toBeInTheDocument();
+    expect(within(overall).queryByText(/December 10, 2026/)).not.toBeInTheDocument();
+  });
+
+  it('opens an empty day from the paper note so it can be filled in', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    fireEvent.click(within(overall).getByRole('button', { name: /noteOpenDay.*December 1, 2026/ }));
+
+    expect(await screen.findByPlaceholderText('notePlaceholderDay')).toHaveValue('');
+
+    const dayEditor = screen.getByRole('dialog');
+    fireEvent.click(within(dayEditor).getByRole('button', { name: 'noteClose' }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('noteOverallTitle');
+    expect(screen.getByText(/December 1, 2026/)).toBeInTheDocument();
+  });
+
+  it('shows the full month in the overall note when viewing a past month', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'notePrevMonth' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('1 / 30 noteDays')).toBeInTheDocument();
+    expect(within(overall).getByText('November note')).toBeInTheDocument();
+    expect(within(overall).getAllByRole('button', { name: /noteOpenDay/ })).toHaveLength(30);
+    expect(within(overall).queryByText('Follow up with Ali')).not.toBeInTheDocument();
+  });
+
+  it('shows a clear empty state for a future month', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteNextMonth' }));
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getByText('noteOverallFuture')).toBeInTheDocument();
+  });
+
+  it('shows a blank paper listing all days when the current month has no daily notes', async () => {
+    render(
+      <MerchantNotebook
+        notes={[]}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteOverallOpen' }));
+    const overall = await screen.findByRole('dialog');
+    expect(within(overall).getAllByRole('button', { name: /noteOpenDay/ })).toHaveLength(9);
   });
 });
 

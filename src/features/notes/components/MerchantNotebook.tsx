@@ -1,33 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpDown,
-  Bell,
-  CalendarCheck,
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   FileDown,
   FileText,
-  Flame,
-  ImagePlus,
-  ListChecks,
   Loader2,
-  Mic,
-  MoreHorizontal,
   NotebookPen,
   Pencil,
   Plus,
-  ScanText,
   Search,
-  Target,
-  Trash2,
+  Sparkles,
   X,
-  type LucideIcon,
 } from 'lucide-react';
+import { ar as arLocale, enUS } from 'date-fns/locale';
+import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -57,9 +47,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { NoteEditor, type NoteEditorTarget } from './NoteEditor';
-import { JournalQuickCapture, type JournalQuickMode } from './JournalQuickCapture';
+import { OverallNoteSheet } from './OverallNoteSheet';
 import '../notes.css';
-import '../journal.css';
 
 interface MerchantNotebookProps {
   notes?: MerchantNote[];
@@ -70,129 +59,25 @@ interface MerchantNotebookProps {
   today?: Date;
 }
 
-type JournalSortMode = 'date-asc' | 'date-desc' | 'notes-first';
-
-function JournalStat({
-  icon: Icon,
-  value,
-  label,
-  tone,
-}: {
-  icon: LucideIcon;
-  value: string | number;
-  label: string;
-  tone: 'blue' | 'violet' | 'green' | 'orange';
-}) {
-  return (
-    <div className={cn('journal-stat', `journal-stat--${tone}`)}>
-      <span className="journal-stat-icon"><Icon /></span>
-      <div className="journal-stat-copy">
-        <strong>{value}</strong>
-        <span>{label}</span>
-      </div>
-    </div>
-  );
-}
-
-function JournalDayRow({
-  day,
-  label,
-  weekday,
-  note,
-  isToday,
-  onOpen,
-  onCopy,
-  onDelete,
-}: {
-  day: string;
-  label: string;
-  weekday: string;
-  note?: MerchantNote;
-  isToday: boolean;
-  onOpen: () => void;
-  onCopy: () => void;
-  onDelete: () => void;
-}) {
+export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, today: todayProp }: MerchantNotebookProps) {
   const t = useT();
-  const dayNumber = Number(day.slice(-2));
-
-  return (
-    <div className={cn('journal-day', note && 'has-note', isToday && 'is-today')}>
-      <div className="journal-day-rail">
-        <span className="journal-day-check">{note ? <Check /> : null}</span>
-      </div>
-      <button
-        type="button"
-        className="journal-day-date"
-        onClick={onOpen}
-        aria-label={label}
-      >
-        <span>{weekday}</span>
-        <strong>{dayNumber}</strong>
-      </button>
-      {note ? (
-        <div className="journal-note">
-          <button type="button" className="journal-note-body" onClick={onOpen}>
-            <p>{note.body}</p>
-          </button>
-          <div className="journal-note-tools">
-            <button type="button" onClick={onOpen} aria-label={t('journalEditNote')}>
-              <Pencil />
-            </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={t('journalMore')}>
-                  <MoreHorizontal />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" dir={t.isRTL ? 'rtl' : 'ltr'} className="journal-menu">
-                <DropdownMenuItem onSelect={onOpen}>
-                  <Pencil />
-                  <span>{t('journalEditNote')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onCopy}>
-                  <Copy />
-                  <span>{t('journalCopyNote')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onDelete} className="journal-menu-danger">
-                  <Trash2 />
-                  <span>{t('noteDelete')}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="journal-note journal-note--empty"
-          onClick={onOpen}
-          aria-label={`${t('journalAddNote')} — ${label}`}
-        >
-          <span>{t('journalAddNote')}</span>
-          <span className="journal-note-plus"><Plus /></span>
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: MerchantNotebookProps) {
-  const t = useT();
-  const today = useMemo(() => todayProp ?? new Date(), [todayProp]);
+  const today = todayProp ?? new Date();
   const todayKey = dateKey(today);
   const currentMonth = monthKey(today);
+  const locale = t.lang === 'ar' ? arLocale : enUS;
   const intlLocale = t.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US';
 
   const [month, setMonth] = useState(currentMonth);
   const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [sortMode, setSortMode] = useState<JournalSortMode>('date-asc');
-  const [selectedDay, setSelectedDay] = useState(month === currentMonth ? todayKey : dateKey(monthDate(month)));
   const [editor, setEditor] = useState<NoteEditorTarget | null>(null);
-  const [quickMode, setQuickMode] = useState<JournalQuickMode | null>(null);
+  const [returnToOverall, setReturnToOverall] = useState(false);
+  const [monthDraft, setMonthDraft] = useState('');
+  const [monthDirty, setMonthDirty] = useState(false);
+  const [monthJustSaved, setMonthJustSaved] = useState(false);
+  const [monthComposing, setMonthComposing] = useState(false);
+  const [overallOpen, setOverallOpen] = useState(false);
   const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const monthTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const monthNote = getMonthNote(notes, month);
   const dayNotes = getDayNotesForMonth(notes, month);
@@ -200,22 +85,17 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
   const monthValue = monthDate(month);
   const searchQuery = search.trim();
   const searchResults = useMemo(() => searchMerchantNotes(notes, searchQuery), [notes, searchQuery]);
+  const dailyCountLabel = dayNotes.length === 1 ? t('noteEntry') : t('noteEntries');
+  const monthNoteCount = monthNote?.body ? 1 : 0;
+  const monthCountLabel = monthNoteCount === 1 ? t('noteMonthEntry') : t('noteMonthNotes');
+  const matchCountLabel = searchResults.length === 1 ? t('noteMatch') : t('noteMatches');
 
   const formatMonth = (key: string) =>
     new Intl.DateTimeFormat(intlLocale, { month: 'long', year: 'numeric' }).format(monthDate(key));
   const formatFullDay = (key: string) =>
     new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dayDate(key));
-  const formatWeekday = (key: string) =>
-    new Intl.DateTimeFormat(intlLocale, { weekday: 'short' }).format(dayDate(key));
-
-  const monthParts = useMemo(() => {
-    const date = monthDate(month);
-    return {
-      month: new Intl.DateTimeFormat(intlLocale, { month: 'long' }).format(date),
-      year: new Intl.DateTimeFormat(intlLocale, { year: 'numeric' }).format(date),
-    };
-  }, [intlLocale, month]);
-  const monthLabel = `${monthParts.month} ${monthParts.year}`;
+  const monthLabel = formatMonth(month);
+  const relativeEdited = (ts: number) => formatDistanceToNow(new Date(ts), { addSuffix: true, locale });
 
   const weekdayLabels = useMemo(
     () => Array.from({ length: 7 }, (_, index) =>
@@ -236,14 +116,16 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
     return cells;
   }, [monthValue]);
 
-  // The journal is a live view, not a stored duplicate: current month runs
-  // 1..today, past months show the full month, future months have no days yet.
+  // The overall note is a live view, not a third stored note: it always
+  // reflects the daily notes. Current month runs 1..today; past months show
+  // the full month; future months have nothing to show yet.
   const overallDays = useMemo(() => {
     const year = monthValue.getFullYear();
     const monthIndex = monthValue.getMonth();
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const todayDay = Number(todayKey.slice(-2));
     const endDay = month === currentMonth
-      ? today.getDate()
+      ? todayDay
       : month < currentMonth
         ? daysInMonth
         : 0;
@@ -252,53 +134,63 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
       const day = dateKey(new Date(year, monthIndex, index + 1));
       return { day, note: getDayNote(notes, day) };
     });
-  }, [monthValue, month, currentMonth, notes, today]);
+  }, [monthValue, month, currentMonth, todayKey, notes]);
 
-  const notedCount = overallDays.filter(({ note }) => Boolean(note?.body)).length;
-  const daysElapsed = overallDays.length;
-  const progress = daysElapsed === 0 ? 0 : Math.round((notedCount / daysElapsed) * 100);
-
-  const streak = useMemo(() => {
-    let count = 0;
-    const cursor = dayDate(todayKey);
-    if (!getDayNote(notes, todayKey)?.body) cursor.setDate(cursor.getDate() - 1);
-    for (let index = 0; index < 366; index += 1) {
-      if (!getDayNote(notes, dateKey(cursor))?.body) break;
-      count += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    return count;
-  }, [notes, todayKey]);
-
-  const visibleDays = useMemo(() => {
-    const days = [...overallDays];
-    if (sortMode === 'date-desc') days.reverse();
-    if (sortMode === 'notes-first') {
-      days.sort((a, b) => Number(Boolean(b.note?.body)) - Number(Boolean(a.note?.body)) || a.day.localeCompare(b.day));
-    }
-    return days;
-  }, [overallDays, sortMode]);
-
-  const sortLabel = sortMode === 'date-desc'
-    ? t('journalNewestFirst')
-    : sortMode === 'notes-first'
-      ? t('journalNotesFirst')
-      : t('journalByDate');
-  const notesCountLabel = `${t('journalNotes')} (${notedCount} ${t('journalOf')} ${daysElapsed} ${t('noteDays')})`;
+  const overallNotedCount = overallDays.filter(({ note }) => note?.body).length;
 
   useEffect(() => {
-    setSelectedDay(month === currentMonth ? todayKey : dateKey(monthDate(month)));
-  }, [month, currentMonth, todayKey]);
+    setMonthDraft(monthNote?.body ?? '');
+    setMonthDirty(false);
+    setMonthJustSaved(false);
+    setMonthComposing(false);
+    setOverallOpen(false);
+    // Only reset the draft when the visible month changes; autosave updates
+    // monthNote while the user is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
+
+  // If the page opened before the cloud copy arrived, fill the empty month
+  // editor once. Never overwrite a draft the merchant has already started.
+  useEffect(() => {
+    if (
+      cloudLoaded
+      && !monthDirty
+      && !monthComposing
+      && monthDraft === ''
+      && monthNote?.body
+      && (!monthTextareaRef.current || monthTextareaRef.current.value === '')
+    ) {
+      setMonthDraft(monthNote.body);
+      if (monthTextareaRef.current) monthTextareaRef.current.value = monthNote.body;
+    }
+  }, [cloudLoaded, monthDirty, monthComposing, monthDraft, monthNote?.body]);
 
   useEffect(() => {
-    if (!searchOpen) return;
-    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
-  }, [searchOpen]);
+    if (!monthDirty || monthComposing) return undefined;
+    const timer = setTimeout(() => {
+      const body = monthTextareaRef.current?.value ?? monthDraft;
+      onSave({ kind: 'month', period: month, body });
+      setMonthDraft(body);
+      setMonthDirty(false);
+      setMonthJustSaved(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [month, monthDraft, monthDirty, monthComposing, onSave]);
+
+  const readMonthBody = () => monthTextareaRef.current?.value ?? monthDraft;
+
+  const flushMonth = () => {
+    const body = readMonthBody();
+    if (!monthDirty && body === (monthNote?.body ?? '')) return;
+    onSave({ kind: 'month', period: month, body });
+    setMonthDraft(body);
+    setMonthDirty(false);
+    setMonthJustSaved(true);
+  };
 
   const changeMonth = (nextMonth: string) => {
+    flushMonth();
     setSearch('');
-    setSearchOpen(false);
     setMonth(nextMonth);
   };
 
@@ -308,9 +200,9 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
     changeMonth(monthKey(next));
   };
 
-  const openDay = (day: string) => {
+  const openDay = (day: string, fromOverall = false) => {
     const note = getDayNote(notes, day);
-    setSelectedDay(day);
+    setReturnToOverall(fromOverall);
     setEditor({
       kind: 'day',
       period: day,
@@ -320,53 +212,20 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
     });
   };
 
-  const openToday = () => {
-    if (month !== currentMonth) changeMonth(currentMonth);
-    setSelectedDay(todayKey);
-    openDay(todayKey);
-  };
-
-  const openMonthNote = () => {
-    setEditor({
-      kind: 'month',
-      period: month,
-      noteId: monthNote?.id,
-      initialBody: monthNote?.body ?? '',
-      dateLabel: monthLabel,
-    });
+  const openDayFromOverall = (day: string) => {
+    setOverallOpen(false);
+    openDay(day, true);
   };
 
   const openMonthFromSearch = (monthToOpen: string) => {
-    const note = getMonthNote(notes, monthToOpen);
+    flushMonth();
     setSearch('');
-    setSearchOpen(false);
     setMonth(monthToOpen);
-    setEditor({
-      kind: 'month',
-      period: monthToOpen,
-      noteId: note?.id,
-      initialBody: note?.body ?? '',
-      dateLabel: formatMonth(monthToOpen),
-    });
-  };
-
-  const openDayFromSearch = (day: string) => {
-    const note = getDayNote(notes, day);
-    setSearch('');
-    setSearchOpen(false);
-    setMonth(day.slice(0, 7));
-    setSelectedDay(day);
-    setEditor({
-      kind: 'day',
-      period: day,
-      noteId: note?.id,
-      initialBody: note?.body ?? '',
-      dateLabel: formatFullDay(day),
-    });
   };
 
   const copyMonth = async () => {
-    const body = monthNote?.body?.trim() || '';
+    flushMonth();
+    const body = readMonthBody().trim() || monthNote?.body || '';
     const parts: string[] = [];
     if (body) {
       parts.push(`${t('noteMonthNote')} — ${monthLabel}\n${body}`);
@@ -383,32 +242,20 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
     }
   };
 
-  const copyNote = async (note: MerchantNote) => {
-    try {
-      await navigator.clipboard.writeText(note.body);
-      toast.success(t('journalNoteCopied'));
-    } catch {
-      toast.error(t('noteCopyMonth'));
-    }
-  };
-
-  const deleteNote = (note: MerchantNote) => {
-    if (!window.confirm(t('noteDeleteConfirm'))) return;
-    onDelete(note.id);
-  };
-
-  const canExport = Boolean(monthNote?.body?.trim() || dayNotes.length > 0);
+  const canExport = Boolean(monthDraft.trim() || dayNotes.length > 0);
 
   const exportMonth = async (format: 'pdf' | 'markdown') => {
     if (!canExport || exporting) return;
+    const body = readMonthBody();
     const data: MonthlyNotesExportData = {
       month,
-      monthBody: monthNote?.body ?? '',
-      monthUpdatedAt: monthNote?.updatedAt,
+      monthBody: body,
+      monthUpdatedAt: monthDirty || body !== (monthNote?.body ?? '') ? Date.now() : monthNote?.updatedAt,
       dayNotes,
       lang: t.lang === 'ar' ? 'ar' : 'en',
       exportedAt: Date.now(),
     };
+    flushMonth();
     setExporting(format);
     try {
       if (format === 'markdown') downloadMonthlyNotesMarkdown(data);
@@ -432,331 +279,266 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
     onSave({ kind: editor.kind, period: editor.period, body });
   };
 
-  const useQuickText = (text: string) => {
-    const existing = getDayNote(notes, todayKey);
-    const body = [existing?.body?.trim(), text.trim()].filter(Boolean).join('\n\n');
-    setQuickMode(null);
-    if (month !== currentMonth) changeMonth(currentMonth);
-    setSelectedDay(todayKey);
-    setEditor({
-      kind: 'day',
-      period: todayKey,
-      noteId: existing?.id,
-      initialBody: body,
-      dateLabel: formatFullDay(todayKey),
-    });
-  };
-
   return (
-    <div className="journal-page tracker-root" dir={t.isRTL ? 'rtl' : 'ltr'}>
-      <header className="journal-hero">
-        <div className="journal-hero-inner">
-          <div className="journal-topbar">
-            <div className="journal-brand">
-              <span className="journal-logo"><NotebookPen /></span>
-              <div>
-                <h1>{t('notebookTitle')}</h1>
-                <p>{t('notebookSubtitle')}</p>
-              </div>
-            </div>
-            <div className="journal-top-actions">
-              <button
-                type="button"
-                className={cn('journal-round', searchOpen && 'is-active')}
-                onClick={() => setSearchOpen(value => !value)}
-                aria-label={t('noteSearch')}
-                aria-expanded={searchOpen}
-              >
-                <Search />
-              </button>
-              <a className="journal-round journal-bell" href="/notifications" aria-label={t('journalNotifications')}>
-                <Bell />
-                <i className="journal-bell-dot" />
-              </a>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className="journal-round" aria-label={t('journalMore')}>
-                    <MoreHorizontal />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" dir={t.isRTL ? 'rtl' : 'ltr'} className="journal-menu">
-                  <DropdownMenuItem onSelect={openMonthNote}>
-                    <NotebookPen />
-                    <span>{t('noteMonthNote')}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void copyMonth()} disabled={!canExport}>
-                    <Copy />
-                    <span>{t('noteCopyMonth')}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void exportMonth('pdf')} disabled={!canExport || exporting !== null}>
-                    <FileDown />
-                    <span>{t('exportPdf')}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void exportMonth('markdown')} disabled={!canExport || exporting !== null}>
-                    <FileText />
-                    <span>{t('noteExportMarkdown')}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+    <div className="notes-page tracker-root" dir={t.isRTL ? 'rtl' : 'ltr'}>
+      <div className="notes-shell">
+        <header className="notes-hero">
+          <div className="notes-hero-copy">
+            <span className="notes-eyebrow"><Sparkles /> {t('notebookEyebrow')}</span>
+            <h1>{t('notebookTitle')}</h1>
+            <p>{t('notebookSubtitle')}</p>
+            <div className="notes-hero-stats">
+              <span><strong>{dayNotes.length}</strong> {dailyCountLabel}</span>
+              <span><strong>{monthNoteCount}</strong> {monthCountLabel}</span>
             </div>
           </div>
+          <button type="button" className="notes-primary-action" onClick={() => openDay(todayKey)}>
+            <Plus />
+            <span>{t('noteAddToday')}</span>
+          </button>
+        </header>
 
-          <div className="journal-date-row">
-            <button type="button" className="journal-date-arrow" onClick={() => shiftMonth(-1)} aria-label={t('notePrevMonth')}>
+        <div className="notes-toolbar">
+          <div className="notes-month-switcher">
+            <button type="button" className="notes-icon-button" onClick={() => shiftMonth(-1)} aria-label={t('notePrevMonth')}>
               {t.isRTL ? <ChevronRight /> : <ChevronLeft />}
             </button>
-            <div className="journal-date-copy">
-              <h2><span>{monthParts.month}</span> <strong>{monthParts.year}</strong></h2>
-              <p><CalendarDays /> {t('journalMonthlyOverview')}</p>
+            <div className="notes-month-current">
+              <span>{t('noteThisMonth')}</span>
+              <strong>{monthLabel}</strong>
             </div>
-            <button type="button" className="journal-date-arrow" onClick={() => shiftMonth(1)} aria-label={t('noteNextMonth')}>
+            <button type="button" className="notes-icon-button" onClick={() => shiftMonth(1)} aria-label={t('noteNextMonth')}>
               {t.isRTL ? <ChevronLeft /> : <ChevronRight />}
             </button>
-            <button type="button" className="journal-today-chip" onClick={() => changeMonth(currentMonth)}>
+            <button type="button" className="notes-today-button" onClick={() => changeMonth(currentMonth)}>
               {t('noteToday')}
             </button>
           </div>
 
-          <div className="journal-stats">
-            <JournalStat icon={FileText} value={notedCount} label={t('journalNotes')} tone="blue" />
-            <JournalStat icon={CalendarCheck} value={daysElapsed} label={t('journalDays')} tone="violet" />
-            <JournalStat icon={Target} value={`${progress}%`} label={t('journalProgress')} tone="green" />
-            <JournalStat icon={Flame} value={streak} label={t('journalStreak')} tone="orange" />
-          </div>
-
-          {searchOpen && (
-            <div className="journal-search-panel">
-              <Search />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={search}
-                onChange={event => setSearch(event.target.value)}
-                placeholder={t('noteSearch')}
-                aria-label={t('noteSearch')}
-              />
-              {search && (
-                <button type="button" onClick={() => setSearch('')} aria-label={t('noteClearSearch')}>
-                  <X />
-                </button>
-              )}
-              <button
-                type="button"
-                className="journal-search-close"
-                onClick={() => { setSearch(''); setSearchOpen(false); }}
-                aria-label={t('journalClose')}
-              >
+          <label className="notes-search">
+            <Search />
+            <input
+              type="search"
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+              placeholder={t('noteSearch')}
+              aria-label={t('noteSearch')}
+            />
+            {search && (
+              <button type="button" className="notes-search-clear" onClick={() => setSearch('')} aria-label={t('noteClearSearch')}>
                 <X />
               </button>
-            </div>
-          )}
+            )}
+          </label>
         </div>
-      </header>
 
-      <div className="journal-body">
-        <div className="journal-layout">
-          <aside className="journal-left">
-            <section className="journal-card journal-calendar-card">
-              <div className="journal-calendar-head">
-                <div className="journal-calendar-title">
-                  <span className="journal-soft-icon"><CalendarDays /></span>
-                  <div>
-                    <span>{t('noteThisMonth')}</span>
-                    <h3>{monthLabel}</h3>
-                  </div>
-                </div>
-                <div className="journal-calendar-nav">
-                  <button type="button" onClick={() => shiftMonth(-1)} aria-label={t('notePrevMonth')}>
-                    {t.isRTL ? <ChevronRight /> : <ChevronLeft />}
-                  </button>
-                  <button type="button" onClick={() => shiftMonth(1)} aria-label={t('noteNextMonth')}>
-                    {t.isRTL ? <ChevronLeft /> : <ChevronRight />}
-                  </button>
-                </div>
+        <div className="notes-grid">
+          <aside className="notes-calendar-card">
+            <div className="notes-card-head">
+              <div>
+                <span className="notes-kicker">{t('noteCalendarHint')}</span>
+                <h2>{monthLabel}</h2>
               </div>
+              <span className="notes-calendar-count">{dayNotes.length} {t('noteDays')}</span>
+            </div>
 
-              <div className="journal-weekdays">
-                {weekdayLabels.map((label, index) => <span key={`${label}-${index}`}>{label}</span>)}
-              </div>
-              <div className="journal-calendar-grid">
-                {calendarCells.map((day, index) => {
-                  if (!day) return <span key={`blank-${index}`} className="journal-calendar-blank" />;
-                  const dayNumber = Number(day.slice(-2));
-                  return (
+            <div className="notes-calendar-weekdays">
+              {weekdayLabels.map((label, index) => <span key={`${label}-${index}`}>{label}</span>)}
+            </div>
+            <div className="notes-calendar-grid">
+              {calendarCells.map((day, index) => {
+                if (!day) return <span key={`blank-${index}`} className="notes-calendar-blank" />;
+                const dayNumber = Number(day.slice(-2));
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    className={cn(
+                      'notes-calendar-day',
+                      notedDays.has(day) && 'has-note',
+                      day === todayKey && 'is-today',
+                    )}
+                    onClick={() => openDay(day)}
+                    aria-label={formatFullDay(day)}
+                  >
+                    <span>{dayNumber}</span>
+                    {notedDays.has(day) && <i className="notes-calendar-dot" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="notes-calendar-footer">
+              <span className="notes-calendar-legend"><i /> {t('noteCalendarHint')}</span>
+              <div className="notes-calendar-actions">
+                <button
+                  type="button"
+                  className="notes-copy-button"
+                  onClick={() => void copyMonth()}
+                  disabled={!canExport}
+                >
+                  <Copy />
+                  <span>{t('noteCopyMonth')}</span>
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <button
-                      key={day}
                       type="button"
-                      className={cn(
-                        'journal-calendar-day',
-                        notedDays.has(day) && 'has-note',
-                        [5, 6].includes(dayDate(day).getDay()) && 'is-weekend',
-                        day === todayKey && 'is-today',
-                        day === selectedDay && 'is-selected',
-                      )}
-                      onClick={() => openDay(day)}
-                      aria-label={formatFullDay(day)}
+                      className="notes-export-button"
+                      disabled={!canExport || exporting !== null}
+                      aria-label={t('noteExportMonth')}
+                      title={canExport ? t('noteExportMonth') : t('noteExportEmpty')}
                     >
-                      <span>{dayNumber}</span>
-                      {notedDays.has(day) && <i className="journal-calendar-dot" />}
+                      {exporting ? <Loader2 className="animate-spin" /> : <Download />}
+                      <span>{exporting ? t('exporting') : t('lgExport')}</span>
                     </button>
-                  );
-                })}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    dir={t.isRTL ? 'rtl' : 'ltr'}
+                    className="notes-export-menu"
+                  >
+                    <DropdownMenuItem className="notes-export-item text-[11px] font-bold" onSelect={() => void exportMonth('pdf')}>
+                      <FileDown />
+                      <span>{t('exportPdf')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="notes-export-item text-[11px] font-bold" onSelect={() => void exportMonth('markdown')}>
+                      <FileText />
+                      <span>{t('noteExportMarkdown')}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-
-              <button type="button" className="journal-add-note" onClick={openToday}>
-                <Plus />
-                <span>{t('journalAddNewNote')}</span>
-              </button>
-            </section>
-
-            <section className="journal-card journal-quick-card">
-              <h3>{t('journalQuickActions')}</h3>
-              <div className="journal-quick-grid">
-                <button type="button" className="journal-quick journal-quick--violet" onClick={() => setQuickMode('voice')}>
-                  <span className="journal-quick-icon"><Mic /></span>
-                  <span>{t('journalVoiceNote')}</span>
-                </button>
-                <button type="button" className="journal-quick journal-quick--green" onClick={() => setQuickMode('photo')}>
-                  <span className="journal-quick-icon"><ImagePlus /></span>
-                  <span>{t('journalAddPhoto')}</span>
-                </button>
-                <button type="button" className="journal-quick journal-quick--orange" onClick={() => setQuickMode('scan')}>
-                  <span className="journal-quick-icon"><ScanText /></span>
-                  <span>{t('journalScanText')}</span>
-                </button>
-              </div>
-            </section>
+            </div>
           </aside>
 
-          <main className="journal-right">
-            <section className="journal-card journal-notes-card">
-              <div className="journal-notes-head">
-                <div className="journal-notes-title">
-                  <span className="journal-soft-icon"><ListChecks /></span>
+          <main className="notes-main">
+            {searchQuery ? (
+              <section className="notes-search-results" aria-live="polite">
+                <div className="notes-section-head">
                   <div>
-                    <h3>{searchQuery ? t('noteSearchResults') : notesCountLabel}</h3>
-                    <p>{searchQuery ? `${searchResults.length} ${t('noteMatches')}` : t('journalMonthlyOverview')}</p>
+                    <span className="notes-kicker">{t('noteSearchResults')}</span>
+                    <h2>{searchResults.length} {matchCountLabel}</h2>
                   </div>
                 </div>
-                <div className="journal-notes-tools">
-                  <button
-                    type="button"
-                    className={cn('journal-icon-button', monthNote?.body && 'has-value')}
-                    onClick={openMonthNote}
-                    aria-label={t('noteMonthNote')}
-                    title={t('noteMonthNote')}
-                  >
-                    <NotebookPen />
-                  </button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="journal-sort" aria-label={t('journalSortNotes')}>
-                        <ArrowUpDown />
-                        <span>{sortLabel}</span>
-                        <ChevronDown />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" dir={t.isRTL ? 'rtl' : 'ltr'} className="journal-menu">
-                      <DropdownMenuItem onSelect={() => setSortMode('date-asc')}>
-                        <CalendarDays />
-                        <span>{t('journalByDate')}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setSortMode('date-desc')}>
-                        <ArrowUpDown />
-                        <span>{t('journalNewestFirst')}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setSortMode('notes-first')}>
-                        <ListChecks />
-                        <span>{t('journalNotesFirst')}</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="journal-icon-button"
-                        disabled={!canExport || exporting !== null}
-                        aria-label={t('noteExportMonth')}
-                        title={canExport ? t('noteExportMonth') : t('noteExportEmpty')}
-                      >
-                        {exporting ? <Loader2 className="animate-spin" /> : <Download />}
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" dir={t.isRTL ? 'rtl' : 'ltr'} className="journal-menu">
-                      <DropdownMenuItem onSelect={() => void exportMonth('pdf')}>
-                        <FileDown />
-                        <span>{t('exportPdf')}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void exportMonth('markdown')}>
-                        <FileText />
-                        <span>{t('noteExportMarkdown')}</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
-
-              {searchQuery ? (
-                searchResults.length === 0 ? (
-                  <div className="journal-empty">
+                {searchResults.length === 0 ? (
+                  <div className="notes-empty notes-empty--small">
                     <Search />
-                    <h4>{t('noteSearchEmpty')}</h4>
+                    <h3>{t('noteSearchEmpty')}</h3>
                   </div>
                 ) : (
-                  <div className="journal-search-results">
+                  <div className="notes-result-list">
                     {searchResults.map(note => (
                       <button
                         key={note.id}
                         type="button"
-                        className="journal-search-result"
-                        onClick={() => note.kind === 'month'
-                          ? openMonthFromSearch(note.period)
-                          : openDayFromSearch(note.period)}
+                        className="notes-result-card"
+                        onClick={() => {
+                          if (note.kind === 'month') openMonthFromSearch(note.period);
+                          else openDay(note.period);
+                        }}
                       >
-                        <span className="journal-search-kind">
-                          {note.kind === 'month'
-                            ? `${t('noteMonthNote')} · ${formatMonth(note.period)}`
-                            : formatFullDay(note.period)}
+                        <span className="notes-result-kind">
+                          {note.kind === 'month' ? `${t('noteMonthNote')} · ${formatMonth(note.period)}` : formatFullDay(note.period)}
                         </span>
-                        <span className="journal-search-body">{note.body}</span>
+                        <span className="notes-result-body">{note.body}</span>
+                        <span className="notes-result-meta">{t('noteEdited')} {relativeEdited(note.updatedAt)}</span>
                       </button>
                     ))}
                   </div>
-                )
-              ) : daysElapsed === 0 ? (
-                <div className="journal-empty">
-                  <NotebookPen />
-                  <h4>{month > currentMonth ? t('noteOverallFuture') : t('journalNoNotes')}</h4>
-                  <p>{t('journalNoNotesHint')}</p>
-                </div>
-              ) : (
-                <div className="journal-timeline">
-                  {visibleDays.map(({ day, note }) => (
-                    <JournalDayRow
-                      key={day}
-                      day={day}
-                      label={formatFullDay(day)}
-                      weekday={formatWeekday(day)}
-                      note={note}
-                      isToday={day === todayKey}
-                      onOpen={() => openDay(day)}
-                      onCopy={() => note && void copyNote(note)}
-                      onDelete={() => note && deleteNote(note)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+                )}
+              </section>
+            ) : (
+              <>
+                <section className="notes-month-card">
+                  <div className="notes-month-head">
+                    <div className="notes-month-title">
+                      <span className="notes-card-icon"><NotebookPen /></span>
+                      <div>
+                        <span className="notes-kicker">{t('noteMonthNote')}</span>
+                        <h2>{monthLabel}</h2>
+                      </div>
+                    </div>
+                    <span className={cn('notes-save-state', (monthDirty || monthComposing) && 'is-dirty')} aria-live="polite">
+                      {monthComposing ? t('noteUnsaved') : monthDirty ? t('noteSaving') : (monthJustSaved || monthNote) ? <><Check /> {t('noteSaved')}</> : null}
+                    </span>
+                  </div>
+                  <p className="notes-month-hint">{t('noteMonthNoteHint')}</p>
+                  <textarea
+                    key={month}
+                    ref={monthTextareaRef}
+                    className="notes-month-textarea"
+                    defaultValue={monthNote?.body ?? ''}
+                    onChange={event => {
+                      setMonthDraft(event.target.value);
+                      setMonthDirty(true);
+                      setMonthJustSaved(false);
+                    }}
+                    onCompositionStart={() => setMonthComposing(true)}
+                    onCompositionEnd={event => {
+                      setMonthComposing(false);
+                      setMonthDraft(event.currentTarget.value);
+                      setMonthDirty(true);
+                      setMonthJustSaved(false);
+                    }}
+                    placeholder={t('notePlaceholderMonth')}
+                    rows={4}
+                    dir="auto"
+                    spellCheck
+                  />
+                  <div className="notes-month-foot">
+                    <span>{monthNote ? `${t('noteEdited')} ${relativeEdited(monthNote.updatedAt)}` : t('noteNoMonthNote')}</span>
+                    <span>{dayNotes.length} {t('noteDays')}</span>
+                  </div>
+                </section>
+
+                <section className="notes-month-card notes-overall-card">
+                  <div className="notes-month-head">
+                    <div className="notes-month-title">
+                      <span className="notes-card-icon"><NotebookPen /></span>
+                      <div>
+                        <span className="notes-kicker">{t('noteOverallKicker')}</span>
+                        <h2>{t('noteOverallTitle')}</h2>
+                      </div>
+                    </div>
+                    <span className="notes-section-count">{overallNotedCount} / {overallDays.length} {t('noteDays')}</span>
+                  </div>
+                  <p className="notes-month-hint">
+                    {month === currentMonth ? t('noteOverallSubtitleToday') : t('noteOverallSubtitleMonth')}
+                  </p>
+                  <button
+                    type="button"
+                    className="notes-overall-pen"
+                    onClick={() => setOverallOpen(true)}
+                    aria-label={t('noteOverallOpen')}
+                  >
+                    <span className="notes-overall-pen-icon"><Pencil /></span>
+                    <span className="notes-overall-pen-copy">
+                      <strong>{monthLabel}</strong>
+                      <small>{t('noteOverallTitle')}</small>
+                    </span>
+                    <span className="notes-overall-pen-action">{t('noteOverallOpen')}</span>
+                  </button>
+                </section>
+              </>
+            )}
           </main>
         </div>
       </div>
 
-      <JournalQuickCapture
-        open={quickMode !== null}
-        mode={quickMode}
-        onClose={() => setQuickMode(null)}
-        onUseText={useQuickText}
+      <OverallNoteSheet
+        open={overallOpen}
+        monthLabel={monthLabel}
+        entries={overallDays.map(({ day, note }) => ({
+          day,
+          label: formatFullDay(day),
+          body: note?.body ?? '',
+          isToday: day === todayKey,
+        }))}
+        notedCount={overallNotedCount}
+        totalDays={overallDays.length}
+        onOpenDay={openDayFromOverall}
+        onClose={() => setOverallOpen(false)}
       />
 
       <NoteEditor
@@ -765,7 +547,13 @@ export function MerchantNotebook({ notes, onSave, onDelete, today: todayProp }: 
         onDelete={() => {
           if (editor?.noteId) onDelete(editor.noteId);
         }}
-        onClose={() => setEditor(null)}
+        onClose={() => {
+          setEditor(null);
+          if (returnToOverall) {
+            setReturnToOverall(false);
+            setOverallOpen(true);
+          }
+        }}
       />
     </div>
   );
