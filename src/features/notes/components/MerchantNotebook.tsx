@@ -70,6 +70,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [month, setMonth] = useState(currentMonth);
   const [search, setSearch] = useState('');
   const [editor, setEditor] = useState<NoteEditorTarget | null>(null);
+  const [returnToOverall, setReturnToOverall] = useState(false);
   const [monthDraft, setMonthDraft] = useState('');
   const [monthDirty, setMonthDirty] = useState(false);
   const [monthJustSaved, setMonthJustSaved] = useState(false);
@@ -199,8 +200,9 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     changeMonth(monthKey(next));
   };
 
-  const openDay = (day: string) => {
+  const openDay = (day: string, fromOverall = false) => {
     const note = getDayNote(notes, day);
+    setReturnToOverall(fromOverall);
     setEditor({
       kind: 'day',
       period: day,
@@ -212,7 +214,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
 
   const openDayFromOverall = (day: string) => {
     setOverallOpen(false);
-    openDay(day);
+    openDay(day, true);
   };
 
   const openMonthFromSearch = (monthToOpen: string) => {
@@ -527,14 +529,12 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
       <OverallNoteSheet
         open={overallOpen}
         monthLabel={monthLabel}
-        entries={overallDays
-          .filter(({ note }) => Boolean(note?.body))
-          .map(({ day, note }) => ({
-            day,
-            label: formatFullDay(day),
-            body: note?.body ?? '',
-            isToday: day === todayKey,
-          }))}
+        entries={overallDays.map(({ day, note }) => ({
+          day,
+          label: formatFullDay(day),
+          body: note?.body ?? '',
+          isToday: day === todayKey,
+        }))}
         notedCount={overallNotedCount}
         totalDays={overallDays.length}
         onOpenDay={openDayFromOverall}
@@ -547,7 +547,13 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
         onDelete={() => {
           if (editor?.noteId) onDelete(editor.noteId);
         }}
-        onClose={() => setEditor(null)}
+        onClose={() => {
+          setEditor(null);
+          if (returnToOverall) {
+            setReturnToOverall(false);
+            setOverallOpen(true);
+          }
+        }}
       />
     </div>
   );

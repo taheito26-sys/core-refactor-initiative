@@ -2607,8 +2607,6 @@ const translations = {
   noteOverallTitle:      { en: 'Overall notes',                ar: 'الملاحظات الشاملة' },
   noteOverallSubtitleToday: { en: 'Every daily note from the 1st through today, in one place.', ar: 'كل ملاحظات الأيام من أول الشهر حتى اليوم في مكان واحد.' },
   noteOverallSubtitleMonth: { en: 'Every daily note for this month, in one place.', ar: 'كل ملاحظات الأيام لهذا الشهر في مكان واحد.' },
-  noteOverallEmptyDay:   { en: 'No note yet — tap to add',     ar: 'لا توجد ملاحظة بعد — اضغط للإضافة' },
-  noteOverallEmptyMonth: { en: 'No daily notes yet. Add a note to a day and it will appear here.', ar: 'لا توجد ملاحظات يومية بعد. أضف ملاحظة لأي يوم وستظهر هنا.' },
   noteOverallFuture:     { en: 'This month has not started yet.', ar: 'هذا الشهر لم يبدأ بعد.' },
   noteOverallOpen:       { en: 'Open the month note',          ar: 'افتح ملاحظة الشهر' },
   noteOverallTapDay:     { en: 'Tap a day to edit its note.',   ar: 'اضغط على أي يوم لتعديل ملاحظته.' },

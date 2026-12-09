@@ -48,7 +48,7 @@ export function OverallNoteSheet({
             {t('noteOverallSubtitleMonth')}
           </DialogPrimitive.Description>
 
-          <div className="note-editor-head">
+          <div className="note-editor-head notes-overall-toolbar">
             <div className="notes-overall-sheet-heading">
               <span className="notes-card-icon"><NotebookPen /></span>
               <div>
@@ -66,17 +66,12 @@ export function OverallNoteSheet({
               <NotebookPen />
               <p>{t('noteOverallFuture')}</p>
             </div>
-          ) : entries.length === 0 ? (
-            <div className="notes-overall-sheet-empty">
-              <NotebookPen />
-              <p>{t('noteOverallEmptyMonth')}</p>
-            </div>
           ) : (
             <>
-              <div className="notes-overall-sheet-count">
-                {notedCount} / {totalDays} {t('noteDays')}
+              <div className="notes-overall-sheet-meta">
+                <span>{notedCount} / {totalDays} {t('noteDays')}</span>
+                <span>{t('noteOverallTapDay')}</span>
               </div>
-              <p className="note-editor-hint">{t('noteOverallTapDay')}</p>
               <div className="notes-overall-sheet-body">
                 <article className="notes-overall-sheet-paper">
                   {entries.map(entry => (
@@ -90,7 +85,7 @@ export function OverallNoteSheet({
                         <span>{entry.label}</span>
                       </button>
                       <p className={cn('notes-overall-sheet-text', !entry.body && 'is-empty')} dir="auto">
-                        {entry.body || t('noteOverallEmptyDay')}
+                        {entry.body}
                       </p>
                     </section>
                   ))}

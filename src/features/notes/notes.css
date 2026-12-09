@@ -830,8 +830,44 @@
   white-space: nowrap;
 }
 
-.notes-overall-sheet--mobile {
-  max-height: min(86dvh, 760px);
+.notes-overall-sheet {
+  --paper: #fffdf5;
+  --paper-line: rgba(55, 82, 120, .16);
+  --paper-ink: #2b241b;
+  --paper-muted: #7c6a55;
+  --paper-accent: #a64b3c;
+  border-color: rgba(90, 70, 40, .2);
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+.notes-overall-sheet.note-editor-sheet {
+  background: var(--paper);
+}
+
+.notes-overall-sheet.note-editor-sheet--mobile {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  border: 0;
+  border-radius: 0;
+}
+
+.notes-overall-sheet.note-editor-sheet--desktop {
+  width: min(860px, calc(100vw - 40px));
+  max-height: min(90dvh, 900px);
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.notes-overall-sheet .note-editor-head {
+  flex: 0 0 auto;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(90, 70, 40, .16);
+  background: color-mix(in srgb, var(--paper) 92%, #f4e7cf);
 }
 
 .notes-overall-sheet-heading {
@@ -841,79 +877,127 @@
   min-width: 0;
 }
 
-.notes-overall-sheet-count {
-  margin: 2px 0 8px;
-  color: hsl(var(--muted-foreground));
-  font-size: 9px;
-  font-weight: 800;
+.notes-overall-sheet .notes-card-icon {
+  border-color: rgba(166, 75, 60, .25);
+  background: rgba(166, 75, 60, .08);
+  color: var(--paper-accent);
+}
+
+.notes-overall-sheet .note-editor-kicker {
+  color: var(--paper-accent);
+}
+
+.notes-overall-sheet .note-editor-head h2 {
+  color: var(--paper-ink);
+  font-family: 'Noto Naskh Arabic', 'Instrument Serif', Georgia, serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.notes-overall-sheet .note-editor-close {
+  border-color: rgba(90, 70, 40, .2);
+  color: var(--paper-muted);
+}
+
+.notes-overall-sheet .note-editor-close:hover {
+  background: rgba(90, 70, 40, .07);
+  color: var(--paper-ink);
+}
+
+.notes-overall-sheet-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 7px 20px;
+  border-bottom: 1px solid rgba(90, 70, 40, .12);
+  background: #f4e7cf;
+  color: var(--paper-muted);
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .notes-overall-sheet-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 4px 4px;
-  margin: 0 -4px;
+  background: var(--paper);
 }
 
 .notes-overall-sheet-paper {
-  padding: 16px 18px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 14px;
-  background: hsl(var(--muted) / .25);
+  position: relative;
+  min-height: 100%;
+  padding: 34px 24px 34px;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 33px,
+    var(--paper-line) 33px,
+    var(--paper-line) 34px
+  );
+  background-position: 0 0;
+  font-family: 'Noto Naskh Arabic', 'Instrument Serif', Georgia, serif;
+}
+
+.notes-overall-sheet-paper::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 18px;
+  width: 1px;
+  background: rgba(180, 60, 50, .24);
+  content: '';
+  pointer-events: none;
 }
 
 .notes-overall-sheet-day {
-  padding: 10px 0;
-  border-bottom: 1px dashed hsl(var(--border));
-}
-
-.notes-overall-sheet-day:first-child {
-  padding-top: 0;
-}
-
-.notes-overall-sheet-day:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+  min-height: 34px;
 }
 
 .notes-overall-sheet-day.is-today .notes-overall-sheet-day-head span {
-  color: hsl(var(--primary));
+  color: #8f2f25;
 }
 
 .notes-overall-sheet-day-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  display: block;
   width: 100%;
+  min-height: 34px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: hsl(var(--foreground));
+  color: var(--paper-accent);
   font: inherit;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 34px;
   text-align: start;
   cursor: pointer;
 }
 
+.notes-overall-sheet-day-head span {
+  text-decoration: underline;
+  text-decoration-color: rgba(166, 75, 60, .28);
+  text-underline-offset: 4px;
+}
+
 .notes-overall-sheet-day-head:hover span {
-  color: hsl(var(--primary));
+  text-decoration-color: var(--paper-accent);
 }
 
 .notes-overall-sheet-text {
-  margin: 5px 0 0;
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  line-height: 1.65;
+  min-height: 34px;
+  margin: 0;
+  color: var(--paper-ink);
+  font-size: 16px;
+  line-height: 34px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .notes-overall-sheet-text.is-empty {
-  font-style: italic;
-  opacity: .7;
+  color: transparent;
 }
 
 .notes-overall-sheet-empty {
@@ -924,7 +1008,8 @@
   justify-content: center;
   gap: 10px;
   min-height: 200px;
-  color: hsl(var(--muted-foreground));
+  background: var(--paper);
+  color: var(--paper-muted);
   text-align: center;
 }
 
@@ -1332,7 +1417,11 @@
   }
 
   .notes-overall-sheet-paper {
-    padding: 13px 14px;
+    padding: 28px 18px 34px;
+  }
+
+  .notes-overall-sheet-meta {
+    padding: 7px 14px;
   }
 
   .notes-day-main {
