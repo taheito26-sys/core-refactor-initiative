@@ -1,7 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { MerchantNote } from '@/lib/tracker-helpers';
+
+const exportMocks = vi.hoisted(() => ({
+  markdown: vi.fn(),
+  pdf: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@/features/notes/monthlyNotesExport', () => ({
+  downloadMonthlyNotesMarkdown: exportMocks.markdown,
+  exportMonthlyNotesPdf: exportMocks.pdf,
+}));
 
 vi.mock('@/lib/i18n', () => ({
   useT: () => {
@@ -62,6 +72,11 @@ const notes: MerchantNote[] = [
 ];
 
 describe('MerchantNotebook', () => {
+  beforeEach(() => {
+    exportMocks.markdown.mockReset();
+    exportMocks.pdf.mockReset().mockResolvedValue(undefined);
+  });
+
   it('shows the selected month, its month note, and only that month\'s day notes', () => {
     render(
       <MerchantNotebook
@@ -111,6 +126,157 @@ describe('MerchantNotebook', () => {
       expect(screen.queryByText('Follow up with Ali')).not.toBeInTheDocument();
       expect(screen.queryByDisplayValue('December plan')).not.toBeInTheDocument();
     });
+  });
+
+  it('exports the visible month as Markdown and PDF from the footer menu', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'noteExportMarkdown' }));
+
+    await waitFor(() => expect(exportMocks.markdown).toHaveBeenCalledTimes(1));
+    expect(exportMocks.markdown.mock.calls[0][0]).toMatchObject({
+      month: '2026-12',
+      monthBody: 'December plan',
+      lang: 'en',
+    });
+    expect(exportMocks.markdown.mock.calls[0][0].dayNotes).toHaveLength(2);
+
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'exportPdf' }));
+
+    await waitFor(() => expect(exportMocks.pdf).toHaveBeenCalledTimes(1));
+    expect(exportMocks.pdf.mock.calls[0][0]).toMatchObject({
+      month: '2026-12',
+      monthBody: 'December plan',
+      lang: 'en',
+    });
+  });
+
+  it('exports an unsaved month draft and flushes it first', async () => {
+    const onSave = vi.fn();
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('notePlaceholderMonth'), {
+      target: { value: 'December plan, updated' },
+    });
+    const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'noteExportMarkdown' }));
+
+    await waitFor(() => expect(exportMocks.markdown).toHaveBeenCalledTimes(1));
+    expect(exportMocks.markdown.mock.calls[0][0].monthBody).toBe('December plan, updated');
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'month',
+      period: '2026-12',
+      body: 'December plan, updated',
+    });
+  });
+
+  it('disables export when the selected month has nothing to export', () => {
+    render(
+      <MerchantNotebook
+        notes={[]}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute('title', 'noteExportEmpty');
+  });
+
+  it('builds one overall note from the 1st through today, day by day', () => {
+    const { container } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    const overall = container.querySelector('.notes-overall-section');
+    expect(overall).not.toBeNull();
+    expect(within(overall as HTMLElement).getAllByText('noteOverallTitle')).toHaveLength(2);
+    expect(within(overall as HTMLElement).getByText('2 / 9 noteDays')).toBeInTheDocument();
+    expect(within(overall as HTMLElement).getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
+    expect(within(overall as HTMLElement).getByText('Follow up with Ali')).toBeInTheDocument();
+    expect(within(overall as HTMLElement).getByText(/December 1, 2026/)).toBeInTheDocument();
+    expect(within(overall as HTMLElement).getAllByText('noteOverallEmptyDay')).toHaveLength(7);
+    expect(within(overall as HTMLElement).queryByText(/December 10, 2026/)).not.toBeInTheDocument();
+  });
+
+  it('opens an empty day from the overall note so it can be filled in', async () => {
+    const { container } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    const overall = container.querySelector('.notes-overall-section') as HTMLElement;
+    fireEvent.click(within(overall).getByRole('button', { name: 'Tuesday, December 1, 2026' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('notePlaceholderDay')).toHaveValue('');
+  });
+
+  it('shows the full month in the overall note when viewing a past month', () => {
+    const { container } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'notePrevMonth' }));
+
+    const overall = container.querySelector('.notes-overall-section') as HTMLElement;
+    expect(within(overall).getByText('1 / 30 noteDays')).toBeInTheDocument();
+    expect(within(overall).getByText('November note')).toBeInTheDocument();
+    expect(within(overall).getAllByText('noteOverallEmptyDay')).toHaveLength(29);
+    expect(within(overall).queryByText('Follow up with Ali')).not.toBeInTheDocument();
+  });
+
+  it('shows a clear empty state for a future month', () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteNextMonth' }));
+
+    expect(screen.getByText('noteOverallFuture')).toBeInTheDocument();
+    expect(screen.getByText('0 / 0 noteDays')).toBeInTheDocument();
   });
 });
 

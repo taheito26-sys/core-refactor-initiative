@@ -5,6 +5,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
+  FileDown,
+  FileText,
+  Loader2,
   NotebookPen,
   Pencil,
   Plus,
@@ -17,6 +21,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { isStaleChunkError, recoverFromStaleChunk } from '@/lib/staleChunkRecovery';
 import {
   dateKey,
   dayDate,
@@ -30,6 +35,17 @@ import {
   type SaveMerchantNoteInput,
 } from '@/lib/merchant-notes';
 import type { MerchantNote } from '@/lib/tracker-helpers';
+import {
+  downloadMonthlyNotesMarkdown,
+  exportMonthlyNotesPdf,
+  type MonthlyNotesExportData,
+} from '../monthlyNotesExport';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { NoteEditor, type NoteEditorTarget } from './NoteEditor';
 import '../notes.css';
 
@@ -56,6 +72,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [monthDraft, setMonthDraft] = useState('');
   const [monthDirty, setMonthDirty] = useState(false);
   const [monthJustSaved, setMonthJustSaved] = useState(false);
+  const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
 
   const monthNote = getMonthNote(notes, month);
   const dayNotes = getDayNotesForMonth(notes, month);
@@ -95,6 +112,28 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
   }, [monthValue]);
+
+  // The overall note is a live view, not a third stored note: it always
+  // reflects the daily notes. Current month runs 1..today; past months show
+  // the full month; future months have nothing to show yet.
+  const overallDays = useMemo(() => {
+    const year = monthValue.getFullYear();
+    const monthIndex = monthValue.getMonth();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const todayDay = Number(todayKey.slice(-2));
+    const endDay = month === currentMonth
+      ? todayDay
+      : month < currentMonth
+        ? daysInMonth
+        : 0;
+
+    return Array.from({ length: endDay }, (_, index) => {
+      const day = dateKey(new Date(year, monthIndex, index + 1));
+      return { day, note: getDayNote(notes, day) };
+    });
+  }, [monthValue, month, currentMonth, todayKey, notes]);
+
+  const overallNotedCount = overallDays.filter(({ note }) => note?.body).length;
 
   useEffect(() => {
     setMonthDraft(monthNote?.body ?? '');
@@ -174,6 +213,37 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
       toast.success(t('noteCopied'));
     } catch {
       toast.error(t('noteCopyMonth'));
+    }
+  };
+
+  const canExport = Boolean(monthDraft.trim() || dayNotes.length > 0);
+
+  const exportMonth = async (format: 'pdf' | 'markdown') => {
+    if (!canExport || exporting) return;
+    const data: MonthlyNotesExportData = {
+      month,
+      monthBody: monthDraft,
+      monthUpdatedAt: monthDirty ? Date.now() : monthNote?.updatedAt,
+      dayNotes,
+      lang: t.lang === 'ar' ? 'ar' : 'en',
+      exportedAt: Date.now(),
+    };
+    flushMonth();
+    setExporting(format);
+    try {
+      if (format === 'markdown') downloadMonthlyNotesMarkdown(data);
+      else await exportMonthlyNotesPdf(data);
+      toast.success(t('noteExportDone'));
+    } catch (err) {
+      console.error('Monthly notes export failed', format, err);
+      if (isStaleChunkError(err)) {
+        toast.error(t('noteExportUpdating'));
+        await recoverFromStaleChunk();
+        return;
+      }
+      toast.error(t('exportFailed'));
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -273,15 +343,45 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
 
             <div className="notes-calendar-footer">
               <span className="notes-calendar-legend"><i /> {t('noteCalendarHint')}</span>
-              <button
-                type="button"
-                className="notes-copy-button"
-                onClick={() => void copyMonth()}
-                disabled={dayNotes.length === 0 && !monthNote?.body && !monthDraft.trim()}
-              >
-                <Copy />
-                <span>{t('noteCopyMonth')}</span>
-              </button>
+              <div className="notes-calendar-actions">
+                <button
+                  type="button"
+                  className="notes-copy-button"
+                  onClick={() => void copyMonth()}
+                  disabled={!canExport}
+                >
+                  <Copy />
+                  <span>{t('noteCopyMonth')}</span>
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="notes-export-button"
+                      disabled={!canExport || exporting !== null}
+                      aria-label={t('noteExportMonth')}
+                      title={canExport ? t('noteExportMonth') : t('noteExportEmpty')}
+                    >
+                      {exporting ? <Loader2 className="animate-spin" /> : <Download />}
+                      <span>{exporting ? t('exporting') : t('lgExport')}</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    dir={t.isRTL ? 'rtl' : 'ltr'}
+                    className="notes-export-menu"
+                  >
+                    <DropdownMenuItem className="notes-export-item text-[11px] font-bold" onSelect={() => void exportMonth('pdf')}>
+                      <FileDown />
+                      <span>{t('exportPdf')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="notes-export-item text-[11px] font-bold" onSelect={() => void exportMonth('markdown')}>
+                      <FileText />
+                      <span>{t('noteExportMarkdown')}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </aside>
 
@@ -356,47 +456,75 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
                   </div>
                 </section>
 
-                <section className="notes-day-section">
-                  <div className="notes-section-head">
+                <section className="notes-day-section notes-overall-section">
+                  <div className="notes-section-head notes-overall-head">
                     <div>
-                      <span className="notes-kicker">{t('noteQuickCapture')}</span>
-                      <h2>{t('noteDailyNotes')}</h2>
+                      <span className="notes-kicker">{t('noteOverallKicker')}</span>
+                      <h2>{t('noteOverallTitle')}</h2>
+                      <p className="notes-overall-subtitle">
+                        {month === currentMonth ? t('noteOverallSubtitleToday') : t('noteOverallSubtitleMonth')}
+                      </p>
                     </div>
-                    <span className="notes-section-count">{dayNotes.length} {dailyCountLabel}</span>
+                    <span className="notes-section-count">{overallNotedCount} / {overallDays.length} {t('noteDays')}</span>
                   </div>
 
-                  {dayNotes.length === 0 ? (
-                    <div className="notes-empty">
+                  {overallDays.length === 0 ? (
+                    <div className="notes-empty notes-empty--small">
                       <div className="notes-empty-icon"><NotebookPen /></div>
-                      <h3>{t('noteNoDailyNotes')}</h3>
-                      <p>{t('noteNoDailyNotesHint')}</p>
-                      <button type="button" className="notes-secondary-action" onClick={() => openDay(todayKey)}>
-                        <Plus />
-                        <span>{t('noteStartToday')}</span>
-                      </button>
+                      <h3>{t('noteOverallFuture')}</h3>
                     </div>
                   ) : (
-                    <div className="notes-day-list">
-                      {dayNotes.map(note => (
-                        <article key={note.id} className="notes-day-card">
-                          <button type="button" className="notes-day-main" onClick={() => openDay(note.period)}>
-                            <span className="notes-day-date">
-                              <strong>{Number(note.period.slice(-2))}</strong>
-                              <span>{formatWeekday(note.period)}</span>
-                            </span>
-                            <span className="notes-day-content">
-                              <span className="notes-day-title-row">
-                                <span className="notes-day-title">{formatFullDay(note.period)}</span>
-                                <span className="notes-day-edited">{t('noteEdited')} {relativeEdited(note.updatedAt)}</span>
+                    <div className="notes-overall-note">
+                      <div className="notes-overall-paper-head">
+                        <strong>{monthLabel}</strong>
+                        <span>{t('noteOverallTitle')}</span>
+                      </div>
+                      <div className="notes-overall-list">
+                        {overallDays.map(({ day, note }) => (
+                          <article
+                            key={day}
+                            className={cn(
+                              'notes-day-card',
+                              'notes-overall-row',
+                              !note && 'is-empty',
+                              day === todayKey && 'is-today',
+                            )}
+                          >
+                            <button
+                              type="button"
+                              className="notes-day-main"
+                              onClick={() => openDay(day)}
+                              aria-label={formatFullDay(day)}
+                            >
+                              <span className="notes-day-date">
+                                <strong>{Number(day.slice(-2))}</strong>
+                                <span>{formatWeekday(day)}</span>
                               </span>
-                              <span className="notes-day-body">{note.body}</span>
-                            </span>
-                          </button>
-                          <button type="button" className="notes-day-edit" onClick={() => openDay(note.period)} aria-label={t('noteSave')}>
-                            <Pencil />
-                          </button>
-                        </article>
-                      ))}
+                              <span className="notes-day-content">
+                                <span className="notes-day-title-row">
+                                  <span className="notes-day-title">{formatFullDay(day)}</span>
+                                  {note ? (
+                                    <span className="notes-day-edited">{t('noteEdited')} {relativeEdited(note.updatedAt)}</span>
+                                  ) : day === todayKey ? (
+                                    <span className="notes-overall-today">{t('noteToday')}</span>
+                                  ) : null}
+                                </span>
+                                <span className="notes-day-body">
+                                  {note?.body || t('noteOverallEmptyDay')}
+                                </span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="notes-day-edit"
+                              onClick={() => openDay(day)}
+                              aria-label={t('noteOpenDay')}
+                            >
+                              {note ? <Pencil /> : <Plus />}
+                            </button>
+                          </article>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </section>
