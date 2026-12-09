@@ -2,6 +2,7 @@ import { preserveExchangeRegistrations } from './exchange-registration';
 // Production-ready tracker state bootstrap — loads imported/local state first, then cloud
 import { computeFIFO, mergeLoansByRecency, withoutDeletedRepayments, type TrackerState, type DerivedState } from './tracker-helpers';
 import { mergeTransfersByRecency } from './usdt-transfers';
+import { mergeDeletedMerchantNoteIds, mergeMerchantNotesByRecency, withoutDeletedMerchantNotes } from './merchant-notes';
 import { getCurrentTrackerState, hasMeaningfulTrackerData, isTrackerDataCleared } from './tracker-backup';
 
 interface StateOverrides {
@@ -104,6 +105,8 @@ export function buildStateFrom(
     deletedBatchIds: Array.isArray(stored?.deletedBatchIds) ? stored.deletedBatchIds : [],
     deletedRepaymentIds: Array.isArray(stored?.deletedRepaymentIds) ? stored.deletedRepaymentIds : [],
     usdtTransfers: Array.isArray(stored?.usdtTransfers) ? stored.usdtTransfers : [],
+    merchantNotes: Array.isArray(stored?.merchantNotes) ? stored.merchantNotes : [],
+    deletedMerchantNoteIds: Array.isArray(stored?.deletedMerchantNoteIds) ? stored.deletedMerchantNoteIds : [],
     settings: {
       lowStockThreshold: overrides?.lowStockThreshold ?? asNumber(stored?.settings?.lowStockThreshold, 5000),
       priceAlertThreshold: overrides?.priceAlertThreshold ?? asNumber(stored?.settings?.priceAlertThreshold, 2),
@@ -155,6 +158,7 @@ export function mergeLocalAndCloud(
     const deletedLoanIds = unionDeletedLoanIds(cleanLocal.deletedLoanIds, cleanCloud.deletedLoanIds);
     const deletedBatchIds = unionDeletedBatchIds(cleanLocal.deletedBatchIds, cleanCloud.deletedBatchIds);
     const deletedRepaymentIds = unionDeletedRepaymentIds(cleanLocal.deletedRepaymentIds, cleanCloud.deletedRepaymentIds);
+    const deletedMerchantNoteIds = mergeDeletedMerchantNoteIds(cleanLocal.deletedMerchantNoteIds, cleanCloud.deletedMerchantNoteIds);
     return {
       ...cleanLocal,
       ...cleanCloud,
@@ -175,12 +179,18 @@ export function mergeLocalAndCloud(
       deletedBatchIds,
       deletedRepaymentIds,
       usdtTransfers: mergeTransfersByRecency(cleanLocal.usdtTransfers, cleanCloud.usdtTransfers),
+      merchantNotes: withoutDeletedMerchantNotes(
+        mergeMerchantNotesByRecency(cleanLocal.merchantNotes, cleanCloud.merchantNotes),
+        deletedMerchantNoteIds,
+      ),
+      deletedMerchantNoteIds,
     };
   }
 
   const deletedLoanIds = unionDeletedLoanIds(local.deletedLoanIds, cloud.deletedLoanIds);
   const deletedBatchIds = unionDeletedBatchIds(local.deletedBatchIds, cloud.deletedBatchIds);
   const deletedRepaymentIds = unionDeletedRepaymentIds(local.deletedRepaymentIds, cloud.deletedRepaymentIds);
+  const deletedMerchantNoteIds = mergeDeletedMerchantNoteIds(local.deletedMerchantNoteIds, cloud.deletedMerchantNoteIds);
   return {
     ...local,
     ...cloud,
@@ -199,6 +209,11 @@ export function mergeLocalAndCloud(
     deletedBatchIds,
     deletedRepaymentIds,
     usdtTransfers: mergeTransfersByRecency(local.usdtTransfers, cloud.usdtTransfers),
+    merchantNotes: withoutDeletedMerchantNotes(
+      mergeMerchantNotesByRecency(local.merchantNotes, cloud.merchantNotes),
+      deletedMerchantNoteIds,
+    ),
+    deletedMerchantNoteIds,
   };
 }
 

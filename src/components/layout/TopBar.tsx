@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Menu, Search, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Menu, NotebookPen, Search, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import ActivityCenter from '@/components/notifications/ActivityCenter';
 import { useTheme } from '@/lib/theme-context';
 import { useT } from '@/lib/i18n';
@@ -69,6 +70,7 @@ export function TopBar({ isMobile = false, loansReference = false, onMenuClick }
         <span className="loans-brand-avatar">{merchantProfile?.display_name?.split(/\s+/).slice(0, 2).map(part => part[0]).join('') || 'MA'}<i /></span>
         <span><b>The Tracker</b><small>P2P Operations</small></span>
       </button>
+      <Link className="loans-top-icon" to="/notes" aria-label={t('notebook')} title={t('notebook')}><NotebookPen /></Link>
       <a className="loans-top-icon" href="/trading/orders" aria-label={t('search')}><Search /></a>
       <a className="loans-top-icon" href="/settings" aria-label={t('settings')}><SlidersHorizontal /></a>
       <ThemeColorPicker compact />
@@ -197,6 +199,20 @@ export function TopBar({ isMobile = false, loansReference = false, onMenuClick }
 
       {/* ── New | Classic, shared by every tracker page ── */}
       <LayoutSwitch design={design} onChange={setDesign} className={cn('shrink-0', isMobile ? 'in-topbar ms-auto' : 'in-topbar-desk')} />
+
+      {/* ── Notebook: one tap from every merchant page ── */}
+      <Link
+        to="/notes"
+        aria-label={t('notebook')}
+        title={t('notebook')}
+        className={cn(
+          'flex shrink-0 items-center gap-1 rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+          isMobile ? 'px-[3px] py-[3px]' : 'px-1.5 py-1',
+        )}
+      >
+        <NotebookPen className={isMobile ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+        <span className="hidden text-[10px] font-semibold md:inline">{t('notebook')}</span>
+      </Link>
 
       {/* ── Activity ── */}
       <div className="max-md:order-[-1] shrink-0">

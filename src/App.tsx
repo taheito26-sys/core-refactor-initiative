@@ -196,6 +196,7 @@ const OrdersPage = React.lazy(() => import('./pages/OrdersPage'));
 const OrdersImportLedgerPage = React.lazy(() => import('./pages/OrdersImportLedgerPage'));
 const StockPage = React.lazy(() => import('./pages/StockPage'));
 const CashPage = React.lazy(() => import('./pages/CashPage'));
+const NotebookPage = React.lazy(() => import('./pages/NotebookPage'));
 const P2PTrackerPage = React.lazy(() => import('./pages/P2PTrackerPage'));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 const MerchantsPage = React.lazy(() => import('./pages/MerchantsPage'));
@@ -434,6 +435,7 @@ const App = () => (
                   <Route path="/trading/orders/import-ledger" element={<OrdersImportLedgerPage />} />
                   <Route path="/trading/stock" element={<StockPage />} />
                   <Route path="/trading/cash" element={<CashPage />} />
+                  <Route path="/notes" element={<NotebookPage />} />
                   <Route path="/trading/net-position" element={<Navigate to="/trading/cash?tab=net-position" replace />} />
                   {/* The calendar is now a tab of the Orders page. */}
                   <Route path="/trading/calendar" element={<Navigate to="/trading/orders?tab=calendar" replace />} />

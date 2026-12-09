@@ -830,6 +830,24 @@ export interface Supplier {
   createdAt: number;
 }
 
+export type MerchantNoteKind = 'month' | 'day';
+
+/**
+ * A freeform notebook entry. There is exactly one month note per month and
+ * one day note per calendar day, keyed by `merchant-note:<kind>:<period>`.
+ * The stable id lets edits from two devices merge by `updatedAt` instead of
+ * creating duplicate notes for the same period.
+ */
+export interface MerchantNote {
+  id: string;
+  kind: MerchantNoteKind;
+  /** `YYYY-MM-DD` for a day note, `YYYY-MM` for a month note. */
+  period: string;
+  body: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface TrackerState {
   currency: 'QAR' | 'EGP' | 'USDT';
   range: string;
@@ -912,6 +930,10 @@ export interface TrackerState {
    * removed, and merged by `updatedAt` (see mergeTransfersByRecency).
    */
   usdtTransfers?: UsdtTransfer[];
+  /** Merchant notebook: one month note per month and one day note per day. */
+  merchantNotes?: MerchantNote[];
+  /** Tombstones (`id@deletedAt`) so stale copies cannot resurrect deleted notes. */
+  deletedMerchantNoteIds?: string[];
   settings: { lowStockThreshold: number; priceAlertThreshold: number };
   cal: { year: number; month: number; selectedDay: number | null };
 }

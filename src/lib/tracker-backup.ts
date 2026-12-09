@@ -47,6 +47,7 @@ const TRACKER_DATA_KEYS = [
   'cashAccounts',
   'cashLedger',
   'cashHistory',
+  'merchantNotes',
 ] as const;
 
 function storageKeys(storage: Storage): string[] {

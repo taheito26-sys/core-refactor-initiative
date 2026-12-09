@@ -9,6 +9,7 @@ import { clearCashStateFromCloud, saveCashToCloud, resetCashSyncSession } from '
 import { hasMeaningfulTrackerData } from './tracker-backup';
 import { mergeLoansByRecency, mergeBatchesByRecency, withoutDeletedRepayments, type TrackerState } from './tracker-helpers';
 import { mergeTransfersByRecency } from './usdt-transfers';
+import { mergeDeletedMerchantNoteIds, mergeMerchantNotesByRecency, withoutDeletedMerchantNotes } from './merchant-notes';
 import { assertNoNewDuplicateBatches } from '@/features/stock/lib/batch-identity';
 import { uploadVaultBackup } from './supabase-vault';
 
@@ -211,6 +212,10 @@ export function mergeTrackerStatesForMerchant(rows: TrackerSnapshotRow[]): Parti
       cashHistory: mergeArrayById(merged.cashHistory, Array.isArray(state.cashHistory) ? state.cashHistory : []),
       customerLoans: mergeLoansByRecency(merged.customerLoans, Array.isArray(state.customerLoans) ? state.customerLoans : []),
       usdtTransfers: mergeTransfersByRecency(merged.usdtTransfers, Array.isArray(state.usdtTransfers) ? state.usdtTransfers : []),
+      merchantNotes: mergeMerchantNotesByRecency(
+        merged.merchantNotes,
+        Array.isArray(state.merchantNotes) ? state.merchantNotes : [],
+      ),
       // Union tombstones across every member's row too — a delete recorded
       // by any team member must stick for everyone, not just the deleter.
       deletedLoanIds: Array.from(new Set([
@@ -233,6 +238,10 @@ export function mergeTrackerStatesForMerchant(rows: TrackerSnapshotRow[]): Parti
         ...(merged.deletedCustomerIds || []),
         ...(Array.isArray(state.deletedCustomerIds) ? state.deletedCustomerIds : []),
       ])).slice(-500),
+      deletedMerchantNoteIds: mergeDeletedMerchantNoteIds(
+        merged.deletedMerchantNoteIds,
+        Array.isArray(state.deletedMerchantNoteIds) ? state.deletedMerchantNoteIds : [],
+      ),
     };
   }
   if (merged.customers && merged.deletedCustomerIds?.length) {
@@ -253,6 +262,9 @@ export function mergeTrackerStatesForMerchant(rows: TrackerSnapshotRow[]): Parti
   if (merged.trades && merged.deletedTradeIds?.length) {
     const deleted = new Set(merged.deletedTradeIds);
     merged.trades = merged.trades.filter(tr => !deleted.has(tr.id));
+  }
+  if (merged.merchantNotes && merged.deletedMerchantNoteIds?.length) {
+    merged.merchantNotes = withoutDeletedMerchantNotes(merged.merchantNotes, merged.deletedMerchantNoteIds);
   }
   return merged;
 }
@@ -295,7 +307,8 @@ function isEmptyClearState(state: TrackerState): boolean {
   const data = state as unknown as Record<string, unknown>;
   return ['batches', 'trades', 'customers', 'suppliers', 'cashAccounts', 'cashLedger', 'cashHistory']
     .every(key => Array.isArray(data[key]) && data[key].length === 0)
-    && ['customerLoans', 'usdtTransfers'].every(key => data[key] == null || (Array.isArray(data[key]) && data[key].length === 0))
+    && ['customerLoans', 'usdtTransfers', 'merchantNotes', 'deletedMerchantNoteIds']
+      .every(key => data[key] == null || (Array.isArray(data[key]) && data[key].length === 0))
     && state.cashQAR === 0 && !state.cashOwner;
 }
 
@@ -404,6 +417,15 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
     const mergedTrades = preserveExchangeRegistrations(latestState.trades, mergeArrayById(latestState.trades, stripped.trades))
       .filter(tr => !deletedTradeIds.includes((tr as { id: string }).id));
 
+    const deletedMerchantNoteIds = mergeDeletedMerchantNoteIds(
+      latestState.deletedMerchantNoteIds,
+      stripped.deletedMerchantNoteIds,
+    );
+    const mergedMerchantNotes = withoutDeletedMerchantNotes(
+      mergeMerchantNotesByRecency(latestState.merchantNotes, stripped.merchantNotes),
+      deletedMerchantNoteIds,
+    );
+
     // customers/suppliers are unioned by id on every save, exactly like
     // trades/batches/loans above — NOT only before the first cloud load of
     // the session. The previous code only merged them pre-load and then
@@ -442,6 +464,8 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
       // (latest updatedAt wins) is all that keeps a stale device from
       // undoing a newer edit or void.
       usdtTransfers: mergeTransfersByRecency(latestState.usdtTransfers, stripped.usdtTransfers),
+      merchantNotes: mergedMerchantNotes,
+      deletedMerchantNoteIds,
     };
 
     if (!_cloudLoadedThisSession) {

@@ -9,6 +9,7 @@ import {
   Wallet,
   Banknote,
   MessageCircle,
+  NotebookPen,
   Settings,
   Bell,
   LogOut,
@@ -43,6 +44,7 @@ export const tradingNav: NavItem[] = [
   { labelKey: 'stock', fallback: 'Stock', icon: Wallet, path: '/trading/stock' },
   { labelKey: 'cashManagement', fallback: 'Cash', icon: Banknote, path: '/trading/cash' },
   { labelKey: 'messages', fallback: 'Chat', icon: MessageCircle, path: '/chat' },
+  { labelKey: 'notebook', fallback: 'Notebook', icon: NotebookPen, path: '/notes' },
   { labelKey: 'p2pTracker', fallback: 'P2P Market', icon: Globe, path: '/trading/p2p' },
 ];
 
