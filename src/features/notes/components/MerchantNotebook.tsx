@@ -8,7 +8,9 @@ import {
   Download,
   FileDown,
   FileText,
+  ImagePlus,
   Loader2,
+  Mic,
   NotebookPen,
   Pencil,
   Plus,
@@ -48,7 +50,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { NoteEditor, type NoteEditorTarget } from './NoteEditor';
 import { OverallNoteSheet } from './OverallNoteSheet';
+import { JournalQuickCapture, type JournalQuickMode } from './JournalQuickCapture';
 import '../notes.css';
+import '../quickCapture.css';
 
 interface MerchantNotebookProps {
   notes?: MerchantNote[];
@@ -76,6 +80,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [monthJustSaved, setMonthJustSaved] = useState(false);
   const [monthComposing, setMonthComposing] = useState(false);
   const [overallOpen, setOverallOpen] = useState(false);
+  const [quickMode, setQuickMode] = useState<JournalQuickMode | null>(null);
   const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
   const monthTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -217,6 +222,23 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     openDay(day, true);
   };
 
+  // Captured voice/photo text belongs to today's note. Save it immediately so
+  // closing the editor without touching the text can never drop it.
+  const useQuickText = (text: string) => {
+    const note = getDayNote(notes, todayKey);
+    const existing = note?.body.trimEnd() ?? '';
+    const body = existing ? `${existing}\n\n${text}` : text;
+    onSave({ kind: 'day', period: todayKey, body });
+    setReturnToOverall(false);
+    setEditor({
+      kind: 'day',
+      period: todayKey,
+      noteId: note?.id,
+      initialBody: body,
+      dateLabel: formatFullDay(todayKey),
+    });
+  };
+
   const openMonthFromSearch = (monthToOpen: string) => {
     flushMonth();
     setSearch('');
@@ -292,10 +314,32 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
               <span><strong>{monthNoteCount}</strong> {monthCountLabel}</span>
             </div>
           </div>
-          <button type="button" className="notes-primary-action" onClick={() => openDay(todayKey)}>
-            <Plus />
-            <span>{t('noteAddToday')}</span>
-          </button>
+          <div className="notes-hero-actions">
+            <button type="button" className="notes-primary-action" onClick={() => openDay(todayKey)}>
+              <Plus />
+              <span>{t('noteAddToday')}</span>
+            </button>
+            <div className="notes-hero-secondary">
+              <button
+                type="button"
+                className="notes-secondary-action"
+                onClick={() => setQuickMode('voice')}
+                aria-label={t('journalVoiceNote')}
+              >
+                <Mic />
+                <span>{t('journalVoiceNote')}</span>
+              </button>
+              <button
+                type="button"
+                className="notes-secondary-action"
+                onClick={() => setQuickMode('photo')}
+                aria-label={t('journalAddPhoto')}
+              >
+                <ImagePlus />
+                <span>{t('journalAddPhoto')}</span>
+              </button>
+            </div>
+          </div>
         </header>
 
         <div className="notes-toolbar">
@@ -539,6 +583,13 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
         totalDays={overallDays.length}
         onOpenDay={openDayFromOverall}
         onClose={() => setOverallOpen(false)}
+      />
+
+      <JournalQuickCapture
+        open={quickMode !== null}
+        mode={quickMode}
+        onClose={() => setQuickMode(null)}
+        onUseText={useQuickText}
       />
 
       <NoteEditor

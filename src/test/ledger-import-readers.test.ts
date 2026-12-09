@@ -5,6 +5,16 @@ import { assessOcrTextQuality, extractTextFromImage } from '@/services/ledgerImp
 import { canSaveImportedRows } from '@/services/ledgerImport/guards';
 import { parseLedgerText } from '@/services/ledgerImport/parser';
 
+const tesseractMocks = vi.hoisted(() => ({
+  createWorker: vi.fn(),
+  recognize: vi.fn(),
+  terminate: vi.fn(),
+}));
+
+vi.mock('tesseract.js', () => ({
+  createWorker: tesseractMocks.createWorker,
+}));
+
 function mockFile(name: string, content: string): File {
   const encoder = new TextEncoder();
   const data = encoder.encode(content);
@@ -18,6 +28,10 @@ function mockFile(name: string, content: string): File {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  tesseractMocks.createWorker.mockReset();
+  tesseractMocks.recognize.mockReset();
+  tesseractMocks.terminate.mockReset();
 });
 
 describe('ledger import readers and guards', () => {
@@ -43,6 +57,7 @@ describe('ledger import readers and guards', () => {
   });
 
   it('image pipeline does not decode raw image bytes as text reader fallback', async () => {
+    vi.stubEnv('VITE_OCR_SERVICE_URL', 'https://ocr.test/extract');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ text: '', engine: 'easyocr', metadata: { mean_confidence: 0 } }),
@@ -58,6 +73,27 @@ describe('ledger import readers and guards', () => {
     const ocr = await extractTextFromImage(file);
     expect(ocr.ranOcr).toBe(true);
     expect(ocr.warning).toBeTruthy();
+  });
+
+  it('reads images locally when no hosted OCR service is configured', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    tesseractMocks.recognize.mockResolvedValue({
+      data: { text: 'محمد أرسل 20000 USDT على 3.77', confidence: 88 },
+    });
+    tesseractMocks.createWorker.mockResolvedValue({
+      recognize: tesseractMocks.recognize,
+      terminate: tesseractMocks.terminate,
+    });
+
+    const ocr = await extractTextFromImage(mockFile('photo.jpg', 'image'));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(tesseractMocks.createWorker).toHaveBeenCalledWith('ara+eng', 1);
+    expect(ocr.engine).toBe('tesseract');
+    expect(ocr.text).toContain('20000');
+    expect(ocr.warning).toBeNull();
+    expect(tesseractMocks.terminate).toHaveBeenCalled();
   });
 
   it('binary-like OCR text is rejected by heuristics', () => {

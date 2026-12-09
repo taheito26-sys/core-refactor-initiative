@@ -39,6 +39,12 @@ export async function extractTextFromImage(file: File): Promise<OcrExtractionRes
   const validation = validateImageFile(file);
   if (validation) throw new Error(validation);
 
+  // No hosted EasyOCR service is configured in this deployment. Read the
+  // image locally instead of uploading it to an endpoint that does not exist.
+  if (!import.meta.env.VITE_OCR_SERVICE_URL) {
+    return extractTextLocally(file);
+  }
+
   const endpoint = getOcrEndpoint();
   const formData = new FormData();
   formData.append('image', file);
@@ -46,36 +52,72 @@ export async function extractTextFromImage(file: File): Promise<OcrExtractionRes
   console.debug('[ledger-import:image] selected file', { name: file.name, type: file.type, size: file.size });
   console.debug('[ledger-import:image] OCR endpoint', endpoint);
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    body: formData,
-  });
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      body: formData,
+    });
 
-  if (!response.ok) {
-    throw new Error(`OCR backend request failed (${response.status})`);
+    if (!response.ok) {
+      throw new Error(`OCR backend request failed (${response.status})`);
+    }
+
+    const payload = await response.json() as {
+      text?: string;
+      engine?: string;
+      metadata?: Record<string, unknown>;
+    };
+
+    const text = (payload.text || '').trim();
+    const quality = assessOcrTextQuality(text);
+
+    console.debug('[ledger-import:image] OCR ran', {
+      ranOcr: true,
+      engine: payload.engine || 'easyocr',
+      textLength: text.length,
+      quality: quality.reason || 'ok',
+    });
+
+    return {
+      text,
+      ranOcr: true,
+      engine: payload.engine || 'easyocr',
+      warning: quality.isValid ? null : (quality.reason || 'OCR output quality is low'),
+      metadata: payload.metadata,
+    };
+  } catch (err) {
+    console.warn('[ledger-import:image] OCR backend unavailable, using local OCR', err);
+    return extractTextLocally(file);
   }
+}
 
-  const payload = await response.json() as {
-    text?: string;
-    engine?: string;
-    metadata?: Record<string, unknown>;
-  };
+/**
+ * The hosted EasyOCR service is optional. When it is not configured (or is
+ * down), read the image in the browser so photo notes still work. Tesseract's
+ * worker/core/language files are fetched from its CDN on first use.
+ */
+async function extractTextLocally(file: File): Promise<OcrExtractionResult> {
+  const { createWorker } = await import('tesseract.js');
+  const worker = await createWorker('ara+eng', 1);
+  try {
+    const { data } = await worker.recognize(file);
+    const text = (data.text || '').trim();
+    const quality = assessOcrTextQuality(text);
 
-  const text = (payload.text || '').trim();
-  const quality = assessOcrTextQuality(text);
+    console.debug('[ledger-import:image] local OCR ran', {
+      textLength: text.length,
+      confidence: data.confidence,
+      quality: quality.reason || 'ok',
+    });
 
-  console.debug('[ledger-import:image] OCR ran', {
-    ranOcr: true,
-    engine: payload.engine || 'easyocr',
-    textLength: text.length,
-    quality: quality.reason || 'ok',
-  });
-
-  return {
-    text,
-    ranOcr: true,
-    engine: payload.engine || 'easyocr',
-    warning: quality.isValid ? null : (quality.reason || 'OCR output quality is low'),
-    metadata: payload.metadata,
-  };
+    return {
+      text,
+      ranOcr: true,
+      engine: 'tesseract',
+      warning: quality.isValid ? null : (quality.reason || 'OCR output quality is low'),
+      metadata: { language: ['ar', 'en'], confidence: data.confidence },
+    };
+  } finally {
+    await worker.terminate();
+  }
 }

@@ -109,6 +109,52 @@ describe('MerchantNotebook', () => {
     expect(await screen.findByDisplayValue('Follow up with Ali')).toBeInTheDocument();
   });
 
+  it('adds dictated voice text to today\'s note and opens it for review', async () => {
+    const onSave = vi.fn();
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'journalVoiceNote' }));
+    const capture = await screen.findByRole('dialog');
+    expect(capture).toHaveTextContent('journalVoiceTitle');
+
+    const voiceInput = within(capture).getByLabelText('journalVoiceTitle') as HTMLTextAreaElement;
+    fireEvent.change(voiceInput, {
+      target: { value: 'New voice note' },
+    });
+    fireEvent.click(within(capture).getByRole('button', { name: 'journalInsertNote' }));
+
+    const editor = await screen.findByRole('dialog');
+    expect(within(editor).getByRole('textbox')).toHaveValue('Follow up with Ali\n\nNew voice note');
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'day',
+      period: '2026-12-09',
+      body: 'Follow up with Ali\n\nNew voice note',
+    });
+  });
+
+  it('opens the photo capture sheet from the notebook hero', async () => {
+    render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={vi.fn()}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'journalAddPhoto' }));
+    const capture = await screen.findByRole('dialog');
+    expect(capture).toHaveTextContent('journalPhotoTitle');
+    expect(within(capture).getByRole('button', { name: 'journalChooseImage' })).toBeInTheDocument();
+  });
+
   it('searches across months and filters the visible results', async () => {
     render(
       <MerchantNotebook
