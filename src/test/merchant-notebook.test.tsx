@@ -191,6 +191,83 @@ describe('MerchantNotebook', () => {
     });
   });
 
+  it('keeps the Arabic word the keyboard is still composing during a save re-render', async () => {
+    const onSave = vi.fn();
+    const { rerender } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    const textarea = screen.getByPlaceholderText('notePlaceholderMonth') as HTMLTextAreaElement;
+    fireEvent.compositionStart(textarea);
+    // Android/Gboard keeps the unfinished word in the textarea DOM until the
+    // composition ends; React state still holds the last committed text.
+    textarea.value = 'December plan جميعا';
+
+    rerender(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    expect(textarea.value).toBe('December plan جميعا');
+
+    fireEvent.compositionEnd(textarea);
+    await waitFor(
+      () => expect(onSave).toHaveBeenCalledWith({
+        kind: 'month',
+        period: '2026-12',
+        body: 'December plan جميعا',
+      }),
+      { timeout: 2000 },
+    );
+  });
+
+  it('keeps composing text in the day editor when autosave re-renders it', async () => {
+    const onSave = vi.fn();
+    const { rerender } = render(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'noteAddToday' }));
+    const textarea = (await screen.findByDisplayValue('Follow up with Ali')) as HTMLTextAreaElement;
+    fireEvent.compositionStart(textarea);
+    textarea.value = 'Follow up with Ali جميعا';
+
+    rerender(
+      <MerchantNotebook
+        notes={notes}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        today={new Date(2026, 11, 9, 12)}
+      />,
+    );
+
+    expect(textarea.value).toBe('Follow up with Ali جميعا');
+
+    fireEvent.compositionEnd(textarea);
+    await waitFor(
+      () => expect(onSave).toHaveBeenCalledWith({
+        kind: 'day',
+        period: '2026-12-09',
+        body: 'Follow up with Ali جميعا',
+      }),
+      { timeout: 2000 },
+    );
+  });
+
   it('disables export when the selected month has nothing to export', () => {
     render(
       <MerchantNotebook

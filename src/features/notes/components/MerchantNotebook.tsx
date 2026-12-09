@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -72,7 +72,9 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [monthDraft, setMonthDraft] = useState('');
   const [monthDirty, setMonthDirty] = useState(false);
   const [monthJustSaved, setMonthJustSaved] = useState(false);
+  const [monthComposing, setMonthComposing] = useState(false);
   const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
+  const monthTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const monthNote = getMonthNote(notes, month);
   const dayNotes = getDayNotesForMonth(notes, month);
@@ -139,6 +141,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     setMonthDraft(monthNote?.body ?? '');
     setMonthDirty(false);
     setMonthJustSaved(false);
+    setMonthComposing(false);
     // Only reset the draft when the visible month changes; autosave updates
     // monthNote while the user is typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,24 +150,38 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   // If the page opened before the cloud copy arrived, fill the empty month
   // editor once. Never overwrite a draft the merchant has already started.
   useEffect(() => {
-    if (cloudLoaded && !monthDirty && monthDraft === '' && monthNote?.body) {
+    if (
+      cloudLoaded
+      && !monthDirty
+      && !monthComposing
+      && monthDraft === ''
+      && monthNote?.body
+      && (!monthTextareaRef.current || monthTextareaRef.current.value === '')
+    ) {
       setMonthDraft(monthNote.body);
+      if (monthTextareaRef.current) monthTextareaRef.current.value = monthNote.body;
     }
-  }, [cloudLoaded, monthDirty, monthDraft, monthNote?.body]);
+  }, [cloudLoaded, monthDirty, monthComposing, monthDraft, monthNote?.body]);
 
   useEffect(() => {
-    if (!monthDirty) return undefined;
+    if (!monthDirty || monthComposing) return undefined;
     const timer = setTimeout(() => {
-      onSave({ kind: 'month', period: month, body: monthDraft });
+      const body = monthTextareaRef.current?.value ?? monthDraft;
+      onSave({ kind: 'month', period: month, body });
+      setMonthDraft(body);
       setMonthDirty(false);
       setMonthJustSaved(true);
     }, 900);
     return () => clearTimeout(timer);
-  }, [month, monthDraft, monthDirty, onSave]);
+  }, [month, monthDraft, monthDirty, monthComposing, onSave]);
+
+  const readMonthBody = () => monthTextareaRef.current?.value ?? monthDraft;
 
   const flushMonth = () => {
-    if (!monthDirty) return;
-    onSave({ kind: 'month', period: month, body: monthDraft });
+    const body = readMonthBody();
+    if (!monthDirty && body === (monthNote?.body ?? '')) return;
+    onSave({ kind: 'month', period: month, body });
+    setMonthDraft(body);
     setMonthDirty(false);
     setMonthJustSaved(true);
   };
@@ -200,9 +217,10 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
 
   const copyMonth = async () => {
     flushMonth();
+    const body = readMonthBody().trim() || monthNote?.body || '';
     const parts: string[] = [];
-    if (monthNote?.body || (monthDirty && monthDraft.trim())) {
-      parts.push(`${t('noteMonthNote')} — ${monthLabel}\n${monthDraft.trim() || monthNote?.body || ''}`);
+    if (body) {
+      parts.push(`${t('noteMonthNote')} — ${monthLabel}\n${body}`);
     }
     for (const note of [...dayNotes].sort((a, b) => a.period.localeCompare(b.period))) {
       parts.push(`${formatFullDay(note.period)}\n${note.body}`);
@@ -220,10 +238,11 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
 
   const exportMonth = async (format: 'pdf' | 'markdown') => {
     if (!canExport || exporting) return;
+    const body = readMonthBody();
     const data: MonthlyNotesExportData = {
       month,
-      monthBody: monthDraft,
-      monthUpdatedAt: monthDirty ? Date.now() : monthNote?.updatedAt,
+      monthBody: body,
+      monthUpdatedAt: monthDirty || body !== (monthNote?.body ?? '') ? Date.now() : monthNote?.updatedAt,
       dayNotes,
       lang: t.lang === 'ar' ? 'ar' : 'en',
       exportedAt: Date.now(),
@@ -432,16 +451,25 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
                         <h2>{monthLabel}</h2>
                       </div>
                     </div>
-                    <span className={cn('notes-save-state', monthDirty && 'is-dirty')} aria-live="polite">
-                      {monthDirty ? t('noteSaving') : (monthJustSaved || monthNote) ? <><Check /> {t('noteSaved')}</> : null}
+                    <span className={cn('notes-save-state', (monthDirty || monthComposing) && 'is-dirty')} aria-live="polite">
+                      {monthComposing ? t('noteUnsaved') : monthDirty ? t('noteSaving') : (monthJustSaved || monthNote) ? <><Check /> {t('noteSaved')}</> : null}
                     </span>
                   </div>
                   <p className="notes-month-hint">{t('noteMonthNoteHint')}</p>
                   <textarea
+                    key={month}
+                    ref={monthTextareaRef}
                     className="notes-month-textarea"
-                    value={monthDraft}
+                    defaultValue={monthNote?.body ?? ''}
                     onChange={event => {
                       setMonthDraft(event.target.value);
+                      setMonthDirty(true);
+                      setMonthJustSaved(false);
+                    }}
+                    onCompositionStart={() => setMonthComposing(true)}
+                    onCompositionEnd={event => {
+                      setMonthComposing(false);
+                      setMonthDraft(event.currentTarget.value);
                       setMonthDirty(true);
                       setMonthJustSaved(false);
                     }}

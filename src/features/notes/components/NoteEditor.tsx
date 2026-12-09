@@ -31,7 +31,9 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   const [draft, setDraft] = useState('');
   const [dirty, setDirty] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [composing, setComposing] = useState(false);
   const lastSavedRef = useRef('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const onSaveRef = useRef(onSave);
   const targetKey = target ? `${target.kind}:${target.period}` : '';
 
@@ -47,31 +49,37 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
     lastSavedRef.current = target.initialBody;
     setDirty(false);
     setJustSaved(false);
+    setComposing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
 
   useEffect(() => {
-    if (!target || !dirty) return undefined;
+    if (!target || !dirty || composing) return undefined;
     const timer = setTimeout(() => {
-      onSaveRef.current(draft);
-      lastSavedRef.current = draft;
+      const body = textareaRef.current?.value ?? draft;
+      onSaveRef.current(body);
+      lastSavedRef.current = body;
+      setDraft(body);
       setDirty(false);
       setJustSaved(true);
     }, 700);
     return () => clearTimeout(timer);
-  }, [draft, dirty, target]);
+  }, [draft, dirty, composing, target]);
 
   if (!target) return null;
 
   const save = () => {
-    onSaveRef.current(draft);
-    lastSavedRef.current = draft;
+    const body = textareaRef.current?.value ?? draft;
+    onSaveRef.current(body);
+    lastSavedRef.current = body;
+    setDraft(body);
     setDirty(false);
     setJustSaved(true);
   };
 
   const close = () => {
-    if (draft !== lastSavedRef.current) save();
+    const body = textareaRef.current?.value ?? draft;
+    if (body !== lastSavedRef.current) save();
     onClose();
   };
 
@@ -121,11 +129,20 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
           </p>
 
           <textarea
+            key={targetKey}
+            ref={textareaRef}
             autoFocus
             className="note-editor-textarea"
-            value={draft}
+            defaultValue={target.initialBody}
             onChange={event => {
               setDraft(event.target.value);
+              setDirty(true);
+              setJustSaved(false);
+            }}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={event => {
+              setComposing(false);
+              setDraft(event.currentTarget.value);
               setDirty(true);
               setJustSaved(false);
             }}
