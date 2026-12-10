@@ -10,7 +10,6 @@ import {
   CircleDollarSign,
   Clock3,
   ExternalLink,
-  Gauge,
   Info,
   Link2,
   Minus,
@@ -28,7 +27,6 @@ import { getCurrentTrackerState } from '@/lib/tracker-backup';
 import { useTheme } from '@/lib/theme-context';
 import {
   actionText,
-  MerchantDrawer,
   PriceBandChart,
   reasonText,
 } from '@/features/p2p/market-radar/MarketRadarCard';
@@ -45,7 +43,14 @@ import {
   type RadarSignal,
   type TargetRank,
 } from '@/features/p2p/market-radar/radar';
-import { useMarketRadar, type RadarMerchant } from '@/features/p2p/market-radar/useMarketRadar';
+import {
+  buildMerchantPerformance,
+  buildMerchantPerformanceTotals,
+  type PerformanceRange,
+} from '@/features/p2p/market-radar/merchant-performance';
+import { MerchantPerformancePanel } from '@/features/p2p/market-radar/MerchantPerformancePanel';
+import { MerchantPerformanceDrawer } from '@/features/p2p/market-radar/MerchantPerformanceDrawer';
+import { useMarketRadar } from '@/features/p2p/market-radar/useMarketRadar';
 import '@/features/p2p/p2p-market.css';
 import './public-radar.css';
 
@@ -196,177 +201,6 @@ function MoverGroup({
   );
 }
 
-function MerchantTable({
-  insights,
-  minPrice,
-  maxPrice,
-  ownUserNo,
-  onSelect,
-  L,
-}: {
-  insights: MerchantInsight[];
-  minPrice: number;
-  maxPrice: number;
-  ownUserNo: string | null;
-  onSelect: (userNo: string) => void;
-  L: (en: string, ar: string) => string;
-}) {
-  const span = Math.max(0.001, maxPrice - minPrice);
-
-  return (
-    <div className="rr-table-wrap">
-      <table className="rr-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>{L('Merchant', 'التاجر')}</th>
-            <th>{L('Ask price', 'سعر البيع')}</th>
-            <th>
-              <span className="rr-th-split">
-                <span className="rr-buy">{L('Buy', 'شراء')}</span>
-                <span>/</span>
-                <span className="rr-sell">{L('Sell', 'بيع')}</span>
-              </span>
-              <small>30d</small>
-            </th>
-            <th>{L('Visible stock', 'المخزون الظاهر')}</th>
-            <th>{L('30d stock Δ', 'تغير المخزون 30 يوم')}</th>
-            <th>{L('Est. sold', 'المبيع التقديري')}</th>
-            <th className="rr-col-secondary">{L('Done', 'الإتمام')}</th>
-            <th className="rr-col-secondary">{L('Release', 'الإفراج')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {insights.map((merchant) => {
-            const isOwn = merchant.userNo === ownUserNo;
-            const inTarget = merchant.rank >= 3 && merchant.rank <= 5;
-            const total = merchant.buyOrders30d + merchant.sellOrders30d;
-            const width = 8 + ((merchant.price - minPrice) / span) * 92;
-            return (
-              <tr
-                key={merchant.userNo}
-                className={`${isOwn ? 'is-own' : ''} ${inTarget ? 'is-target' : ''}`}
-                onClick={() => onSelect(merchant.userNo)}
-              >
-                <td><span className={`rr-rank ${merchant.rank <= 2 ? 'is-low' : inTarget ? 'is-target' : ''}`}>#{merchant.rank}</span></td>
-                <td>
-                  <div className="rr-merchant">
-                    <span className="rr-avatar">{initial(merchant.nick)}</span>
-                    <div>
-                      <b dir="auto">{merchant.nick}</b>
-                      <small>{isOwn ? L('YOUR AD', 'إعلانك') : inTarget ? L('target zone', 'منطقة الهدف') : L('top 15', 'أعلى 15')}</small>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div className="rr-price-cell">
-                    <b>{priceText(merchant.price)}</b>
-                    <span className="rr-price-track"><i style={{ width: `${width}%` }} /></span>
-                  </div>
-                </td>
-                <td>
-                  <div className="rr-split">
-                    <span className="rr-buy">{numberText(merchant.buyOrders30d)}</span>
-                    <i>/</i>
-                    <span className="rr-sell">{numberText(merchant.sellOrders30d)}</span>
-                  </div>
-                  <span className="rr-split-track">
-                    <i className="rr-split-buy" style={{ flex: merchant.buyOrders30d || 0.001 }} />
-                    <i className="rr-split-sell" style={{ flex: merchant.sellOrders30d || 0.001 }} />
-                  </span>
-                  <small className="rr-table-note">{total === 0 ? L('no orders', 'لا طلبات') : L(`${total} orders`, `${total} طلب`)}</small>
-                </td>
-                <td><b>{numberText(merchant.available)}</b> <small>USDT</small></td>
-                <td className={(merchant.stockDelta ?? 0) < 0 ? 'rr-down' : (merchant.stockDelta ?? 0) > 0 ? 'rr-up' : ''}>
-                  {merchant.stockDelta == null ? '—' : `${signedNumber(merchant.stockDelta)} USDT`}
-                </td>
-                <td className="rr-est-sold">
-                  {merchant.estimatedSold == null ? '—' : `${numberText(merchant.estimatedSold)} USDT`}
-                  <small>{L('stock drain', 'نقص المخزون')}</small>
-                </td>
-                <td className="rr-col-secondary">{merchant.completion == null ? '—' : `${(merchant.completion * 100).toFixed(1)}%`}</td>
-                <td className="rr-col-secondary">{merchant.releaseMinutes == null ? '—' : `${merchant.releaseMinutes.toFixed(1)}m`}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function MerchantCards({
-  insights,
-  minPrice,
-  maxPrice,
-  ownUserNo,
-  onSelect,
-  L,
-}: {
-  insights: MerchantInsight[];
-  minPrice: number;
-  maxPrice: number;
-  ownUserNo: string | null;
-  onSelect: (userNo: string) => void;
-  L: (en: string, ar: string) => string;
-}) {
-  const span = Math.max(0.001, maxPrice - minPrice);
-
-  return (
-    <div className="rr-mobile-merchants">
-      {insights.map((merchant) => {
-        const isOwn = merchant.userNo === ownUserNo;
-        const inTarget = merchant.rank >= 3 && merchant.rank <= 5;
-        const width = 8 + ((merchant.price - minPrice) / span) * 92;
-        const buyShare = merchant.buyShare == null ? null : Math.round(merchant.buyShare);
-        const sellShare = buyShare == null ? null : 100 - buyShare;
-        return (
-          <button
-            key={merchant.userNo}
-            type="button"
-            className={`rr-mobile-merchant ${isOwn ? 'is-own' : ''} ${inTarget ? 'is-target' : ''}`}
-            onClick={() => onSelect(merchant.userNo)}
-          >
-            <div className="rr-mobile-top">
-              <span className={`rr-rank ${merchant.rank <= 2 ? 'is-low' : inTarget ? 'is-target' : ''}`}>#{merchant.rank}</span>
-              <span className="rr-mobile-id">
-                <b dir="auto">{merchant.nick}</b>
-                <small>{isOwn ? L('YOUR AD', 'إعلانك') : inTarget ? L('TARGET ZONE', 'منطقة الهدف') : L('TOP 15', 'أعلى 15')} · {merchant.completion == null ? L('n/a completion', 'إتمام غير متاح') : `${(merchant.completion * 100).toFixed(0)}% ${L('completion', 'إتمام')}`}</small>
-              </span>
-              <span className="rr-mobile-price">{priceText(merchant.price)} <small>QAR</small></span>
-            </div>
-            <span className="rr-price-track"><i style={{ width: `${width}%` }} /></span>
-            <div className="rr-mobile-flow">
-              <div className="rr-mobile-flow-side is-buy">
-                <span>{L('Merchant buys', 'شراء التاجر')} <small>30D</small></span>
-                <b>{numberText(merchant.buyOrders30d)}</b>
-                <small>{buyShare == null ? '—' : `${buyShare}%`} {L('of orders', 'من الطلبات')}</small>
-              </div>
-              <div className="rr-mobile-flow-side is-sell">
-                <span>{L('Merchant sells', 'بيع التاجر')} <small>30D</small></span>
-                <b>{numberText(merchant.sellOrders30d)}</b>
-                <small>{sellShare == null ? '—' : `${sellShare}%`} {L('of orders', 'من الطلبات')}</small>
-              </div>
-            </div>
-            <div className="rr-mobile-stats">
-              <div>
-                <span>{L('Visible stock', 'المخزون الظاهر')}</span>
-                <b>{numberText(merchant.available)} <small>USDT</small></b>
-                <small className={(merchant.stockDelta ?? 0) < 0 ? 'rr-down' : 'rr-up'}>{signedNumber(merchant.stockDelta)} {L('24h', '24 س')}</small>
-              </div>
-              <div>
-                <span>{L('Est. sold', 'المبيع التقديري')}</span>
-                <b className="rr-sell">{merchant.estimatedSold == null ? '—' : numberText(merchant.estimatedSold)} <small>USDT</small></b>
-                <small>{L('from stock drain', 'من نقص المخزون')}</small>
-              </div>
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function SignalTile({ signal, L }: { signal: RadarSignal; L: (en: string, ar: string) => string }) {
   const up = signal.direction === 'up';
   const Icon = signal.direction === 'flat' ? Minus : up ? ArrowUpRight : ArrowDownRight;
@@ -457,10 +291,11 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
     }
     setPublicLang((value) => (value === 'ar' ? 'en' : 'ar'));
   };
-  const { scan, offers, history, merchantDaily, loading, error, refresh } = useMarketRadar('qatar');
+  const { scan, offers, buyOffers, history, merchantDaily, flowDaily, loading, error, refresh } = useMarketRadar('qatar');
   const [targetRank, setTargetRank] = useState<TargetRank>(4);
   const [range, setRange] = useState<'24h' | '7d' | '30d'>('7d');
-  const [selected, setSelected] = useState<RadarMerchant | null>(null);
+  const [performanceRange, setPerformanceRange] = useState<PerformanceRange>(7);
+  const [selectedUserNo, setSelectedUserNo] = useState<string | null>(null);
   const [ownUserNo, setOwnUserNo] = useState<string | null>(() => {
     try { return localStorage.getItem(OWN_USER_KEY); } catch { return null; }
   });
@@ -508,6 +343,17 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
     () => (scan ? buildMarketIntelligence(scan, offers, merchantDaily, history) : null),
     [scan, offers, merchantDaily, history],
   );
+  const performance = useMemo(
+    () => buildMerchantPerformance(offers, buyOffers, flowDaily, performanceRange),
+    [offers, buyOffers, flowDaily, performanceRange],
+  );
+  const performanceTotals = useMemo(
+    () => buildMerchantPerformanceTotals(performance),
+    [performance],
+  );
+  const selectedPerformance = selectedUserNo
+    ? performance.find((merchant) => merchant.userNo === selectedUserNo) ?? null
+    : null;
   const signals = useMemo(() => (scan ? buildRadarSignals(scan, history) : []), [scan, history]);
 
   const scanAge = scan ? Date.now() - new Date(scan.scanned_at).getTime() : null;
@@ -641,8 +487,6 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
     </button>
   );
 
-  const minPrice = Math.min(...offers.map((offer) => offer.price));
-  const maxPrice = Math.max(...offers.map((offer) => offer.price));
   const actionTone = recommendation.action === 'raise' ? 'rr-up' : recommendation.action === 'lower' ? 'rr-down' : 'rr-hold';
   const ActionIcon = recommendation.action === 'raise' ? TrendingUp : recommendation.action === 'lower' ? TrendingDown : Target;
 
@@ -658,12 +502,13 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
               <h1>{L('See the book.', 'شاهد السوق.')}<br /><em>{L('Price with intent.', 'سعّر بوعي.')}</em></h1>
               <p>
                 {L(
-                  'The top 15 USDT sellers, decoded. Track who is moving, how much stock is draining, and where your next ask belongs — never rank #1.',
-                  'أعلى 15 بائع USDT، بشكل واضح. تابع من يتحرك، كم ينخفض المخزون، وأين يجب أن يكون سعرك القادم — وليس المركز الأول أبدًا.',
+                  'The top 15 USDT sellers and buyers, decoded. Track every merchant’s sell and buy stock, inferred volume, orders and where your next ask belongs — never rank #1.',
+                  'أعلى 15 بائع ومشتري USDT، بشكل واضح. تابع مخزون البيع والشراء لكل تاجر، الحجم المستنتج، الطلبات، وأين يجب أن يكون سعرك القادم — وليس المركز الأول أبدًا.',
                 )}
               </p>
               <div className="rr-hero-notes">
-                <span><Users size={14} /> {offers.length} {L('unique merchants', 'تاجرًا فريدًا')}</span>
+                <span><Users size={14} /> {performance.length} {L('unique merchants', 'تاجرًا فريدًا')}</span>
+                <span><TrendingDown size={14} /> {offers.length} {L('sell ads', 'إعلان بيع')} · {buyOffers.length} {L('buy ads', 'إعلان شراء')}</span>
                 <span><Activity size={14} /> {L('scanned every minute', 'مسح كل دقيقة')}</span>
                 <span><ShieldCheck size={14} /> {L('never rank #1', 'لا المركز الأول أبدًا')}</span>
               </div>
@@ -693,7 +538,7 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
             <Kpi label={L('Lowest ask', 'أدنى عرض')} value={priceText(scan.lowest)} hint={`#1 · ${L('never undercut', 'لا تنزل تحته')}`} tone="rr-sell" />
             <Kpi label={L('#4 reference', 'مرجع #4')} value={priceText(scan.rank4)} hint={L('target zone #3–#5', 'منطقة الهدف #3–#5')} tone="rr-accent" />
             <Kpi label={L('Visible depth', 'العمق الظاهر')} value={numberText(scan.depth)} hint={`USDT · ${offers.length} ${L('merchants', 'تاجر')}`} />
-            <Kpi label={L('Est. sold · stock drain', 'المبيع التقديري · نقص المخزون')} value={numberText(intel.estimatedSoldTotal)} hint={`USDT · ${intel.estimatedSoldMerchants} ${L('merchants with daily data', 'تاجرًا ببيانات يومية')}`} tone="rr-sell" />
+            <Kpi label={L('Sold · stock drain', 'المباع · نقص المخزون')} value={numberText(performanceTotals.sold)} hint={`USDT · ${performanceRange === 1 ? '24H' : `${performanceRange}D`} · ${performanceTotals.sellers} ${L('sellers', 'بائع')}`} tone="rr-sell" />
             <Kpi label={L('Top-15 spread', 'فارق أعلى 15')} value={scan.spreadPct == null ? '—' : `${scan.spreadPct.toFixed(2)}%`} hint={`${intel.nearLowestCount} ${L('within 0.003 of #1', 'ضمن 0.003 من #1')}`} />
           </section>
 
@@ -723,36 +568,15 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
                 </div>
               </section>
 
-              <section className="rr-panel rr-ladder-panel">
-                <div className="rr-panel-head">
-                  <div>
-                    <span className="rr-panel-kicker"><Gauge size={14} /> {L('LIVE ASK LADDER', 'قائمة البيع المباشرة')}</span>
-                    <h3>{L('Top 15 merchant intelligence', 'ذكاء أعلى 15 تاجرًا')}</h3>
-                    <p>{L('Ask bars are red; buy orders green, sell orders red. Tap any row for the full profile.', 'أعمدة البيع حمراء؛ طلبات الشراء خضراء وطلبات البيع حمراء. اضغط أي صف للملف الكامل.')}</p>
-                  </div>
-                  <div className="rr-legend">
-                    <span><i className="rr-dot rr-dot-buy" /> {L('Buy', 'شراء')}</span>
-                    <span><i className="rr-dot rr-dot-sell" /> {L('Sell', 'بيع')}</span>
-                    <span><i className="rr-dot rr-dot-target" /> {L('Target', 'الهدف')}</span>
-                  </div>
-                </div>
-                <MerchantTable
-                  insights={intel.merchants}
-                  minPrice={minPrice}
-                  maxPrice={maxPrice}
-                  ownUserNo={ownUserNo}
-                  onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)}
-                  L={L}
-                />
-                <MerchantCards
-                  insights={intel.merchants}
-                  minPrice={minPrice}
-                  maxPrice={maxPrice}
-                  ownUserNo={ownUserNo}
-                  onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)}
-                  L={L}
-                />
-              </section>
+              <MerchantPerformancePanel
+                rows={performance}
+                totals={performanceTotals}
+                range={performanceRange}
+                onRange={setPerformanceRange}
+                onSelect={setSelectedUserNo}
+                ownUserNo={ownUserNo}
+                L={L}
+              />
             </div>
 
             <aside className="rr-side">
@@ -852,9 +676,9 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
                 />
                 <Insight
                   icon={<TrendingDown size={16} />}
-                  label={L('Estimated sold', 'المبيع التقديري')}
-                  value={`${numberText(intel.estimatedSoldTotal)} USDT`}
-                  detail={L('visible stock drain, not Binance’s private sold count', 'نقص المخزون الظاهر، وليس عدد المبيعات الخاص في Binance')}
+                  label={L('Recorded sold', 'المباع المسجل')}
+                  value={`${numberText(performanceTotals.sold)} USDT`}
+                  detail={`${performanceRange === 1 ? '24H' : `${performanceRange}D`} · ${L('visible stock drain, not Binance’s private sold count', 'نقص المخزون الظاهر، وليس عدد المبيعات الخاص في Binance')}`}
                   tone="rr-sell"
                 />
               </section>
@@ -866,10 +690,10 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
                     <h3>{L('Merchant watchlist', 'قائمة متابعة التجار')}</h3>
                   </div>
                 </div>
-                <MoverGroup title={L('Cutting price', 'يخفضون السعر')} items={intel.priceCutters} kind="price" L={L} onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)} />
-                <MoverGroup title={L('Raising price', 'يرفعون السعر')} items={intel.priceRaisers} kind="price" L={L} onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)} />
-                <MoverGroup title={L('Stock draining', 'المخزون ينخفض')} items={intel.stockDrainers} kind="stock" L={L} onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)} />
-                <MoverGroup title={L('Adding stock', 'يضيفون مخزونًا')} items={intel.stockBuilders} kind="stock" L={L} onSelect={(userNo) => setSelected(offers.find((offer) => offer.userNo === userNo) ?? null)} />
+                <MoverGroup title={L('Cutting price', 'يخفضون السعر')} items={intel.priceCutters} kind="price" L={L} onSelect={setSelectedUserNo} />
+                <MoverGroup title={L('Raising price', 'يرفعون السعر')} items={intel.priceRaisers} kind="price" L={L} onSelect={setSelectedUserNo} />
+                <MoverGroup title={L('Stock draining', 'المخزون ينخفض')} items={intel.stockDrainers} kind="stock" L={L} onSelect={setSelectedUserNo} />
+                <MoverGroup title={L('Adding stock', 'يضيفون مخزونًا')} items={intel.stockBuilders} kind="stock" L={L} onSelect={setSelectedUserNo} />
               </section>
             </aside>
           </div>
@@ -896,11 +720,11 @@ export default function PublicRadarPage({ embedded = false }: { embedded?: boole
         </footer>
       </div>
 
-      {selected && (
-        <MerchantDrawer
-          merchant={selected}
-          daily={merchantDaily}
-          onClose={() => setSelected(null)}
+      {selectedUserNo && (
+        <MerchantPerformanceDrawer
+          userNo={selectedUserNo}
+          fallback={selectedPerformance}
+          onClose={() => setSelectedUserNo(null)}
           L={L}
           lang={lang}
         />

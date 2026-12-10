@@ -2,13 +2,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { RadarHistoryPoint, RadarOffer, RadarSummary } from './radar';
 
+export type RadarSide = 'sell' | 'buy';
+
 export interface RadarScan extends RadarSummary {
   id: number;
   market: string;
   scanned_at: string;
+  buyHighest: number | null;
+  buyTop5Avg: number | null;
+  buyDepth: number;
+  buySpreadPct: number | null;
+  buyMerchantCount: number;
+  inferredSoldQty: number;
+  inferredBoughtQty: number;
 }
 
 export interface RadarMerchant extends RadarOffer {
+  side: RadarSide;
+  adsCount: number;
+  inferredQty: number;
+  restockedQty: number;
   online: boolean | null;
   active_seconds: number | null;
   last_active_at: string | null;
@@ -37,6 +50,29 @@ export interface MerchantDailyPoint {
   scanned_at: string;
 }
 
+export interface MerchantFlowPoint {
+  user_no: string;
+  side: RadarSide;
+  day: string;
+  sold_qty: number;
+  bought_qty: number;
+  restocked_qty: number;
+  price_open: number | null;
+  price_high: number | null;
+  price_low: number | null;
+  price_close: number | null;
+  stock_open: number | null;
+  stock_close: number | null;
+  ads_count: number | null;
+  rank_min: number | null;
+  rank_max: number | null;
+  rank_close: number | null;
+  sell_orders_delta: number;
+  buy_orders_delta: number;
+  online_samples: number;
+  samples: number;
+}
+
 const n = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
@@ -56,9 +92,17 @@ const mapSummary = (row: Record<string, unknown>): RadarScan => ({
   depth: n(row.depth) ?? 0,
   spreadPct: n(row.spread_pct),
   merchantCount: n(row.merchant_count) ?? 0,
+  buyHighest: n(row.buy_highest),
+  buyTop5Avg: n(row.buy_top5_avg),
+  buyDepth: n(row.buy_depth) ?? 0,
+  buySpreadPct: n(row.buy_spread_pct),
+  buyMerchantCount: n(row.buy_merchant_count) ?? 0,
+  inferredSoldQty: n(row.inferred_sold_qty) ?? 0,
+  inferredBoughtQty: n(row.inferred_bought_qty) ?? 0,
 });
 
 const mapOffer = (row: Record<string, unknown>): RadarMerchant => ({
+  side: row.side === 'buy' ? 'buy' : 'sell',
   rank: Number(row.rank ?? 0),
   userNo: String(row.user_no ?? ''),
   advNo: String(row.adv_no ?? ''),
@@ -70,6 +114,9 @@ const mapOffer = (row: Record<string, unknown>): RadarMerchant => ({
   methods: Array.isArray(row.methods) ? row.methods.map(String) : [],
   monthOrders: n(row.month_orders) ?? 0,
   monthFinishRate: n(row.month_finish_rate),
+  adsCount: n(row.ads_count) ?? 1,
+  inferredQty: n(row.inferred_qty) ?? 0,
+  restockedQty: n(row.restocked_qty) ?? 0,
   online: typeof row.online === 'boolean' ? row.online : null,
   active_seconds: n(row.active_seconds),
   last_active_at: row.last_active_at ? String(row.last_active_at) : null,
@@ -110,11 +157,36 @@ const mapDaily = (row: Record<string, unknown>): MerchantDailyPoint => ({
   scanned_at: String(row.scanned_at ?? ''),
 });
 
+const mapFlow = (row: Record<string, unknown>): MerchantFlowPoint => ({
+  user_no: String(row.user_no ?? ''),
+  side: row.side === 'buy' ? 'buy' : 'sell',
+  day: String(row.day ?? ''),
+  sold_qty: n(row.sold_qty) ?? 0,
+  bought_qty: n(row.bought_qty) ?? 0,
+  restocked_qty: n(row.restocked_qty) ?? 0,
+  price_open: n(row.price_open),
+  price_high: n(row.price_high),
+  price_low: n(row.price_low),
+  price_close: n(row.price_close),
+  stock_open: n(row.stock_open),
+  stock_close: n(row.stock_close),
+  ads_count: n(row.ads_count),
+  rank_min: n(row.rank_min),
+  rank_max: n(row.rank_max),
+  rank_close: n(row.rank_close),
+  sell_orders_delta: n(row.sell_orders_delta) ?? 0,
+  buy_orders_delta: n(row.buy_orders_delta) ?? 0,
+  online_samples: n(row.online_samples) ?? 0,
+  samples: n(row.samples) ?? 0,
+});
+
 export function useMarketRadar(market = 'qatar') {
   const [scan, setScan] = useState<RadarScan | null>(null);
   const [offers, setOffers] = useState<RadarMerchant[]>([]);
+  const [buyOffers, setBuyOffers] = useState<RadarMerchant[]>([]);
   const [history, setHistory] = useState<RadarHistoryPoint[]>([]);
   const [merchantDaily, setMerchantDaily] = useState<MerchantDailyPoint[]>([]);
+  const [flowDaily, setFlowDaily] = useState<MerchantFlowPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,24 +210,30 @@ export function useMarketRadar(market = 'qatar') {
       if (!latest) {
         setScan(null);
         setOffers([]);
+        setBuyOffers([]);
         setHistory([]);
         setMerchantDaily([]);
+        setFlowDaily([]);
         return;
       }
 
       const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
       const dayCutoff = cutoff.slice(0, 10);
-      const [offerResult, historyResult, dailyResult] = await Promise.all([
+      const [offerResult, historyResult, dailyResult, flowResult] = await Promise.all([
         db.from('p2p_radar_offers').select('*').eq('scan_id', latest.id).order('rank', { ascending: true }),
         db.from('p2p_radar_hourly').select('*').eq('market', market).gte('hour', cutoff).order('hour', { ascending: true }).limit(1000),
         db.from('p2p_radar_merchant_daily').select('*').eq('market', market).gte('day', dayCutoff).order('day', { ascending: true }).limit(1000),
+        db.from('p2p_radar_merchant_flow_daily').select('*').eq('market', market).gte('day', dayCutoff).order('day', { ascending: true }).limit(4000),
       ]);
 
       if (offerResult.error) throw offerResult.error;
+      const mappedOffers = ((offerResult.data ?? []) as Record<string, unknown>[]).map(mapOffer);
       setScan(mapSummary(latest));
-      setOffers(((offerResult.data ?? []) as Record<string, unknown>[]).map(mapOffer));
+      setOffers(mappedOffers.filter((offer) => offer.side === 'sell'));
+      setBuyOffers(mappedOffers.filter((offer) => offer.side === 'buy'));
       setHistory(((historyResult.data ?? []) as Record<string, unknown>[]).map(mapHistory));
       setMerchantDaily(((dailyResult.data ?? []) as Record<string, unknown>[]).map(mapDaily));
+      setFlowDaily(((flowResult.data ?? []) as Record<string, unknown>[]).map(mapFlow));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -184,5 +262,5 @@ export function useMarketRadar(market = 'qatar') {
     };
   }, [market, load]);
 
-  return { scan, offers, history, merchantDaily, loading, error, refresh: load };
+  return { scan, offers, buyOffers, history, merchantDaily, flowDaily, loading, error, refresh: load };
 }
