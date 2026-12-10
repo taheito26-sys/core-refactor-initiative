@@ -103,7 +103,7 @@ function clearStoredSupabaseSession(): boolean {
  */
 export async function signOutLocallyKeepingFaceId(): Promise<boolean> {
   try {
-    supabase.auth.stopAutoRefresh();
+    await supabase.auth.stopAutoRefresh();
   } catch {
     // Auto-refresh was not running; nothing to stop.
   }
