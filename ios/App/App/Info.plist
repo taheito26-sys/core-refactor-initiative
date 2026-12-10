@@ -51,6 +51,8 @@
 	<string>Microphone access is required for voice and video calls.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is required for video calls.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID unlocks TRACKER and authorises high-value order approvals.</string>
 
 	<!-- Background modes: audio keeps call audio alive; voip enables CallKit integration -->
 	<key>UIBackgroundModes</key>

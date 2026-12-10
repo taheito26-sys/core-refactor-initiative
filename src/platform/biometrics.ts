@@ -1,4 +1,5 @@
-import { getNativePlugin, isNativeApp } from "@/platform/runtime";
+import { isNativeApp } from "@/platform/runtime";
+import { authenticateWithNativeBiometrics, getNativeBiometry } from "@/platform/native-biometrics";
 import { triggerHapticError, triggerHapticSuccess } from "@/platform/haptics";
 
 const BIOMETRICS_ENABLED_KEY = "app_biometrics_security_enabled";
@@ -8,16 +9,6 @@ export type BiometricsAuthResult = {
   success: boolean;
   error?: string;
   cancelled?: boolean;
-};
-
-type NativeBiometricsPlugin = {
-  isAvailable?: () => Promise<{ isAvailable: boolean; biometryType?: string }>;
-  verifyIdentity?: (options: {
-    reason: string;
-    title?: string;
-    subtitle?: string;
-    description?: string;
-  }) => Promise<void>;
 };
 
 export class BiometricsService {
@@ -71,16 +62,9 @@ export class BiometricsService {
    */
   static async isHardwareSupported(): Promise<boolean> {
     if (isNativeApp()) {
-      const nativeBio = getNativePlugin<NativeBiometricsPlugin>("NativeBiometrics");
-      if (nativeBio?.isAvailable) {
-        try {
-          const res = await nativeBio.isAvailable();
-          return Boolean(res?.isAvailable);
-        } catch {
-          return true; // Native fallback
-        }
-      }
-      return true; // Supported natively
+      // LocalAuthentication-backed Face ID / Touch ID from the Capacitor shell.
+      const state = await getNativeBiometry();
+      return state.available;
     }
 
     // Web browser check: WebAuthn / PublicKeyCredential
@@ -100,24 +84,10 @@ export class BiometricsService {
    */
   static async authenticate(reason: string = "Confirm financial action"): Promise<BiometricsAuthResult> {
     if (isNativeApp()) {
-      const nativeBio = getNativePlugin<NativeBiometricsPlugin>("NativeBiometrics");
-      if (nativeBio?.verifyIdentity) {
-        try {
-          await nativeBio.verifyIdentity({
-            reason,
-            title: "Biometric Authentication",
-            subtitle: "Security Verification Required",
-            description: reason,
-          });
-          triggerHapticSuccess();
-          return { success: true };
-        } catch (err: unknown) {
-          triggerHapticError();
-          const errorMsg = err instanceof Error ? err.message : String(err);
-          const isCancelled = errorMsg.toLowerCase().includes("cancel") || errorMsg.toLowerCase().includes("user");
-          return { success: false, error: errorMsg, cancelled: isCancelled };
-        }
-      }
+      const result = await authenticateWithNativeBiometrics(reason);
+      if (result.ok) triggerHapticSuccess();
+      else triggerHapticError();
+      return { success: result.ok, error: result.message, cancelled: result.cancelled };
     }
 
     // WebAuthn / Browser Credential check or fallback confirmation modal

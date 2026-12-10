@@ -196,7 +196,10 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": path.resolve(__dirname, "./src"),
       },
-      dedupe: ["react", "react-dom"],
+      // Capacitor plugins that list @capacitor/core as a regular dependency
+      // (rather than a peer) pull in their own copy. Two cores in one bundle
+      // means two plugin registries, so keep every import on the app's copy.
+      dedupe: ["react", "react-dom", "@capacitor/core"],
     },
   };
 });

@@ -14,6 +14,7 @@ import { DriverGuard } from "@/features/auth/guards/DriverGuard";
 import { ThemeProvider } from "@/lib/theme-context";
 import { createPlaceholderPage } from "@/components/shared/PlaceholderPage";
 import { AuthDiagnostics } from "@/features/auth/components/AuthDiagnostics";
+import { NativeBiometricGate } from "@/features/auth/NativeBiometricGate";
 import { NativePlatformBootstrap } from "@/platform/native-bridge";
 import { ChatRuntimeBootstrap } from "@/features/chat/components/ChatRuntimeBootstrap";
 import { ExchangeAutoSyncBootstrap } from "@/features/exchanges/components/ExchangeAutoSyncBootstrap";
@@ -347,6 +348,7 @@ const App = () => (
           <NativePlatformBootstrap />
           <OfflineStatusBanner />
           <AuthProvider>
+            <NativeBiometricGate />
             <PwaDebugBadge />
             <MobileInstallPrompt />
             <AuthDiagnostics />
