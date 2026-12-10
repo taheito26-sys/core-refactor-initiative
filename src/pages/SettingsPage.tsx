@@ -17,7 +17,6 @@ import { localCur } from '@/lib/currency-locale';
 import { useAuth } from '@/features/auth/auth-context';
 import { BiometricsService } from '@/platform/biometrics';
 import { PasskeyLoginCard } from '@/features/auth/PasskeyLoginCard';
-import { NativeBiometricUnlockCard } from '@/features/auth/NativeBiometricUnlockCard';
 import { triggerHapticSelection } from '@/platform/haptics';
 import { buildStateFrom } from '@/lib/tracker-state';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -447,9 +446,6 @@ export default function SettingsPage() {
 
           {/* ── Face ID / Touch ID sign-in (WebAuthn passkey) ── */}
           <PasskeyLoginCard />
-
-          {/* ── Face ID app lock (Capacitor shell only) ── */}
-          <NativeBiometricUnlockCard />
 
           {/* ── Fonts & Accessibility ── */}
           <Card className="glass">

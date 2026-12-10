@@ -1,5 +1,4 @@
 import { withAuthDeadline, profileReadFailure } from './auth-request';
-import { clearPersistedSession, isRejectedSession } from './session-rejection';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { claimLocalScope, releaseLocalScope } from '@/lib/session-scope';
@@ -9,18 +8,9 @@ import {
   getAuthFlowContext,
   isNativeRuntime,
 } from '@/features/auth/auth-redirects';
-import { getNativePlugin, isNativeApp } from '@/platform/runtime';
+import { getNativePlugin } from '@/platform/runtime';
 import { startAppActivityTracking } from '@/lib/app-activity';
 import { unregisterPushDevicesOnSignOut } from '@/lib/push-cleanup';
-import { isNativeBiometricUnlockEnabled } from '@/platform/native-biometrics';
-import {
-  clearNativeRefreshCredential,
-  hasNativeRefreshCredential,
-} from '@/platform/native-keychain';
-import {
-  rememberFaceIdCredential,
-  signOutLocallyKeepingFaceId,
-} from '@/features/auth/native-faceid-signin';
 
 export interface Profile {
   id: string;
@@ -194,14 +184,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const merchantUnknown = !!merchantRes.error && !knownRef.current.merchant;
       const customerUnknown = !!customerRes.error && !knownRef.current.customer;
       if (hasError && (profileUnknown || (merchantUnknown && !knownRef.current.customer) || (customerUnknown && !knownRef.current.merchant))) {
-        // A session the server rejects cannot be fixed by retrying: every read
-        // fails the same way and the app would sit on its loading screen until
-        // the user reinstalls. Hand it back as an auth failure so the stored
-        // session is dropped and the login screen takes over.
-        if (isRejectedSession([profileRes.error, merchantRes.error, customerRes.error])) {
-          console.warn('[Auth] Stored session was rejected by the server — returning to sign-in');
-          return 'auth_failed' as const;
-        }
         console.error('[Auth] Profile lookup unresolved after retries — waiting instead of redirecting');
         return 'all_failed' as const;
       }
@@ -287,10 +269,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(newSession?.user ?? null);
 
       if (newSession?.user) {
-        // Keep the Keychain copy aligned with Supabase's rotating refresh
-        // token, so Face ID can sign this account back in after a sign-out.
-        void rememberFaceIdCredential(newSession);
-
         // Hand the device-local tracker caches to this user before anything
         // reads them. A different account's cached state is wiped here, so it
         // can neither be shown to this user nor merged into their snapshot.
@@ -305,21 +283,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         const result = await loadUserProfiles(newSession.user.id);
         if (isMounted) {
-          // The server refused this session. Retrying the same token cannot
-          // succeed, so end it here and let the login screen take over instead
-          // of leaving the app on its loading screen indefinitely.
-          if (result === 'auth_failed' && !profilesLoadedRef.current) {
-            clearPersistedSession();
-            void supabase.auth.stopAutoRefresh().catch(() => undefined);
-            setSession(null);
-            setUser(null);
-            setProfile(null);
-            setMerchantProfile(null);
-            setCustomerProfile(null);
-            knownRef.current = { profile: false, merchant: false, customer: false };
-            setIsLoading(false);
-            return;
-          }
           // If all profile queries failed, keep isLoading true to prevent
           // ProfileGuard from falsely redirecting to onboarding
           if (result === 'all_failed' && !profilesLoadedRef.current) {
@@ -463,36 +426,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    // With Face ID sign-in on, this device keeps a refresh token in the
-    // Keychain. GoTrue revokes the current refresh token on every sign-out
-    // scope, so a normal sign-out would kill the very credential Face ID
-    // needs. Drop the local session without calling the server instead.
-    const keepFaceIdCredential =
-      isNativeApp() && isNativeBiometricUnlockEnabled() && (await hasNativeRefreshCredential());
-
     // Remove this browser's subscription and this device's FCM token while the
     // session is still valid, so a shared device stops receiving pushes for
     // the account that is signing out.
     await unregisterPushDevicesOnSignOut();
-
-    if (keepFaceIdCredential) {
-      releaseLocalScope();
-      resetTrackerSyncSession();
-      appActivityStopRef.current?.();
-      appActivityStopRef.current = null;
-      setProfile(null);
-      setMerchantProfile(null);
-      setCustomerProfile(null);
-      const leftLocally = await signOutLocallyKeepingFaceId();
-      if (leftLocally) return;
-      // The stored session could not be cleared; fall back to a real sign-out
-      // so the device never stays signed in by accident.
-      await clearNativeRefreshCredential();
-    }
-
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
-    await clearNativeRefreshCredential();
     // Drop this user's device-local caches and in-memory sync state so the
     // next account to sign in on this device starts from their own data.
     releaseLocalScope();

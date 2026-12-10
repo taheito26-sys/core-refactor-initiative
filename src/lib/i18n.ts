@@ -2149,8 +2149,6 @@ const translations = {
   startupDelayed: { en: 'Loading is taking longer than expected', ar: 'يستغرق التحميل وقتًا أطول من المتوقع' },
   startupRetryHint: { en: 'Check your connection and retry. Your saved session and data are kept.', ar: 'تحقق من الاتصال وأعد المحاولة. تبقى جلستك وبياناتك المحفوظة كما هي.' },
   startupRetry: { en: 'Retry loading', ar: 'إعادة محاولة التحميل' },
-  startupSignOut: { en: 'Sign out and start over', ar: 'تسجيل الخروج والبدء من جديد' },
-  startupOffline: { en: 'This device looks offline. Reconnect, then retry.', ar: 'يبدو أن الجهاز غير متصل. أعد الاتصال ثم حاول مرة أخرى.' },
   loading: { en: 'Loading...', ar: 'جاري التحميل...' },
   family: { en: 'Family', ar: 'العائلة' },
   ratio: { en: 'Ratio', ar: 'النسبة' },

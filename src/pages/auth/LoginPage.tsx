@@ -22,11 +22,6 @@ import {
   loadSavedLogin,
   saveLogin,
 } from '@/lib/saved-login';
-import {
-  getFaceIdSignInState,
-  signInWithNativeFaceId,
-  type FaceIdSignInState,
-} from '@/features/auth/native-faceid-signin';
 
 // The synthetic email domain admin-create-customer-login uses for
 // username/password customer accounts — the customer only ever sees or
@@ -42,14 +37,13 @@ function toLoginEmail(identifier: string): string {
 }
 
 export default function LoginPage() {
-  const [busy, setBusy] = useState<'password' | 'google' | 'passkey' | 'faceid' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'google' | 'passkey' | null>(null);
   const loading = busy !== null;
   const [username, setUsername] = useState(() => getRememberedIdentifier());
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(() => getRememberPreference());
   const [loginError, setLoginError] = useState('');
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
-  const [faceIdState, setFaceIdState] = useState<FaceIdSignInState | null>(null);
   const { login, loginWithGoogle, devLogin, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const t = useT();
@@ -104,11 +98,6 @@ export default function LoginPage() {
     void getPasskeyAvailability().then(result => {
       if (alive) setPasskeyAvailable(result === 'available' && hasPasskeyEnrollmentHint());
     });
-    // The native app cannot use WebAuthn; it signs in with a Keychain token
-    // instead, which is only offered once the user turned it on in Settings.
-    void getFaceIdSignInState().then(state => {
-      if (alive) setFaceIdState(state);
-    });
     return () => {
       alive = false;
     };
@@ -156,22 +145,6 @@ export default function LoginPage() {
       const message = describePasskeyError(result.error, t.isRTL);
       setLoginError(message);
       toast.error(message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleFaceIdLogin = async () => {
-    if (loading) return;
-    setLoginError('');
-    setBusy('faceid');
-    try {
-      const result = await signInWithNativeFaceId(t.isRTL);
-      if (result.ok || result.cancelled) return; // the session listener redirects
-      const message = result.message ?? (t.isRTL ? 'تعذّر الدخول بـ Face ID' : 'Face ID sign-in failed');
-      setLoginError(message);
-      toast.error(message);
-      if (result.needsPassword) setFaceIdState(state => (state ? { ...state, available: false } : state));
     } finally {
       setBusy(null);
     }
@@ -362,25 +335,6 @@ export default function LoginPage() {
                       {busy === 'password' ? <Loader2 className="h-5 w-5 animate-spin" /> : (t.isRTL ? 'تسجيل الدخول' : 'Sign in')}
                     </Button>
                   </form>
-                  {faceIdState?.available && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={handleFaceIdLogin}
-                      disabled={loading}
-                      className="w-full h-12 text-sm font-semibold gap-2 rounded-xl border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15 hover:text-[#d4af37] lg:border-input lg:bg-transparent lg:text-foreground lg:hover:bg-muted"
-                    >
-                      {busy === 'faceid' ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                      ) : (
-                        <ScanFace className="h-5 w-5" />
-                      )}
-                      {t.isRTL
-                        ? `الدخول بـ ${faceIdState.label}`
-                        : `Sign in with ${faceIdState.label}`}
-                    </Button>
-                  )}
                   {/* Only shown on devices that can actually run a platform
                       passkey ceremony (Face ID / Touch ID / fingerprint). */}
                   {passkeyAvailable && (
