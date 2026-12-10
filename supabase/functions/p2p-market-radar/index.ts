@@ -243,17 +243,18 @@ function summarize(offers: Any[], side: Side) {
     : (prices[middle - 1] + prices[middle]) / 2;
   const best = side === "sell" ? prices[0] : prices[prices.length - 1];
   const worst = side === "sell" ? prices[prices.length - 1] : prices[0];
-  const top5 = side === "sell" ? prices.slice(0, 5) : prices.slice(-5).reverse();
+  const ranked = side === "sell" ? prices : [...prices].reverse();
+  const top5 = ranked.slice(0, 5);
 
   return {
     best: round(best),
-    rank3: prices[2] !== undefined ? round(prices[2]) : null,
-    rank4: prices[3] !== undefined ? round(prices[3]) : null,
-    rank5: prices[4] !== undefined ? round(prices[4]) : null,
+    rank3: ranked[2] !== undefined ? round(ranked[2]) : null,
+    rank4: ranked[3] !== undefined ? round(ranked[3]) : null,
+    rank5: ranked[4] !== undefined ? round(ranked[4]) : null,
     median: round(median),
     top5Avg: round(top5.reduce((sum, price) => sum + price, 0) / top5.length),
     depth: offers.reduce((sum, offer) => sum + Math.max(0, offer.available), 0),
-    spreadPct: best > 0 ? round(((best - worst) / best) * 100) : null,
+    spreadPct: best > 0 ? round((Math.abs(best - worst) / best) * 100) : null,
     merchantCount: offers.length,
   };
 }
