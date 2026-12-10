@@ -11,6 +11,9 @@ importers:
       '@aparajita/capacitor-biometric-auth':
         specifier: ^8.0.2
         version: 8.0.2
+      '@aparajita/capacitor-secure-storage':
+        specifier: 7.1.6
+        version: 7.1.6
       '@capacitor-community/background-geolocation':
         specifier: ^1.3.1
         version: 1.3.1(@capacitor/core@7.6.1)
@@ -349,6 +352,10 @@ packages:
   '@aparajita/capacitor-biometric-auth@8.0.2':
     resolution: {integrity: sha512-f5EHwJYkwQDM/FmoZoyOTmBs/3XEcYURZDUNyps9+Fn7WrgojtJuZP8GhfW7KrQGqCok+ctDd369nEAmNiTxfw==}
     engines: {node: '>=18'}
+
+  '@aparajita/capacitor-secure-storage@7.1.6':
+    resolution: {integrity: sha512-KIfLOm/oSciUiWsOMtMv2nzlnwW3LERid0DvZ3djt7UORBQvFqpvSefiLG5kkc8D34pGkb2ZqAz0ZprrI9LiTQ==}
+    engines: {node: '>=20.0.0'}
 
   '@apideck/better-ajv-errors@0.3.7':
     resolution: {integrity: sha512-TajUJwGWbDwkCx/CZi7tRE8PVB7simCvKJfHUsSdvps+aTM/PDPP4gkLmKnc+x3CE//y9i/nj74GqdL/hwk7Iw==}
@@ -5550,6 +5557,13 @@ snapshots:
       '@capacitor/app': 6.0.3(@capacitor/core@6.2.4)
       '@capacitor/core': 6.2.4
       '@capacitor/ios': 6.2.4(@capacitor/core@6.2.4)
+
+  '@aparajita/capacitor-secure-storage@7.1.6':
+    dependencies:
+      '@capacitor/android': 7.6.1(@capacitor/core@7.6.1)
+      '@capacitor/app': 7.1.2(@capacitor/core@7.6.1)
+      '@capacitor/core': 7.6.1
+      '@capacitor/ios': 7.6.1(@capacitor/core@7.6.1)
 
   '@apideck/better-ajv-errors@0.3.7(ajv@8.18.0)':
     dependencies:

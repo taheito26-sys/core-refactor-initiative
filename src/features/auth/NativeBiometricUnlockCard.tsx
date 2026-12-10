@@ -7,6 +7,10 @@ import { toast } from 'sonner';
 import { useT } from '@/lib/i18n';
 import { isNativeApp } from '@/platform/runtime';
 import {
+  forgetFaceIdCredential,
+  rememberCurrentFaceIdCredential,
+} from '@/features/auth/native-faceid-signin';
+import {
   authenticateWithNativeBiometrics,
   getNativeBiometry,
   isNativeBiometricUnlockEnabled,
@@ -47,8 +51,9 @@ export function NativeBiometricUnlockCard({ variant = 'card' }: Props) {
     if (busy) return;
     if (!next) {
       setNativeBiometricUnlockEnabled(false);
+      await forgetFaceIdCredential();
       setEnabled(false);
-      toast.info(isRTL ? 'تم إيقاف قفل التطبيق بالبصمة' : `${label} unlock turned off`);
+      toast.info(isRTL ? 'تم إيقاف فتح التطبيق بالبصمة' : `${label} sign-in turned off`);
       return;
     }
     setBusy(true);
@@ -59,8 +64,19 @@ export function NativeBiometricUnlockCard({ variant = 'card' }: Props) {
     setBusy(false);
     if (result.ok) {
       setNativeBiometricUnlockEnabled(true);
+      // Keep the refresh token so this device can sign back in after a
+      // sign-out without asking for the password again.
+      const stored = await rememberCurrentFaceIdCredential();
       setEnabled(true);
-      toast.success(isRTL ? `تم تفعيل فتح التطبيق بـ ${label}` : `${label} unlock is on`);
+      if (stored) {
+        toast.success(isRTL ? `تم تفعيل فتح التطبيق بـ ${label}` : `${label} unlock and sign-in are on`);
+      } else {
+        toast.warning(
+          isRTL
+            ? `تم تفعيل قفل التطبيق، لكن تعذّر حفظ رمز الدخول في Keychain.`
+            : `App unlock is on, but the sign-in token could not be stored in the Keychain.`,
+        );
+      }
     } else if (!result.cancelled) {
       toast.error(result.message ?? (isRTL ? 'تعذّر التحقق' : 'Verification failed'));
     }
@@ -75,8 +91,8 @@ export function NativeBiometricUnlockCard({ variant = 'card' }: Props) {
           </Label>
           <p className="text-[10px] leading-snug text-muted-foreground">
             {isRTL
-              ? 'يُطلب التحقق بالبصمة عند فتح التطبيق أو عودته بعد أكثر من دقيقة في الخلفية.'
-              : 'Ask for biometrics when the app opens, or returns after more than a minute in the background.'}
+              ? 'يُطلب التحقق بالبصمة عند فتح التطبيق، وبعد تسجيل الخروج يمكنك الدخول بها بدل كلمة المرور.'
+              : 'Ask for biometrics when the app opens, and use it instead of your password after signing out.'}
           </p>
         </div>
         {busy ? (
@@ -91,8 +107,8 @@ export function NativeBiometricUnlockCard({ variant = 'card' }: Props) {
         <span className="leading-snug">
           {available
             ? isRTL
-              ? `${label} مُعدّة على هذا الجهاز. تسجيل الخروج ما زال يتطلب كلمة المرور.`
-              : `${label} is set up on this device. Signing out still requires your password.`
+              ? `${label} مُعدّة على هذا الجهاز. يبقى رمز الدخول في Keychain حتى توقف هذا الخيار.`
+              : `${label} is set up on this device. The sign-in token stays in the iOS Keychain until you turn this off.`
             : isRTL
               ? `أعدّ ${label} من إعدادات iPhone أولاً لتفعيل هذا الخيار.`
               : `Set up ${label} in iPhone Settings first to turn this on.`}

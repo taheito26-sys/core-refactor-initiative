@@ -11,6 +11,7 @@ import {
   NATIVE_BIOMETRIC_LOCK_GRACE_MS,
   type NativeBiometryKind,
 } from '@/platform/native-biometrics';
+import { clearNativeRefreshCredential } from '@/platform/native-keychain';
 
 /** Supabase persists its session as `sb-<project-ref>-auth-token`. */
 function hasStoredSupabaseSession(): boolean {
@@ -29,7 +30,8 @@ function hasStoredSupabaseSession(): boolean {
  * the person holding the phone.
  *
  * The lock is deliberately not a login: the Supabase session stays intact
- * underneath, so unlocking is instant and signing out still ends the session.
+ * underneath, so unlocking is instant. Signing out ends the visible session
+ * but keeps the Keychain token when Face ID sign-in is on.
  */
 export function NativeBiometricGate() {
   const { isAuthenticated, logout } = useAuth();
@@ -67,7 +69,12 @@ export function NativeBiometricGate() {
   useEffect(() => {
     if (!isNativeApp() || bootHandled.current) return;
     bootHandled.current = true;
-    if (!isNativeBiometricUnlockEnabled()) return;
+    if (!isNativeBiometricUnlockEnabled()) {
+      // A token can outlive the setting (reinstall, cleared storage); drop it
+      // rather than leave a usable credential with the feature switched off.
+      void clearNativeRefreshCredential();
+      return;
+    }
     if (hasStoredSupabaseSession()) setLocked(true);
   }, []);
 

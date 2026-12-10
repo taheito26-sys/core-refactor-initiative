@@ -8,9 +8,18 @@ import {
   getAuthFlowContext,
   isNativeRuntime,
 } from '@/features/auth/auth-redirects';
-import { getNativePlugin } from '@/platform/runtime';
+import { getNativePlugin, isNativeApp } from '@/platform/runtime';
 import { startAppActivityTracking } from '@/lib/app-activity';
 import { unregisterPushDevicesOnSignOut } from '@/lib/push-cleanup';
+import { isNativeBiometricUnlockEnabled } from '@/platform/native-biometrics';
+import {
+  clearNativeRefreshCredential,
+  hasNativeRefreshCredential,
+} from '@/platform/native-keychain';
+import {
+  rememberFaceIdCredential,
+  signOutLocallyKeepingFaceId,
+} from '@/features/auth/native-faceid-signin';
 
 export interface Profile {
   id: string;
@@ -269,6 +278,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(newSession?.user ?? null);
 
       if (newSession?.user) {
+        // Keep the Keychain copy aligned with Supabase's rotating refresh
+        // token, so Face ID can sign this account back in after a sign-out.
+        void rememberFaceIdCredential(newSession);
+
         // Hand the device-local tracker caches to this user before anything
         // reads them. A different account's cached state is wiped here, so it
         // can neither be shown to this user nor merged into their snapshot.
@@ -426,12 +439,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // With Face ID sign-in on, this device keeps a refresh token in the
+    // Keychain. GoTrue revokes the current refresh token on every sign-out
+    // scope, so a normal sign-out would kill the very credential Face ID
+    // needs. Drop the local session without calling the server instead.
+    const keepFaceIdCredential =
+      isNativeApp() && isNativeBiometricUnlockEnabled() && (await hasNativeRefreshCredential());
+
     // Remove this browser's subscription and this device's FCM token while the
     // session is still valid, so a shared device stops receiving pushes for
     // the account that is signing out.
     await unregisterPushDevicesOnSignOut();
+
+    if (keepFaceIdCredential) {
+      releaseLocalScope();
+      resetTrackerSyncSession();
+      appActivityStopRef.current?.();
+      appActivityStopRef.current = null;
+      setProfile(null);
+      setMerchantProfile(null);
+      setCustomerProfile(null);
+      const leftLocally = await signOutLocallyKeepingFaceId();
+      if (leftLocally) return;
+      // The stored session could not be cleared; fall back to a real sign-out
+      // so the device never stays signed in by accident.
+      await clearNativeRefreshCredential();
+    }
+
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    await clearNativeRefreshCredential();
     // Drop this user's device-local caches and in-memory sync state so the
     // next account to sign in on this device starts from their own data.
     releaseLocalScope();
