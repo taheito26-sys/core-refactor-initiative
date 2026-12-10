@@ -1,4 +1,5 @@
 import { withAuthDeadline, profileReadFailure } from './auth-request';
+import { clearPersistedSession, isRejectedSession } from './session-rejection';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { claimLocalScope, releaseLocalScope } from '@/lib/session-scope';
@@ -193,6 +194,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const merchantUnknown = !!merchantRes.error && !knownRef.current.merchant;
       const customerUnknown = !!customerRes.error && !knownRef.current.customer;
       if (hasError && (profileUnknown || (merchantUnknown && !knownRef.current.customer) || (customerUnknown && !knownRef.current.merchant))) {
+        // A session the server rejects cannot be fixed by retrying: every read
+        // fails the same way and the app would sit on its loading screen until
+        // the user reinstalls. Hand it back as an auth failure so the stored
+        // session is dropped and the login screen takes over.
+        if (isRejectedSession([profileRes.error, merchantRes.error, customerRes.error])) {
+          console.warn('[Auth] Stored session was rejected by the server — returning to sign-in');
+          return 'auth_failed' as const;
+        }
         console.error('[Auth] Profile lookup unresolved after retries — waiting instead of redirecting');
         return 'all_failed' as const;
       }
@@ -296,6 +305,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         const result = await loadUserProfiles(newSession.user.id);
         if (isMounted) {
+          // The server refused this session. Retrying the same token cannot
+          // succeed, so end it here and let the login screen take over instead
+          // of leaving the app on its loading screen indefinitely.
+          if (result === 'auth_failed' && !profilesLoadedRef.current) {
+            clearPersistedSession();
+            void supabase.auth.stopAutoRefresh().catch(() => undefined);
+            setSession(null);
+            setUser(null);
+            setProfile(null);
+            setMerchantProfile(null);
+            setCustomerProfile(null);
+            knownRef.current = { profile: false, merchant: false, customer: false };
+            setIsLoading(false);
+            return;
+          }
           // If all profile queries failed, keep isLoading true to prevent
           // ProfileGuard from falsely redirecting to onboarding
           if (result === 'all_failed' && !profilesLoadedRef.current) {

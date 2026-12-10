@@ -18,8 +18,8 @@
     "test:p2p-alert-autoplay": "node node_modules/@playwright/test/cli.js test e2e/p2p-alert-autoplay.spec.ts",
     "cap:add:android": "npx --no-install cap add android",
     "cap:add:ios": "npx --no-install cap add ios",
-    "cap:copy": "npm run build && npx --no-install cap copy",
-    "cap:sync": "npm run build && npx --no-install cap sync",
+    "cap:copy": "npm run build && npx --no-install cap copy && node scripts/verify-native-public.mjs",
+    "cap:sync": "npm run build && npx --no-install cap sync && node scripts/verify-native-public.mjs",
     "cap:android": "npm run cap:sync && npx --no-install cap open android",
     "cap:ios": "npm run cap:sync && npx --no-install cap open ios",
     "typecheck": "tsc --noEmit",
@@ -28,7 +28,8 @@
     "guard:generated": "node scripts/validate-generated-patch.mjs",
     "guard:precommit": "node scripts/precommit-source-guard.mjs",
     "statement:generate": "vite-node scripts/generate-buyer-statement.ts --",
-    "guard:invariants": "node scripts/guard-invariants.mjs"
+    "guard:invariants": "node scripts/guard-invariants.mjs",
+    "verify:native": "node scripts/verify-native-public.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^8.0.2",

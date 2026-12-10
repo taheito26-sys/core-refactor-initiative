@@ -24,9 +24,23 @@
     <meta property="og:title" content="Raseed">
   <meta name="twitter:title" content="Raseed">
   <meta property="og:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
-  <meta property="twitter:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
+  <meta name="twitter:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
+</head>
+
+  <body>
+    <div id="root"></div>
+    <!-- Painted before any JavaScript runs, so a slow or broken bundle shows the
+         brand instead of a white page. Removed as soon as React commits. -->
+    <div id="boot-splash" aria-hidden="true" style="position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f6f1fa;font:600 15px/1.3 -apple-system,system-ui,sans-serif;color:#4c1d95">
+      <img src="/favicon.png?v=2" alt="" width="64" height="64" style="border-radius:16px">
+      <div>Raseed</div>
+      <div style="width:22px;height:22px;border:2.5px solid #ddd6fe;border-top-color:#7c3aed;border-radius:50%;animation:boot-spin .8s linear infinite"></div>
+    </div>
+    <style>@keyframes boot-spin{to{transform:rotate(360deg)}}</style>
+
     <script>
-      /* Startup watchdog: a blank white screen has to explain itself on the device. */
+      /* Startup watchdog: a blank screen has to explain itself on the device.
+         Runs before the deferred module bundle, so it sees the failure. */
       (function () {
         var failures = [];
         function remember(text) {
@@ -45,9 +59,24 @@
           var reason = event.reason;
           remember('Unhandled rejection: ' + ((reason && (reason.stack || reason.message)) || reason));
         });
+
+        var root = document.getElementById('root');
+        var splash = document.getElementById('boot-splash');
+
+        /* The splash leaves the moment React commits its first tree. */
+        if (splash && root && window.MutationObserver) {
+          var splashObserver = new MutationObserver(function () {
+            if (root.childElementCount > 0) {
+              splashObserver.disconnect();
+              splash.remove();
+            }
+          });
+          splashObserver.observe(root, { childList: true });
+        }
+
         setTimeout(function () {
-          var root = document.getElementById('root');
           if (!root || root.childElementCount > 0 || !document.body) return;
+          if (splash) splash.remove();
           var scripts = [].map.call(document.querySelectorAll('script[src]'), function (node) {
             return node.getAttribute('src');
           });
@@ -91,10 +120,6 @@
         }, 8000);
       })();
     </script>
-</head>
-
-  <body>
-    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
