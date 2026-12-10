@@ -58,3 +58,8 @@ AuthKey_*.p8
 
 # Playwright MCP snapshots and traces
 .playwright-mcp/
+
+# Android signing material — never commit
+android/keystore.properties
+*.jks
+*.keystore

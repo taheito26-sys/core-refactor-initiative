@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+// One key for every Raseed build, so an update always installs over the app
+// already on the phone. Android refuses an update signed with a different key,
+// which is what forces an uninstall when a build comes from another machine.
+//
+// Create android/keystore.properties (never committed) with:
+//   storeFile=../raseed-release.jks
+//   storePassword=...
+//   keyAlias=raseed
+//   keyPassword=...
+// Without it the build falls back to the machine's debug key, exactly as before.
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace "com.taheito26sys.corerefactorinitiative"
     compileSdk rootProject.ext.compileSdkVersion
@@ -16,10 +32,30 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
+        debug {
+            // A configured key also signs debug builds, so `assembleDebug` and
+            // the APKs published for friends update the installed app.
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
         }
         // Raseed Lite (./gradlew assembleLite): the debug build without SMS
         // reading (src/lite/AndroidManifest.xml), so Play Protect lets friends
