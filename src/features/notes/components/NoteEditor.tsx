@@ -6,7 +6,9 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useMobileViewport } from '@/hooks/use-mobile-viewport';
 import { mobileSheetMaxHeight } from '@/lib/safe-area';
 import { cn } from '@/lib/utils';
+import { noteBodyToHtml } from '@/lib/note-rich-text';
 import type { MerchantNoteKind } from '@/lib/tracker-helpers';
+import { RichNoteEditor, type RichNoteEditorHandle } from './RichNoteEditor';
 
 export interface NoteEditorTarget {
   kind: MerchantNoteKind;
@@ -33,7 +35,7 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   const [justSaved, setJustSaved] = useState(false);
   const [composing, setComposing] = useState(false);
   const lastSavedRef = useRef('');
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const richRef = useRef<RichNoteEditorHandle | null>(null);
   const onSaveRef = useRef(onSave);
   const targetKey = target ? `${target.kind}:${target.period}` : '';
 
@@ -45,8 +47,9 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   // note body, and must not overwrite what the user is currently typing.
   useEffect(() => {
     if (!target) return;
-    setDraft(target.initialBody);
-    lastSavedRef.current = target.initialBody;
+    const initialHtml = noteBodyToHtml(target.initialBody);
+    setDraft(initialHtml);
+    lastSavedRef.current = initialHtml;
     setDirty(false);
     setJustSaved(false);
     setComposing(false);
@@ -56,7 +59,7 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   useEffect(() => {
     if (!target || !dirty || composing) return undefined;
     const timer = setTimeout(() => {
-      const body = textareaRef.current?.value ?? draft;
+      const body = richRef.current?.getHTML() ?? draft;
       onSaveRef.current(body);
       lastSavedRef.current = body;
       setDraft(body);
@@ -69,7 +72,7 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   if (!target) return null;
 
   const save = () => {
-    const body = textareaRef.current?.value ?? draft;
+    const body = richRef.current?.getHTML() ?? draft;
     onSaveRef.current(body);
     lastSavedRef.current = body;
     setDraft(body);
@@ -78,7 +81,7 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
   };
 
   const close = () => {
-    const body = textareaRef.current?.value ?? draft;
+    const body = richRef.current?.getHTML() ?? draft;
     if (body !== lastSavedRef.current) save();
     onClose();
   };
@@ -128,33 +131,27 @@ export function NoteEditor({ target, onSave, onDelete, onClose }: NoteEditorProp
             {target.kind === 'month' ? t('noteEditorHintMonth') : t('noteEditorHintDay')}
           </p>
 
-          <textarea
+          <RichNoteEditor
             key={targetKey}
-            ref={textareaRef}
+            ref={richRef}
             autoFocus
-            className="note-editor-textarea"
-            defaultValue={target.initialBody}
-            onChange={event => {
-              setDraft(event.target.value);
+            initialHtml={target.initialBody}
+            onChange={html => {
+              setDraft(html);
               setDirty(true);
               setJustSaved(false);
             }}
             onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={event => {
+            onCompositionEnd={() => {
               setComposing(false);
-              setDraft(event.currentTarget.value);
+              setDraft(richRef.current?.getHTML() ?? '');
               setDirty(true);
               setJustSaved(false);
             }}
-            onKeyDown={event => {
-              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                event.preventDefault();
-                save();
-              }
-            }}
             placeholder={target.kind === 'month' ? t('notePlaceholderMonth') : t('notePlaceholderDay')}
-            dir="auto"
-            spellCheck
+            label={t('richEditorLabel')}
+            minHeight={160}
+            onSaveShortcut={save}
           />
 
           <div className="note-editor-status" aria-live="polite">

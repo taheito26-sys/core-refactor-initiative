@@ -104,8 +104,8 @@ describe('monthly notebook exports', () => {
     expect(html).toContain('دفتر التاجر');
     expect(html).toContain('ديسمبر');
     expect(html).toContain('class="card note-card"');
-    expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
-    expect(html).toContain('محمد &amp; علي &lt;b&gt;20,000&lt;/b&gt;');
+    expect(html).toContain('<p>سطر &lt;script&gt;alert("x")&lt;/script&gt;</p>');
+    expect(html).toContain('<p>محمد &amp; علي &lt;b&gt;20,000&lt;/b&gt;</p>');
     expect(html).not.toContain('<script>alert');
     expect(html).toContain('<strong>1</strong>ملاحظات الأيام');
     expect(html).toContain('ملاحظة يومية واحدة');

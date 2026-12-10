@@ -1,4 +1,5 @@
 import type { MerchantNote, MerchantNoteKind } from './tracker-helpers';
+import { noteBodyIsEmpty, noteBodyToText } from './note-rich-text';
 
 export const MERCHANT_NOTE_TOMBSTONE_LIMIT = 500;
 
@@ -94,7 +95,7 @@ export function searchMerchantNotes(notes: MerchantNote[] | undefined, query: st
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return [];
   return (notes || [])
-    .filter(note => note.body.toLocaleLowerCase().includes(needle))
+    .filter(note => noteBodyToText(note.body).toLocaleLowerCase().includes(needle))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -159,7 +160,7 @@ export function saveMerchantNote(
   const id = merchantNoteId(input.kind, input.period);
   const existing = (notes || []).find(note => note.id === id);
 
-  if (!body) {
+  if (noteBodyIsEmpty(body)) {
     if (!existing) {
       return {
         notes: notes || [],

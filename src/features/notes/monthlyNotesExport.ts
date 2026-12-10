@@ -1,5 +1,6 @@
 import { renderHtmlReportToPdf, triggerBlobDownload } from '@/lib/htmlReportToPdf';
 import { dayDate, monthDate } from '@/lib/merchant-notes';
+import { noteBodyIsEmpty, noteBodyToHtml, noteHtmlToMarkdown } from '@/lib/note-rich-text';
 import type { MerchantNote } from '@/lib/tracker-helpers';
 
 export type NotebookExportLanguage = 'en' | 'ar';
@@ -52,10 +53,6 @@ function labels(lang: NotebookExportLanguage) {
       };
 }
 
-function normalizeBody(body: string | undefined): string {
-  return (body || '').replace(/\r\n/g, '\n').trim();
-}
-
 function dailyCount(count: number, lang: NotebookExportLanguage): string {
   if (lang === 'ar') {
     if (count === 0) return 'لا ملاحظات يومية';
@@ -105,7 +102,7 @@ function formatEdited(timestamp: number | undefined, lang: NotebookExportLanguag
 
 function daysForMonth(data: MonthlyNotesExportData): MerchantNote[] {
   return [...data.dayNotes]
-    .filter(note => note.kind === 'day' && note.period.startsWith(`${data.month}-`) && normalizeBody(note.body))
+    .filter(note => note.kind === 'day' && note.period.startsWith(`${data.month}-`) && !noteBodyIsEmpty(note.body))
     .sort((a, b) => a.period.localeCompare(b.period))
     .slice(0, MONTHLY_NOTE_EXPORT_LIMIT);
 }
@@ -117,7 +114,7 @@ export function monthlyNotesFileBase(month: string, lang: NotebookExportLanguage
 export function buildMonthlyNotesMarkdown(data: MonthlyNotesExportData): string {
   const copy = labels(data.lang);
   const monthLabel = formatMonth(data.month, data.lang);
-  const monthBody = normalizeBody(data.monthBody);
+  const monthBody = noteHtmlToMarkdown(data.monthBody);
   const days = daysForMonth(data);
   const exportedAt = formatEdited(data.exportedAt ?? Date.now(), data.lang);
   const lines: string[] = [
@@ -146,7 +143,7 @@ export function buildMonthlyNotesMarkdown(data: MonthlyNotesExportData): string 
   } else {
     for (const note of days) {
       lines.push(`### ${formatDay(note.period, data.lang)}`, '');
-      lines.push(normalizeBody(note.body), '');
+      lines.push(noteHtmlToMarkdown(note.body), '');
       lines.push(`_${copy.edited}: ${formatEdited(note.updatedAt, data.lang)}_`, '');
     }
   }
@@ -159,15 +156,16 @@ export function buildMonthlyNotesHtml(data: MonthlyNotesExportData): string {
   const copy = labels(data.lang);
   const dir = data.lang === 'ar' ? 'rtl' : 'ltr';
   const monthLabel = formatMonth(data.month, data.lang);
-  const monthBody = normalizeBody(data.monthBody);
+  const monthBody = noteBodyToHtml(data.monthBody);
+  const monthHasBody = !noteBodyIsEmpty(data.monthBody);
   const days = daysForMonth(data);
   const exportedAt = formatEdited(data.exportedAt ?? Date.now(), data.lang);
-  const monthMeta = monthBody && data.monthUpdatedAt
+  const monthMeta = monthHasBody && data.monthUpdatedAt
     ? `<span class="meta">${copy.edited}: ${escapeHtml(formatEdited(data.monthUpdatedAt, data.lang))}</span>`
     : '';
-  const monthCard = monthBody
+  const monthCard = monthHasBody
     ? `<div class="card month-card">
-        <div class="month-body" dir="auto">${escapeHtml(monthBody)}</div>
+        <div class="month-body" dir="auto">${monthBody}</div>
       </div>`
     : `<div class="card empty-card">${copy.noMonthNote}</div>`;
 
@@ -182,7 +180,7 @@ export function buildMonthlyNotesHtml(data: MonthlyNotesExportData): string {
           <h3>${escapeHtml(formatDay(note.period, data.lang))}</h3>
           <span>${copy.edited}: ${escapeHtml(formatEdited(note.updatedAt, data.lang))}</span>
         </div>
-        <div class="note-body" dir="auto">${escapeHtml(normalizeBody(note.body))}</div>
+        <div class="note-body" dir="auto">${noteBodyToHtml(note.body)}</div>
       </div>
     </div>`).join('');
 
@@ -231,7 +229,18 @@ export function buildMonthlyNotesHtml(data: MonthlyNotesExportData): string {
   .meta { color: #748399; font-size: 9px; }
   .card { margin-bottom: 8px; padding: 13px 14px; border: 1px solid #dce5ee; border-radius: 13px; background: #fff; }
   .month-card { border-color: #cfe0ee; background: #f4f8fc; }
-  .month-body, .note-body { color: #26374a; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .month-body, .note-body { color: #26374a; font-size: 11.5px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
+  .month-body p, .note-body p { margin: 0 0 6px; }
+  .month-body p:last-child, .note-body p:last-child { margin-bottom: 0; }
+  .month-body h1, .note-body h1 { margin: 8px 0 5px; font-size: 18px; }
+  .month-body h2, .note-body h2 { margin: 7px 0 4px; font-size: 15px; }
+  .month-body h3, .note-body h3 { margin: 6px 0 4px; font-size: 13px; }
+  .month-body ul, .note-body ul, .month-body ol, .note-body ol { margin: 4px 0 7px; padding-inline-start: 20px; }
+  .month-body li, .note-body li { margin: 2px 0; }
+  .month-body blockquote, .note-body blockquote { margin: 6px 0; padding-inline-start: 10px; border-inline-start: 3px solid #9fc3e3; color: #51677f; }
+  .month-body mark, .note-body mark { border-radius: 2px; padding: 0 2px; }
+  .month-body a, .note-body a { color: #1d527b; text-decoration: underline; }
+  .month-body sub, .note-body sub, .month-body sup, .note-body sup { font-size: 75%; }
   .note-card { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
   .date-badge {
     display: flex; min-height: 48px; flex-direction: column; align-items: center; justify-content: center;
@@ -260,7 +269,7 @@ export function buildMonthlyNotesHtml(data: MonthlyNotesExportData): string {
     <p class="subtitle">${escapeHtml(copy.subtitle)}</p>
     <div class="stats">
       <span class="stat"><strong>${days.length}</strong>${escapeHtml(copy.dailyNotes)}</span>
-      <span class="stat"><strong>${monthBody ? 1 : 0}</strong>${escapeHtml(copy.monthNote)}</span>
+      <span class="stat"><strong>${monthHasBody ? 1 : 0}</strong>${escapeHtml(copy.monthNote)}</span>
     </div>
   </header>
 

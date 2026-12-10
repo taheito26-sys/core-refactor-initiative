@@ -36,6 +36,7 @@ import {
   searchMerchantNotes,
   type SaveMerchantNoteInput,
 } from '@/lib/merchant-notes';
+import { appendTextToNoteBody, noteBodyIsEmpty, noteBodyToText } from '@/lib/note-rich-text';
 import type { MerchantNote } from '@/lib/tracker-helpers';
 import {
   downloadMonthlyNotesMarkdown,
@@ -49,6 +50,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { NoteEditor, type NoteEditorTarget } from './NoteEditor';
+import { RichNoteEditor, type RichNoteEditorHandle } from './RichNoteEditor';
 import { OverallNoteSheet } from './OverallNoteSheet';
 import { JournalQuickCapture, type JournalQuickMode } from './JournalQuickCapture';
 import '../notes.css';
@@ -82,7 +84,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const [overallOpen, setOverallOpen] = useState(false);
   const [quickMode, setQuickMode] = useState<JournalQuickMode | null>(null);
   const [exporting, setExporting] = useState<'pdf' | 'markdown' | null>(null);
-  const monthTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const monthRichRef = useRef<RichNoteEditorHandle | null>(null);
 
   const monthNote = getMonthNote(notes, month);
   const dayNotes = getDayNotesForMonth(notes, month);
@@ -91,7 +93,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   const searchQuery = search.trim();
   const searchResults = useMemo(() => searchMerchantNotes(notes, searchQuery), [notes, searchQuery]);
   const dailyCountLabel = dayNotes.length === 1 ? t('noteEntry') : t('noteEntries');
-  const monthNoteCount = monthNote?.body ? 1 : 0;
+  const monthNoteCount = noteBodyIsEmpty(monthNote?.body) ? 0 : 1;
   const monthCountLabel = monthNoteCount === 1 ? t('noteMonthEntry') : t('noteMonthNotes');
   const matchCountLabel = searchResults.length === 1 ? t('noteMatch') : t('noteMatches');
 
@@ -141,7 +143,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     });
   }, [monthValue, month, currentMonth, todayKey, notes]);
 
-  const overallNotedCount = overallDays.filter(({ note }) => note?.body).length;
+  const overallNotedCount = overallDays.filter(({ note }) => !noteBodyIsEmpty(note?.body)).length;
 
   useEffect(() => {
     setMonthDraft(monthNote?.body ?? '');
@@ -161,19 +163,19 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
       cloudLoaded
       && !monthDirty
       && !monthComposing
-      && monthDraft === ''
+      && noteBodyIsEmpty(monthDraft)
       && monthNote?.body
-      && (!monthTextareaRef.current || monthTextareaRef.current.value === '')
+      && (!monthRichRef.current || monthRichRef.current.isEmpty())
     ) {
       setMonthDraft(monthNote.body);
-      if (monthTextareaRef.current) monthTextareaRef.current.value = monthNote.body;
+      monthRichRef.current?.setHTML(monthNote.body);
     }
   }, [cloudLoaded, monthDirty, monthComposing, monthDraft, monthNote?.body]);
 
   useEffect(() => {
     if (!monthDirty || monthComposing) return undefined;
     const timer = setTimeout(() => {
-      const body = monthTextareaRef.current?.value ?? monthDraft;
+      const body = monthRichRef.current?.getHTML() ?? monthDraft;
       onSave({ kind: 'month', period: month, body });
       setMonthDraft(body);
       setMonthDirty(false);
@@ -182,7 +184,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     return () => clearTimeout(timer);
   }, [month, monthDraft, monthDirty, monthComposing, onSave]);
 
-  const readMonthBody = () => monthTextareaRef.current?.value ?? monthDraft;
+  const readMonthBody = () => monthRichRef.current?.getHTML() ?? monthDraft;
 
   const flushMonth = () => {
     const body = readMonthBody();
@@ -226,8 +228,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
   // closing the editor without touching the text can never drop it.
   const useQuickText = (text: string) => {
     const note = getDayNote(notes, todayKey);
-    const existing = note?.body.trimEnd() ?? '';
-    const body = existing ? `${existing}\n\n${text}` : text;
+    const body = appendTextToNoteBody(note?.body, text);
     onSave({ kind: 'day', period: todayKey, body });
     setReturnToOverall(false);
     setEditor({
@@ -247,13 +248,13 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
 
   const copyMonth = async () => {
     flushMonth();
-    const body = readMonthBody().trim() || monthNote?.body || '';
+    const body = noteBodyToText(readMonthBody()) || noteBodyToText(monthNote?.body);
     const parts: string[] = [];
     if (body) {
       parts.push(`${t('noteMonthNote')} — ${monthLabel}\n${body}`);
     }
     for (const note of [...dayNotes].sort((a, b) => a.period.localeCompare(b.period))) {
-      parts.push(`${formatFullDay(note.period)}\n${note.body}`);
+      parts.push(`${formatFullDay(note.period)}\n${noteBodyToText(note.body)}`);
     }
     if (parts.length === 0) return;
     try {
@@ -264,7 +265,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
     }
   };
 
-  const canExport = Boolean(monthDraft.trim() || dayNotes.length > 0);
+  const canExport = Boolean(!noteBodyIsEmpty(monthDraft) || dayNotes.length > 0);
 
   const exportMonth = async (format: 'pdf' | 'markdown') => {
     if (!canExport || exporting) return;
@@ -485,7 +486,7 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
                         <span className="notes-result-kind">
                           {note.kind === 'month' ? `${t('noteMonthNote')} · ${formatMonth(note.period)}` : formatFullDay(note.period)}
                         </span>
-                        <span className="notes-result-body">{note.body}</span>
+                        <span className="notes-result-body">{noteBodyToText(note.body)}</span>
                         <span className="notes-result-meta">{t('noteEdited')} {relativeEdited(note.updatedAt)}</span>
                       </button>
                     ))}
@@ -508,27 +509,26 @@ export function MerchantNotebook({ notes, onSave, onDelete, cloudLoaded = true, 
                     </span>
                   </div>
                   <p className="notes-month-hint">{t('noteMonthNoteHint')}</p>
-                  <textarea
+                  <RichNoteEditor
                     key={month}
-                    ref={monthTextareaRef}
-                    className="notes-month-textarea"
-                    defaultValue={monthNote?.body ?? ''}
-                    onChange={event => {
-                      setMonthDraft(event.target.value);
+                    ref={monthRichRef}
+                    className="notes-month-rich"
+                    initialHtml={monthNote?.body ?? ''}
+                    onChange={html => {
+                      setMonthDraft(html);
                       setMonthDirty(true);
                       setMonthJustSaved(false);
                     }}
                     onCompositionStart={() => setMonthComposing(true)}
-                    onCompositionEnd={event => {
+                    onCompositionEnd={() => {
                       setMonthComposing(false);
-                      setMonthDraft(event.currentTarget.value);
+                      setMonthDraft(monthRichRef.current?.getHTML() ?? '');
                       setMonthDirty(true);
                       setMonthJustSaved(false);
                     }}
                     placeholder={t('notePlaceholderMonth')}
-                    rows={4}
-                    dir="auto"
-                    spellCheck
+                    label={t('richEditorLabel')}
+                    minHeight={116}
                   />
                   <div className="notes-month-foot">
                     <span>{monthNote ? `${t('noteEdited')} ${relativeEdited(monthNote.updatedAt)}` : t('noteNoMonthNote')}</span>

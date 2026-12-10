@@ -621,30 +621,16 @@
   height: 12px;
 }
 
-.notes-month-textarea {
-  display: block;
-  width: 100%;
+.notes-month-rich {
+  margin-top: 0;
+}
+
+.notes-month-rich .rich-note-editor {
   min-height: 116px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  outline: 0;
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: vertical;
-  transition: border-color .15s ease, box-shadow .15s ease;
 }
 
-.notes-month-textarea:focus {
-  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent);
-}
-
-.notes-month-textarea::placeholder {
-  color: var(--muted2);
+.notes-month-rich .rich-note-content {
+  min-height: 92px;
 }
 
 .notes-month-foot {
@@ -1033,8 +1019,79 @@
   color: var(--paper-ink);
   font-size: 16px;
   line-height: 34px;
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.notes-overall-sheet-text p,
+.notes-overall-sheet-text ul,
+.notes-overall-sheet-text ol,
+.notes-overall-sheet-text blockquote {
+  min-height: 34px;
+  margin: 0;
+  line-height: 34px;
+}
+
+.notes-overall-sheet-text p {
+  white-space: pre-wrap;
+}
+
+.notes-overall-sheet-text h1,
+.notes-overall-sheet-text h2,
+.notes-overall-sheet-text h3 {
+  min-height: 34px;
+  margin: 0;
+  color: var(--paper-ink);
+  line-height: 34px;
+  font-weight: 700;
+}
+
+.notes-overall-sheet-text h1 { font-size: 22px; }
+.notes-overall-sheet-text h2 { font-size: 19px; }
+.notes-overall-sheet-text h3 { font-size: 17px; }
+
+.notes-overall-sheet-text ul,
+.notes-overall-sheet-text ol {
+  padding-inline-start: 1.5em;
+}
+
+.notes-overall-sheet-text li {
+  line-height: 34px;
+}
+
+.notes-overall-sheet-text li > p {
+  display: inline;
+  min-height: 0;
+}
+
+.notes-overall-sheet-text blockquote {
+  padding-inline-start: 11px;
+  border-inline-start: 3px solid rgba(166, 75, 60, .35);
+  color: var(--paper-muted);
+}
+
+.notes-overall-sheet-text a {
+  color: #8f3a2e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notes-overall-sheet-text mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  color: var(--paper-ink);
+}
+
+.notes-overall-sheet-text hr {
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid rgba(90, 70, 40, .22);
+}
+
+.notes-overall-sheet-text sub,
+.notes-overall-sheet-text sup {
+  font-size: 72%;
+  line-height: 0;
 }
 
 .notes-overall-sheet-text.is-empty {
@@ -1162,6 +1219,349 @@
   overflow-wrap: anywhere;
 }
 
+/* ── Rich text editor ──────────────────────────────────────────────
+   Shared by the month note and the day-note sheet. Colours and sizes
+   come from the surrounding tracker theme when available, with theme
+   fallbacks for the portalled editor sheet. */
+
+.rich-note-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line, hsl(var(--border)));
+  border-radius: 12px;
+  background: var(--input-bg, hsl(var(--muted) / .35));
+  color: var(--text, hsl(var(--foreground)));
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.rich-note-editor:focus-within {
+  border-color: var(--brand, hsl(var(--primary)));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand, hsl(var(--primary))) 12%, transparent);
+}
+
+.rich-note-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding: 4px 5px;
+  border-bottom: 1px solid var(--line, hsl(var(--border)));
+  background: color-mix(in srgb, var(--line, hsl(var(--border))) 12%, transparent);
+}
+
+.rich-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+
+.rich-tool:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.rich-tool.is-active {
+  background: var(--brand, hsl(var(--primary)));
+  color: var(--brand-foreground, #fff);
+}
+
+.rich-tool:disabled {
+  opacity: .3;
+  cursor: default;
+}
+
+.rich-tool svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rich-color-trigger {
+  position: relative;
+}
+
+.rich-color-line {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  left: 5px;
+  height: 3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12);
+}
+
+.rich-toolbar-separator {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 17px;
+  margin: 0 2px;
+  background: currentColor;
+  opacity: .16;
+}
+
+.rich-select {
+  flex: 0 0 auto;
+  max-width: 108px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--line, hsl(var(--border)));
+  border-radius: 7px;
+  background: var(--input-bg, hsl(var(--background)));
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rich-block-select {
+  width: 86px;
+}
+
+.rich-size-select {
+  width: 58px;
+}
+
+.rich-note-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rich-note-content {
+  min-height: inherit;
+  padding: 11px 12px;
+  outline: 0;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rich-note-content > *:first-child {
+  margin-top: 0;
+}
+
+.rich-note-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.rich-note-content p {
+  margin: 0 0 7px;
+}
+
+.rich-note-content h1,
+.rich-note-content h2,
+.rich-note-content h3 {
+  margin: 12px 0 6px;
+  color: inherit;
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.rich-note-content h1 { font-size: 22px; }
+.rich-note-content h2 { font-size: 18px; }
+.rich-note-content h3 { font-size: 15px; }
+
+.rich-note-content ul,
+.rich-note-content ol {
+  margin: 0 0 8px;
+  padding-inline-start: 1.5em;
+}
+
+.rich-note-content ul { list-style: disc; }
+.rich-note-content ol { list-style: decimal; }
+
+.rich-note-content li {
+  margin: 1px 0;
+}
+
+.rich-note-content li > p {
+  margin: 0;
+}
+
+.rich-note-content blockquote {
+  margin: 6px 0 8px;
+  padding: 2px 0 2px 11px;
+  border-inline-start: 3px solid color-mix(in srgb, currentColor 30%, transparent);
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+
+.rich-note-content hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.rich-note-content a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.rich-note-content mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  color: inherit;
+}
+
+.rich-note-content sub,
+.rich-note-content sup {
+  font-size: 72%;
+  line-height: 0;
+}
+
+.rich-note-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted2, hsl(var(--muted-foreground)));
+  pointer-events: none;
+}
+
+.rich-color-popover {
+  width: 214px;
+  padding: 10px;
+}
+
+.rich-color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rich-color-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, .14);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.rich-color-swatch:hover {
+  transform: scale(1.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+
+.rich-color-custom {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rich-color-custom input[type="color"] {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rich-color-reset {
+  width: 100%;
+  min-height: 27px;
+  margin-top: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rich-color-reset:hover {
+  background: hsl(var(--accent));
+}
+
+.rich-link-popover {
+  width: 250px;
+  padding: 9px;
+}
+
+.rich-link-input {
+  width: 100%;
+  height: 31px;
+  padding: 0 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  outline: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 11px;
+}
+
+.rich-link-input:focus {
+  border-color: hsl(var(--primary));
+}
+
+.rich-link-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.rich-link-apply,
+.rich-link-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.rich-link-apply {
+  border: 1px solid transparent;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.rich-link-remove {
+  border: 1px solid hsl(var(--border));
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+}
+
+.rich-link-apply svg,
+.rich-link-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* ── Editor sheet ──────────────────────────────────────────────────
    Portalled outside the page, so it uses the global theme tokens rather
    than the tracker page's local variables. */
@@ -1261,29 +1661,9 @@
   line-height: 1.5;
 }
 
-.note-editor-textarea {
+.note-editor-sheet .rich-note-editor {
   flex: 1 1 auto;
-  width: 100%;
-  min-height: 160px;
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  outline: 0;
-  background: hsl(var(--muted) / .35);
-  color: hsl(var(--foreground));
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: none;
-}
-
-.note-editor-textarea:focus {
-  border-color: hsl(var(--primary) / .65);
-  box-shadow: 0 0 0 3px hsl(var(--primary) / .1);
-}
-
-.note-editor-textarea::placeholder {
-  color: hsl(var(--muted-foreground));
+  min-height: 0;
 }
 
 .note-editor-status {
@@ -1524,6 +1904,25 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 3px;
+  }
+
+  .rich-note-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .rich-select {
+    max-width: 92px;
+  }
+
+  .rich-block-select {
+    width: 78px;
+  }
+
+  .rich-note-content {
+    padding: 10px;
   }
 
   .note-editor-shortcut {

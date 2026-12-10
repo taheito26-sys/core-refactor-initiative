@@ -71,6 +71,15 @@ const notes: MerchantNote[] = [
   },
 ];
 
+function richEditor(scope: ParentNode = document): HTMLElement | null {
+  return scope.querySelector<HTMLElement>('.rich-note-content[contenteditable="true"]');
+}
+
+function setEditorHtml(editor: HTMLElement, html: string) {
+  editor.innerHTML = html;
+  fireEvent.input(editor);
+}
+
 describe('MerchantNotebook', () => {
   beforeEach(() => {
     exportMocks.markdown.mockReset();
@@ -78,7 +87,7 @@ describe('MerchantNotebook', () => {
   });
 
   it('shows the selected month and its month note without mixing other months', () => {
-    render(
+    const { container } = render(
       <MerchantNotebook
         notes={notes}
         onSave={vi.fn()}
@@ -87,7 +96,7 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    expect(screen.getByDisplayValue('December plan')).toBeInTheDocument();
+    expect(richEditor(container.querySelector('.notes-month-rich') as HTMLElement)?.textContent).toBe('December plan');
     expect(screen.getByText('2 / 9 noteDays')).toBeInTheDocument();
     expect(screen.queryByText('Sent Mohamed 20,000 USDT at 3.77')).not.toBeInTheDocument();
     expect(screen.queryByText('November note')).not.toBeInTheDocument();
@@ -105,8 +114,8 @@ describe('MerchantNotebook', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'noteAddToday' }));
 
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(await screen.findByDisplayValue('Follow up with Ali')).toBeInTheDocument();
+    const editor = await screen.findByRole('dialog');
+    expect(richEditor(editor)?.textContent).toBe('Follow up with Ali');
   });
 
   it('adds dictated voice text to today\'s note and opens it for review', async () => {
@@ -131,11 +140,11 @@ describe('MerchantNotebook', () => {
     fireEvent.click(within(capture).getByRole('button', { name: 'journalInsertNote' }));
 
     const editor = await screen.findByRole('dialog');
-    expect(within(editor).getByRole('textbox')).toHaveValue('Follow up with Ali\n\nNew voice note');
+    expect(richEditor(editor)?.innerHTML).toBe('<p>Follow up with Ali</p><p>New voice note</p>');
     expect(onSave).toHaveBeenCalledWith({
       kind: 'day',
       period: '2026-12-09',
-      body: 'Follow up with Ali\n\nNew voice note',
+      body: '<p>Follow up with Ali</p><p>New voice note</p>',
     });
   });
 
@@ -156,7 +165,7 @@ describe('MerchantNotebook', () => {
   });
 
   it('searches across months and filters the visible results', async () => {
-    render(
+    const { container } = render(
       <MerchantNotebook
         notes={notes}
         onSave={vi.fn()}
@@ -170,7 +179,7 @@ describe('MerchantNotebook', () => {
     await waitFor(() => {
       expect(screen.getByText('Sent Mohamed 20,000 USDT at 3.77')).toBeInTheDocument();
       expect(screen.queryByText('Follow up with Ali')).not.toBeInTheDocument();
-      expect(screen.queryByDisplayValue('December plan')).not.toBeInTheDocument();
+      expect(container.querySelector('.notes-month-rich')).toBeNull();
     });
   });
 
@@ -192,7 +201,7 @@ describe('MerchantNotebook', () => {
     await waitFor(() => expect(exportMocks.markdown).toHaveBeenCalledTimes(1));
     expect(exportMocks.markdown.mock.calls[0][0]).toMatchObject({
       month: '2026-12',
-      monthBody: 'December plan',
+      monthBody: '<p>December plan</p>',
       lang: 'en',
     });
     expect(exportMocks.markdown.mock.calls[0][0].dayNotes).toHaveLength(2);
@@ -204,14 +213,14 @@ describe('MerchantNotebook', () => {
     await waitFor(() => expect(exportMocks.pdf).toHaveBeenCalledTimes(1));
     expect(exportMocks.pdf.mock.calls[0][0]).toMatchObject({
       month: '2026-12',
-      monthBody: 'December plan',
+      monthBody: '<p>December plan</p>',
       lang: 'en',
     });
   });
 
   it('exports an unsaved month draft and flushes it first', async () => {
     const onSave = vi.fn();
-    render(
+    const { container } = render(
       <MerchantNotebook
         notes={notes}
         onSave={onSave}
@@ -220,26 +229,27 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('notePlaceholderMonth'), {
-      target: { value: 'December plan, updated' },
-    });
+    const monthEditor = richEditor(container.querySelector('.notes-month-rich') as HTMLElement) as HTMLElement;
+    setEditorHtml(monthEditor, '<p>December plan, updated</p>');
+    await waitFor(() => expect(screen.getByText('noteSaving')).toBeInTheDocument());
+
     const trigger = screen.getByRole('button', { name: 'noteExportMonth' });
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'Enter' });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'noteExportMarkdown' }));
 
     await waitFor(() => expect(exportMocks.markdown).toHaveBeenCalledTimes(1));
-    expect(exportMocks.markdown.mock.calls[0][0].monthBody).toBe('December plan, updated');
+    expect(exportMocks.markdown.mock.calls[0][0].monthBody).toBe('<p>December plan, updated</p>');
     expect(onSave).toHaveBeenCalledWith({
       kind: 'month',
       period: '2026-12',
-      body: 'December plan, updated',
+      body: '<p>December plan, updated</p>',
     });
   });
 
   it('keeps the Arabic word the keyboard is still composing during a save re-render', async () => {
     const onSave = vi.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <MerchantNotebook
         notes={notes}
         onSave={onSave}
@@ -248,11 +258,11 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    const textarea = screen.getByPlaceholderText('notePlaceholderMonth') as HTMLTextAreaElement;
-    fireEvent.compositionStart(textarea);
-    // Android/Gboard keeps the unfinished word in the textarea DOM until the
-    // composition ends; React state still holds the last committed text.
-    textarea.value = 'December plan جميعا';
+    const editor = richEditor(container.querySelector('.notes-month-rich') as HTMLElement) as HTMLElement;
+    fireEvent.compositionStart(editor);
+    // Android/Gboard keeps the unfinished word in the contenteditable DOM until
+    // the composition ends; React state still holds the last committed text.
+    setEditorHtml(editor, '<p>December plan جميعا</p>');
 
     rerender(
       <MerchantNotebook
@@ -263,14 +273,14 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    expect(textarea.value).toBe('December plan جميعا');
+    expect(editor.innerHTML).toBe('<p>December plan جميعا</p>');
 
-    fireEvent.compositionEnd(textarea);
+    fireEvent.compositionEnd(editor);
     await waitFor(
       () => expect(onSave).toHaveBeenCalledWith({
         kind: 'month',
         period: '2026-12',
-        body: 'December plan جميعا',
+        body: '<p>December plan جميعا</p>',
       }),
       { timeout: 2000 },
     );
@@ -288,9 +298,10 @@ describe('MerchantNotebook', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'noteAddToday' }));
-    const textarea = (await screen.findByDisplayValue('Follow up with Ali')) as HTMLTextAreaElement;
-    fireEvent.compositionStart(textarea);
-    textarea.value = 'Follow up with Ali جميعا';
+    const dialog = await screen.findByRole('dialog');
+    const editor = richEditor(dialog) as HTMLElement;
+    fireEvent.compositionStart(editor);
+    setEditorHtml(editor, '<p>Follow up with Ali جميعا</p>');
 
     rerender(
       <MerchantNotebook
@@ -301,14 +312,14 @@ describe('MerchantNotebook', () => {
       />,
     );
 
-    expect(textarea.value).toBe('Follow up with Ali جميعا');
+    expect(editor.innerHTML).toBe('<p>Follow up with Ali جميعا</p>');
 
-    fireEvent.compositionEnd(textarea);
+    fireEvent.compositionEnd(editor);
     await waitFor(
       () => expect(onSave).toHaveBeenCalledWith({
         kind: 'day',
         period: '2026-12-09',
-        body: 'Follow up with Ali جميعا',
+        body: '<p>Follow up with Ali جميعا</p>',
       }),
       { timeout: 2000 },
     );
@@ -368,9 +379,9 @@ describe('MerchantNotebook', () => {
     const overall = await screen.findByRole('dialog');
     fireEvent.click(within(overall).getByRole('button', { name: /noteOpenDay.*December 1, 2026/ }));
 
-    expect(await screen.findByPlaceholderText('notePlaceholderDay')).toHaveValue('');
+    const dayEditor = await screen.findByRole('dialog');
+    expect(richEditor(dayEditor)?.textContent).toBe('');
 
-    const dayEditor = screen.getByRole('dialog');
     fireEvent.click(within(dayEditor).getByRole('button', { name: 'noteClose' }));
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('noteOverallTitle');

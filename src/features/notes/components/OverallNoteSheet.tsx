@@ -3,6 +3,8 @@ import { NotebookPen, X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { noteBodyIsEmpty } from '@/lib/note-rich-text';
+import { RichNoteContent } from './RichNoteContent';
 
 export interface OverallNoteEntry {
   day: string;
@@ -84,9 +86,10 @@ export function OverallNoteSheet({
                       >
                         <span>{entry.label}</span>
                       </button>
-                      <p className={cn('notes-overall-sheet-text', !entry.body && 'is-empty')} dir="auto">
-                        {entry.body}
-                      </p>
+                      <RichNoteContent
+                        html={entry.body}
+                        className={cn('notes-overall-sheet-text', noteBodyIsEmpty(entry.body) && 'is-empty')}
+                      />
                     </section>
                   ))}
                 </article>
