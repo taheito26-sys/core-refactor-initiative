@@ -1,4 +1,3 @@
-import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { isNativeApp } from '@/platform/runtime';
 
 /**
@@ -12,9 +11,27 @@ import { isNativeApp } from '@/platform/runtime';
  * the Keychain itself has no per-item biometric ACL, because Supabase rotates
  * the token on every refresh and a biometry-protected item would prompt on
  * every write.
+ *
+ * The plugin is imported dynamically on purpose. A static import evaluates it
+ * while the app bundle is starting; if that module ever fails to evaluate on a
+ * device, the whole entry chunk dies before React paints and the app shows a
+ * blank screen. Loading it on first use keeps the app bootable even when the
+ * Keychain is unavailable.
  */
 
 const REFRESH_KEY = 'tracker.faceid.refresh.v1';
+
+type SecureStorageModule = typeof import('@aparajita/capacitor-secure-storage');
+
+let modulePromise: Promise<SecureStorageModule | null> | null = null;
+
+function loadPlugin(): Promise<SecureStorageModule | null> {
+  if (!isNativeApp()) return Promise.resolve(null);
+  if (!modulePromise) {
+    modulePromise = import('@aparajita/capacitor-secure-storage').catch(() => null);
+  }
+  return modulePromise;
+}
 
 export type NativeRefreshCredential = {
   refreshToken: string;
@@ -29,22 +46,19 @@ function isCredential(value: unknown): value is NativeRefreshCredential {
   return typeof candidate.refreshToken === 'string' && candidate.refreshToken.length > 0;
 }
 
-/** Never touch the plugin outside the native shell: its web build writes plain localStorage. */
-function usable(): boolean {
-  return isNativeApp();
-}
-
 export async function saveNativeRefreshCredential(
   input: Omit<NativeRefreshCredential, 'savedAt'>,
 ): Promise<boolean> {
-  if (!usable() || !input.refreshToken) return false;
+  if (!input.refreshToken) return false;
+  const plugin = await loadPlugin();
+  if (!plugin) return false;
   try {
-    await SecureStorage.set(
+    await plugin.SecureStorage.set(
       REFRESH_KEY,
       { ...input, savedAt: new Date().toISOString() },
       false,
       false,
-      KeychainAccess.whenPasscodeSetThisDeviceOnly,
+      plugin.KeychainAccess.whenPasscodeSetThisDeviceOnly,
     );
     return true;
   } catch {
@@ -55,9 +69,10 @@ export async function saveNativeRefreshCredential(
 }
 
 export async function readNativeRefreshCredential(): Promise<NativeRefreshCredential | null> {
-  if (!usable()) return null;
+  const plugin = await loadPlugin();
+  if (!plugin) return null;
   try {
-    const value = await SecureStorage.get(REFRESH_KEY);
+    const value = await plugin.SecureStorage.get(REFRESH_KEY);
     return isCredential(value) ? value : null;
   } catch {
     return null;
@@ -65,9 +80,10 @@ export async function readNativeRefreshCredential(): Promise<NativeRefreshCreden
 }
 
 export async function clearNativeRefreshCredential(): Promise<void> {
-  if (!usable()) return;
+  const plugin = await loadPlugin();
+  if (!plugin) return;
   try {
-    await SecureStorage.remove(REFRESH_KEY);
+    await plugin.SecureStorage.remove(REFRESH_KEY);
   } catch {
     // Nothing stored, or the keychain is unavailable; either way there is
     // nothing left for the app to read.

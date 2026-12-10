@@ -24,7 +24,73 @@
     <meta property="og:title" content="Raseed">
   <meta name="twitter:title" content="Raseed">
   <meta property="og:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
-  <meta name="twitter:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
+  <meta property="twitter:description" content="Raseed — live market rates, spreads, and order book monitoring across regional markets.">
+    <script>
+      /* Startup watchdog: a blank white screen has to explain itself on the device. */
+      (function () {
+        var failures = [];
+        function remember(text) {
+          if (!text || failures.length >= 8 || failures.indexOf(text) !== -1) return;
+          failures.push(String(text).slice(0, 500));
+        }
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target !== window && (target.src || target.href)) {
+            remember('Failed to load ' + String(target.tagName).toLowerCase() + ': ' + (target.src || target.href));
+          } else {
+            remember((event.message || 'Script error') + (event.filename ? ' @ ' + event.filename + ':' + event.lineno : ''));
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          remember('Unhandled rejection: ' + ((reason && (reason.stack || reason.message)) || reason));
+        });
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount > 0 || !document.body) return;
+          var scripts = [].map.call(document.querySelectorAll('script[src]'), function (node) {
+            return node.getAttribute('src');
+          });
+          var bridge = window.Capacitor
+            ? 'Capacitor ' + (window.Capacitor.getPlatform ? window.Capacitor.getPlatform() : 'unknown')
+            : 'no Capacitor bridge';
+          var box = document.createElement('div');
+          box.id = 'startup-diagnostic';
+          box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0f172a;color:#e2e8f0;' +
+            'font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:20px 16px;overflow:auto;' +
+            '-webkit-user-select:text;user-select:text';
+          var head = document.createElement('div');
+          head.style.cssText = 'font:600 15px/1.4 -apple-system,system-ui,sans-serif;margin-bottom:10px;color:#f8fafc';
+          head.textContent = 'Raseed failed to start';
+          var meta = document.createElement('div');
+          meta.style.cssText = 'color:#94a3b8;margin-bottom:12px;word-break:break-all';
+          meta.textContent = location.href + ' · ' + bridge + ' · scripts: ' + (scripts.join(', ') || 'none');
+          var body = document.createElement('pre');
+          body.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:0 0 16px;color:#fca5a5';
+          body.textContent = failures.length
+            ? failures.join('\n\n')
+            : 'No JavaScript error was captured. The installed app may be missing its web build: ' +
+              'run the production build, then "npx cap sync ios", and rebuild in Xcode.';
+          var again = document.createElement('button');
+          again.textContent = 'Reload';
+          again.style.cssText = 'font:600 14px -apple-system,system-ui,sans-serif;padding:10px 18px;' +
+            'border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0';
+          again.onclick = function () { location.reload(); };
+          box.appendChild(head);
+          box.appendChild(meta);
+          box.appendChild(body);
+          box.appendChild(again);
+          document.body.appendChild(box);
+          /* If the app paints late, get out of its way. */
+          if (window.MutationObserver) {
+            var observer = new MutationObserver(function () {
+              if (root.childElementCount > 0) { observer.disconnect(); box.remove(); }
+            });
+            observer.observe(root, { childList: true });
+          }
+        }, 8000);
+      })();
+    </script>
 </head>
 
   <body>
