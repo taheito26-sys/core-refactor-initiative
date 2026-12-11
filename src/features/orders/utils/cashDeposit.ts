@@ -1,4 +1,5 @@
 import { uid, deriveCashQAR, type TrackerState, type CashLedgerEntry } from '@/lib/tracker-helpers';
+import { resolveDefaultCashAccountId } from '@/features/cash/default-accounts';
 
 export interface ApplyOrderCashDepositInput {
   nextState: TrackerState;
@@ -43,7 +44,9 @@ export function applyOrderCashDeposit({
   if (depositAmt <= 0) return nextState;
 
   const activeFiatAccounts = (nextState.cashAccounts || []).filter(a => a.status === 'active' && a.currency === baseFiatCurrency);
-  const selectedActiveFiatAccount = activeFiatAccounts.find(a => a.id === cashDepositAccountId);
+  const defaultAccountId = resolveDefaultCashAccountId(nextState, 'sale', baseFiatCurrency);
+  const selectedActiveFiatAccount = activeFiatAccounts.find(a => a.id === cashDepositAccountId)
+    || activeFiatAccounts.find(a => a.id === defaultAccountId);
   const fallbackActiveFiatAccount = activeFiatAccounts[0];
   const targetAccount = selectedActiveFiatAccount || fallbackActiveFiatAccount;
   if (alreadyCreditedByBank && selectedActiveFiatAccount?.smsLink) return nextState;

@@ -67,6 +67,7 @@ import { myNetOfSale } from '@/features/orders/utils/saleShare';
 import { dealLegAfterSaleEdit, dealLegOfSale } from '@/features/orders/utils/dealShare';
 import { buildDealRowModel, parseDealMeta } from '@/features/orders/utils/dealRowModel';
 import { applyOrderCashDeposit } from '@/features/orders/utils/cashDeposit';
+import { eligibleDefaultAccounts, resolveDefaultCashAccountId, withDefaultCashAccount } from '@/features/cash/default-accounts';
 import { syncOrderLoan } from '@/features/orders/utils/orderLoan';
 import { canSubmitWithStockCoverage, computeStockCoverage, deriveSaleDraft, markupSellPrice } from '@/features/orders/utils/sale-draft';
 import { canonicalizeName } from '@/lib/text-normalize';
@@ -167,6 +168,7 @@ export default function OrdersPage() {
   /** USDT + Markup % mode: the % net profit wanted over the real cost of the USDT sold. */
   const [saleMarkupPct, setSaleMarkupPct] = useState('');
   const baseFiat = settings.baseFiatCurrency || 'QAR';
+  const defaultSaleAccountId = resolveDefaultCashAccountId(state, 'sale', baseFiat);
   const [saleMode, setSaleMode] = useState<'USDT' | 'QAR' | 'EGP'>('USDT');
   const activeSaleFiat = saleMode === 'USDT' ? baseFiat : saleMode;
   const saleEntryModeLabel = baseFiat === 'EGP' ? t('entryModeUsdtEgp') : t('entryModeUsdtQar');
@@ -222,9 +224,9 @@ export default function OrdersPage() {
     setNewSaleSplitAnchorTotal(0);
     setNewSaleSplitQtyA('');
     setNewSaleSplitIsLoan(false);
-    setNewSaleSplitCashMode('none');
+    setNewSaleSplitCashMode(defaultSaleAccountId ? 'full' : 'none');
     setNewSaleSplitCashAmount('');
-    setNewSaleSplitCashAccountId('');
+    setNewSaleSplitCashAccountId(defaultSaleAccountId);
   };
   const [useStock, setUseStock] = useState(true);
   const [priceMode, setPriceMode] = useState<'fifo' | 'manual'>('fifo');
@@ -373,6 +375,14 @@ export default function OrdersPage() {
   const [proceedsAlreadyCredited, setProceedsAlreadyCredited] = useState(true);
   const depositAccountFollowsSms = Boolean(state.cashAccounts?.find(a => a.id === cashDepositAccountId)?.smsLink);
   const skipBankCredit = depositAccountFollowsSms && proceedsAlreadyCredited;
+  const saleCashAccounts = useMemo(() => eligibleDefaultAccounts(state, baseFiat), [state.cashAccounts, baseFiat]);
+  // Once a default exists, a new sale starts with its proceeds going there in
+  // full. The merchant can still pick "Don't add" or another account per order.
+  useEffect(() => {
+    if (!cloudLoaded || !defaultSaleAccountId) return;
+    setCashDepositMode('full');
+    setCashDepositAccountId(defaultSaleAccountId);
+  }, [cloudLoaded, defaultSaleAccountId]);
   const [stockOverrideEnabled, setStockOverrideEnabled] = useState(false);
   const [stockOverrideConfirmed, setStockOverrideConfirmed] = useState(false);
 
@@ -1632,9 +1642,9 @@ export default function OrdersPage() {
     setNewSaleSplitCustomerText('');
     setNewSaleSplitSellPrice(price > 0 ? String(Number(price.toFixed(4))) : saleSell);
     setNewSaleSplitIsLoan(false);
-    setNewSaleSplitCashMode('none');
-    setNewSaleSplitCashAmount('');
-    setNewSaleSplitCashAccountId('');
+    setNewSaleSplitCashMode(defaultSaleAccountId ? 'full' : 'none');
+    setNewSaleSplitCashAmount(defaultSaleAccountId ? String(round2(b * (price || 0))) : '');
+    setNewSaleSplitCashAccountId(defaultSaleAccountId);
     setNewSaleSplitQtyA(a);
     setNewSaleSplitAmount(b);
     if (saleEntryMode === 'qty_total' || saleEntryMode === 'qty_markup') setSaleUsdtQty(a);
@@ -1651,10 +1661,10 @@ export default function OrdersPage() {
   };
 
   const cashDefaults = (mode: SplitCashMode, revenue: number, accountId: string) => {
-    const first = state.cashAccounts?.find(a => a.status === 'active');
+    const first = eligibleDefaultAccounts(state, baseFiat)[0];
     return {
       amount: mode === 'full' ? String(round2(revenue)) : '',
-      accountId: mode === 'none' ? '' : (accountId || first?.id || ''),
+      accountId: mode === 'none' ? '' : (accountId || defaultSaleAccountId || first?.id || ''),
     };
   };
 
@@ -2812,9 +2822,9 @@ export default function OrdersPage() {
     setLinkedRelId('');
     setSelectedTemplateId(null);
     setAllocations([]);
-    setCashDepositMode('none');
+    setCashDepositMode(defaultSaleAccountId ? 'full' : 'none');
     setCashDepositAmount('');
-    setCashDepositAccountId('');
+    setCashDepositAccountId(defaultSaleAccountId);
     setStockOverrideEnabled(false);
     setStockOverrideConfirmed(false);
     resetSalePricing();
@@ -2907,7 +2917,7 @@ export default function OrdersPage() {
     // Reset cash deposit state
     setEditCashDepositMode('none');
     setEditCashDepositAmount('');
-    setEditCashDepositAccountId('');
+    setEditCashDepositAccountId(defaultSaleAccountId);
     // Reset split-order state
     setSplitOpen(false);
     setSplitAmount('');
@@ -2918,7 +2928,7 @@ export default function OrdersPage() {
     setSplitIsLoan(false);
     setSplitCashMode('none');
     setSplitCashAmount('');
-    setSplitCashAccountId('');
+    setSplitCashAccountId(defaultSaleAccountId);
     setSplitTried(false);
   };
 
@@ -2955,7 +2965,7 @@ export default function OrdersPage() {
     setSplitIsLoan(false);
     setSplitCashMode('none');
     setSplitCashAmount('');
-    setSplitCashAccountId('');
+    setSplitCashAccountId(defaultSaleAccountId);
   };
 
   const editSplitLegA: SplitLegState = {
@@ -6367,8 +6377,8 @@ export default function OrdersPage() {
                             if (mode === 'full') setCashDepositAmount(String(Math.round(salePreview.revenue * 100) / 100));
                             if (mode === 'none') { setCashDepositAmount(''); setCashDepositAccountId(''); }
                             if (mode !== 'none' && !cashDepositAccountId) {
-                              const first = state.cashAccounts?.find(a => a.status === 'active');
-                              if (first) setCashDepositAccountId(first.id);
+                              const target = defaultSaleAccountId || saleCashAccounts[0]?.id;
+                              if (target) setCashDepositAccountId(target);
                             }
                           }}
                           style={{
@@ -6407,12 +6417,13 @@ export default function OrdersPage() {
                         )}
                       </div>
                     )}
-                    {cashDepositMode !== 'none' && (state.cashAccounts?.filter(a => a.status === 'active').length ?? 0) > 0 && (
+                    {cashDepositMode !== 'none' && saleCashAccounts.length > 0 && (
                       <div style={{ marginTop: 6 }}>
                         <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--t2)', marginBottom: 4 }}>{t('depositTo')}</div>
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                          {state.cashAccounts!.filter(a => a.status === 'active').map(acc => {
+                          {saleCashAccounts.map(acc => {
                             const isSelected = cashDepositAccountId === acc.id;
+                            const isDefault = defaultSaleAccountId === acc.id;
                             const typeIcon = acc.type === 'hand' ? '💵' : acc.type === 'bank' ? '🏦' : '🔐';
                             const bal = (state.cashLedger || [])
                               .filter(e => e.accountId === acc.id)
@@ -6437,12 +6448,24 @@ export default function OrdersPage() {
                                   minWidth: 90,
                                 }}
                               >
-                                <span style={isMobile ? { fontSize: 11 } : undefined}>{typeIcon} {acc.name}</span>
+                                <span style={isMobile ? { fontSize: 11 } : undefined}>{typeIcon} {acc.name}{isDefault ? ` · ⚡ ${t('defaultBadge')}` : ''}</span>
                                 <span style={{ fontSize: 9, fontWeight: 400, color: 'var(--muted)' }}>{fmtC(bal)}</span>
                               </button>
                             );
                           })}
                         </div>
+                        {cashDepositAccountId && cashDepositAccountId !== defaultSaleAccountId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              applyState(withDefaultCashAccount(state, 'sale', cashDepositAccountId));
+                              toast.success(t('defaultAccountSaved'));
+                            }}
+                            style={{ marginTop: 6, padding: '4px 8px', borderRadius: 6, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--good)', fontSize: 9, fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            ⚡ {t('setAsDefault')}
+                          </button>
+                        )}
                       </div>
                     )}
                     {cashDepositMode !== 'none' && depositAccountFollowsSms && (
@@ -6462,10 +6485,11 @@ export default function OrdersPage() {
                             const bal = (state.cashLedger || [])
                               .filter(e => e.accountId === selectedAcc.id)
                               .reduce((s, e) => s + (e.direction === 'in' ? e.amount : -e.amount), 0);
-                            const deposit = skipBankCredit ? 0 : parseFloat(cashDepositAmount) || 0;
+                            const deposit = skipBankCredit ? 0 : cashDepositMode === 'full' ? salePreview.revenue : parseFloat(cashDepositAmount) || 0;
                             return `${selectedAcc.name}: ${fmtC(bal)} → ${fmtC(bal + deposit)}`;
                           }
-                          return `${t('cashBalanceLbl')}: ${fmtC(state.cashQAR || 0)} → ${fmtC((state.cashQAR || 0) + (parseFloat(cashDepositAmount) || 0))} QAR`;
+                          const deposit = cashDepositMode === 'full' ? salePreview.revenue : parseFloat(cashDepositAmount) || 0;
+                          return `${t('cashBalanceLbl')}: ${fmtC(state.cashQAR || 0)} → ${fmtC((state.cashQAR || 0) + deposit)} ${baseFiat}`;
                         })()}
                       </div>
                     )}

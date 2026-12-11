@@ -33,7 +33,7 @@ export default function CashPage({ adminTrackerState, isAdminView }: CashPagePro
       dir={t.isRTL ? 'rtl' : 'ltr'}
       style={{ padding: isMobile ? '6px 0' : 12, display: 'flex', flexDirection: 'column', gap: 8 }}
     >
-      <CashManagement redesigned state={state} applyState={applyState} applyStateAndCommit={applyStateAndCommit} clearedAccountIds={clearedAccountIds} cloudLoaded={cloudLoaded} />
+      <CashManagement redesigned state={state} applyState={applyState} applyStateAndCommit={applyStateAndCommit} clearedAccountIds={clearedAccountIds} cloudLoaded={cloudLoaded} baseFiat={settings.baseFiatCurrency || 'QAR'} />
     </div>
   );
 }

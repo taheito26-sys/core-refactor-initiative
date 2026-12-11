@@ -3298,6 +3298,17 @@ const translations = {
   setupCashAccountsHint: { en: 'Set up', ar: 'أنشئ' },
   setupCashAccHint2:     { en: 'cash accounts', ar: 'حسابات نقدية' },
   setupCashAccHint3:     { en: 'to track funding sources per batch.', ar: 'لتتبع مصادر التمويل لكل دفعة.' },
+  defaultCashAccountsTitle: { en: '⚡ Default cash accounts', ar: '⚡ حسابات النقد الافتراضية' },
+  defaultCashAccountsDesc: { en: 'Set these once and every new sale or stock purchase uses them automatically. You can still change the account on any order or batch.', ar: 'اضبطها مرة واحدة ليستخدمها كل بيع أو شراء مخزون جديد تلقائيًا. يظل بإمكانك تغيير الحساب في أي طلب أو دفعة.' },
+  defaultSaleAccountLbl: { en: 'Sale proceeds go to', ar: 'عائدات البيع تُودَع في' },
+  defaultStockAccountLbl: { en: 'Stock purchases come from', ar: 'شراء المخزون يُخصم من' },
+  defaultAccountNone:    { en: 'No default — choose per transaction', ar: 'بدون افتراضي — اختر لكل معاملة' },
+  setAsDefault:          { en: 'Set as default', ar: 'تعيين كافتراضي' },
+  defaultBadge:          { en: 'Default', ar: 'افتراضي' },
+  defaultAccountSaved:   { en: 'Default cash account saved', ar: 'تم حفظ حساب النقد الافتراضي' },
+  defaultSaleApplied:    { en: 'Sale proceeds will be added to {0} automatically.', ar: 'ستُضاف عائدات البيع إلى {0} تلقائيًا.' },
+  defaultStockApplied:   { en: 'Stock purchases will be paid from {0} automatically.', ar: 'سيُدفع ثمن المخزون من {0} تلقائيًا.' },
+  defaultAccountInactiveHint: { en: 'Only active accounts in {0} can be defaults.', ar: 'الحسابات النشطة بعملة {0} فقط يمكن أن تكون افتراضية.' },
 
   // Dashboard cash KPI
   openCashMgmt:          { en: '→ Open Cash Management',       ar: '→ فتح إدارة النقد' },

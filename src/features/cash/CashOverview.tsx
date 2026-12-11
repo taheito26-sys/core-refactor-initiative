@@ -30,12 +30,14 @@ interface Props {
   smsPanel?: ReactNode;
   /** Cash and USDT sharing with connected merchants, shown under the accounts and before the cash flow. */
   sharePanel?: ReactNode;
+  /** Default sale/stock accounts card, shown under the accounts and sharing panels. */
+  defaultsPanel?: ReactNode;
 }
 const TYPE_ICONS: Record<CashAccountType, LucideIcon> = { hand: Wallet, bank: Landmark, vault: ShieldCheck, merchant_custody: HandCoins };
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtTotal(Math.abs(n))}`;
 const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+\s*/u, '');
 
-export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel, sharePanel }: Props) {
+export function CashOverview({ state, section, onSection, onAddAccount, onAddCash, onTransfer, onCustody, onNewLoan, onAccountAction, loaded, now = Date.now(), smsPanel, sharePanel, defaultsPanel }: Props) {
   const t = useT(); const navigate = useNavigate();
   const { settings } = useTheme();
   const range = settings.range || '30d';
@@ -111,6 +113,7 @@ export function CashOverview({ state, section, onSection, onAddAccount, onAddCas
         </article>;
       })}</div>}
       {sharePanel}
+      {defaultsPanel}
       <div className="lx-duo">
         {data.loan.given > 0 && !query && !hasFilters && <article className="lx-loan" aria-label={t('cmLoanPortfolio')}>
           <button type="button" className="lx-loan-open" aria-label={t('cashLoansTab')} onClick={() => onSection('loans')}>

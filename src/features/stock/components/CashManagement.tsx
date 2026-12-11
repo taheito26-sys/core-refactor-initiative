@@ -1,6 +1,8 @@
 import { resolveCustodyAccountRecipient } from '@/features/cash/custody-account-link';
 import { editCashAccount } from '@/features/cash/edit-account';
 import { CashOverview, type CashAccountAction } from '@/features/cash/CashOverview';
+import { DefaultCashAccountsCard } from '@/features/cash/DefaultCashAccountsCard';
+import { withDefaultCashAccount, type DefaultCashAccountKind } from '@/features/cash/default-accounts';
 import { PeriodPicker } from '@/components/shared/PeriodPicker';
 import { useState, useMemo, useEffect, useCallback, useRef, Fragment, type MutableRefObject, type ReactNode } from 'react';
 import { ModernSelect } from '@/components/shared/ModernSelect';
@@ -2562,14 +2564,22 @@ interface CashManagementProps {
    * keep the old behavior.
    */
   cloudLoaded?: boolean;
+  /** Base fiat used by Orders and Stock when choosing their automatic account. */
+  baseFiat?: 'QAR' | 'EGP';
 }
 
-export function CashManagement({ state, applyState, applyStateAndCommit, clearedAccountIds, cloudLoaded = true, redesigned = false }: CashManagementProps) {
+export function CashManagement({ state, applyState, applyStateAndCommit, clearedAccountIds, cloudLoaded = true, redesigned = false, baseFiat = 'QAR' }: CashManagementProps) {
   const t = useT();
   const isMobile = useIsMobile();
   const { user, merchantProfile } = useAuth();
   const accounts = state.cashAccounts || [];
   const ledger = state.cashLedger || [];
+  const saveDefaultAccount = (kind: DefaultCashAccountKind, accountId: string) => {
+    const next = withDefaultCashAccount(state, kind, accountId);
+    if (applyStateAndCommit) void applyStateAndCommit(next);
+    else applyState(next);
+    toast.success(t('defaultAccountSaved'));
+  };
   const deletedLoanIds = state.deletedLoanIds || [];
   const loans = (state.customerLoans || []).filter(l => !deletedLoanIds.includes(l.id));
 
@@ -4332,6 +4342,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
       {redesigned && <CashOverview
         smsPanel={smsPanel}
         sharePanel={<SharedCashCard accounts={accounts} ledger={ledger} loaded={cloudLoaded} />}
+        defaultsPanel={<DefaultCashAccountsCard state={state} baseFiat={baseFiat} onChange={saveDefaultAccount} />}
         state={state}
         section={innerTab}
         onSection={setInnerTab}

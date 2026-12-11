@@ -1,4 +1,5 @@
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
+import { resolveDefaultCashAccountId, withDefaultCashAccount } from '@/features/cash/default-accounts';
 import { BatchConsumption } from '@/features/stock/components/BatchConsumption';
 import { batchPurchaseKey, batchPurchaseId } from '@/features/stock/lib/batch-identity';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
@@ -102,6 +103,7 @@ export default function StockPage() {
   const baseFiat = settings.baseFiatCurrency || 'QAR';
   const [batchMode, setBatchMode] = useState<'QAR' | 'EGP' | 'USDT'>(baseFiat);
   const activeBatchFiat = batchMode === 'USDT' ? baseFiat : batchMode;
+  const defaultStockAccountId = resolveDefaultCashAccountId(state, 'stock', activeBatchFiat);
   const batchEntryModeLabel = baseFiat === 'EGP' ? t('entryModeUsdtEgp') : t('entryModeUsdtQar');
   const totalPaidLabel = baseFiat === 'EGP' ? t('totalEgpPaid') : t('totalQarPaid');
   const totalCalcLabel = activeBatchFiat === 'EGP' ? t('totalEgpCalc') : t('totalQarCalc');
@@ -229,11 +231,26 @@ export default function StockPage() {
   // Auto-select first account if none selected and accounts exist
   useEffect(() => {
     if (!fundingAccountId && activeAccounts.length > 0) {
-      // Prefer the account with highest balance
+      // Prefer the saved default; otherwise the account with highest balance.
+      if (defaultStockAccountId) {
+        setFundingAccountId(defaultStockAccountId);
+        return;
+      }
       const best = [...activeAccounts].sort((a, b) => (accountBalances.get(b.id) || 0) - (accountBalances.get(a.id) || 0));
       setFundingAccountId(best[0]?.id || 'none');
     }
-  }, [activeAccounts, fundingAccountId, accountBalances]);
+  }, [activeAccounts, fundingAccountId, accountBalances, defaultStockAccountId]);
+
+  useEffect(() => {
+    if (defaultStockAccountId) setFundingAccountId(defaultStockAccountId);
+  }, [defaultStockAccountId]);
+
+  const saveStockDefaultAccount = () => {
+    const account = activeAccounts.find(a => a.id === fundingAccountId);
+    if (!account || account.currency !== activeBatchFiat) return;
+    applyState(withDefaultCashAccount(state, 'stock', account.id));
+    toast.success(t('defaultAccountSaved'));
+  };
 
   useEffect(() => {
     const next: TrackerState = {
@@ -2129,6 +2146,11 @@ export default function StockPage() {
                     );
                   })()}
                   {renderPaidByBank(fundingAccountId, bankAlreadyPaid, setBankAlreadyPaid)}
+                  {fundingAccountId && fundingAccountId !== 'none' && activeAccounts.find(a => a.id === fundingAccountId)?.currency === activeBatchFiat && (
+                    fundingAccountId === defaultStockAccountId
+                      ? <div style={{ fontSize: isMobile ? 10 : 9, color: 'var(--good)', fontWeight: 700, marginTop: 5 }}>⚡ {t('defaultBadge')}</div>
+                      : <button type="button" onClick={saveStockDefaultAccount} style={{ marginTop: 5, padding: '4px 8px', borderRadius: 6, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--good)', fontSize: isMobile ? 10 : 9, fontWeight: 700, cursor: 'pointer' }}>⚡ {t('setAsDefault')}</button>
+                  )}
                 </div>
               )}
               {activeAccounts.length === 0 && (
@@ -2365,6 +2387,11 @@ export default function StockPage() {
                         return <div style={{ fontSize: 11, marginTop: 4, color: 'var(--muted)' }}>{t('availableLbl')}: <strong style={{ color: bal < 10000 ? 'var(--warn)' : 'var(--good)' }}>{fmtTotal(bal)} {acc?.currency}</strong></div>;
                       })()}
                   {renderPaidByBank(fundingAccountId, bankAlreadyPaid, setBankAlreadyPaid)}
+                  {fundingAccountId && fundingAccountId !== 'none' && activeAccounts.find(a => a.id === fundingAccountId)?.currency === activeBatchFiat && (
+                    fundingAccountId === defaultStockAccountId
+                      ? <div style={{ fontSize: 10, color: 'var(--good)', fontWeight: 700, marginTop: 5 }}>⚡ {t('defaultBadge')}</div>
+                      : <button type="button" onClick={saveStockDefaultAccount} style={{ marginTop: 5, padding: '4px 8px', borderRadius: 6, border: '1px dashed var(--line)', background: 'transparent', color: 'var(--good)', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}>⚡ {t('setAsDefault')}</button>
+                  )}
                     </div>
                   )}
                   {activeAccounts.length === 0 && (

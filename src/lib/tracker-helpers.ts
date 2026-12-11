@@ -934,6 +934,13 @@ export interface TrackerState {
   merchantNotes?: MerchantNote[];
   /** Tombstones (`id@deletedAt`) so stale copies cannot resurrect deleted notes. */
   deletedMerchantNoteIds?: string[];
+  /**
+   * Accounts that Orders and Stock preselect for automatic cash movements.
+   * Optional so older snapshots keep loading; the resolver ignores an id
+   * whose account was deleted, deactivated, or moved to another currency.
+   */
+  defaultSaleCashAccountId?: string;
+  defaultStockCashAccountId?: string;
   settings: { lowStockThreshold: number; priceAlertThreshold: number };
   cal: { year: number; month: number; selectedDay: number | null };
 }

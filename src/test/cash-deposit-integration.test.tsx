@@ -133,6 +133,29 @@ describe('order cash deposit integration', () => {
     expect(next.cashQAR).toBe(50);
   });
 
+  it('uses the saved default sale account when no account was passed', () => {
+    const state = makeState({
+      cashAccounts: [
+        { id: 'acc-a', name: 'Primary', type: 'hand', currency: 'QAR', status: 'active', createdAt: 1 },
+        { id: 'acc-b', name: 'Second', type: 'bank', currency: 'QAR', status: 'active', createdAt: 1 },
+      ],
+      defaultSaleCashAccountId: 'acc-b',
+    });
+    const next = applyOrderCashDeposit({
+      nextState: state,
+      cashDepositMode: 'full',
+      cashDepositAmountRaw: '',
+      cashDepositAccountId: '',
+      sell: 1,
+      amountUSDT: 50,
+      note: 'sale',
+      now: 1000,
+    });
+
+    expect(next.cashLedger[0].accountId).toBe('acc-b');
+    expect(next.cashQAR).toBe(50);
+  });
+
   it('auto-creates a QAR cash account when no active QAR account exists', () => {
     const state = makeState({
       cashQAR: 10,
@@ -162,6 +185,26 @@ describe('order cash deposit integration', () => {
 });
 
 describe('cash management sale_deposit visibility', () => {
+  it('saves sale and stock defaults from the accounts tab', () => {
+    cleanup();
+    const applyState = vi.fn();
+    const state = makeState({
+      cashAccounts: [
+        { id: 'acc-qar', name: 'QAR Hand', type: 'hand', currency: 'QAR', status: 'active', createdAt: 1 },
+        { id: 'acc-egp', name: 'EGP Bank', type: 'bank', currency: 'EGP', status: 'active', createdAt: 1 },
+      ],
+    });
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CashManagement redesigned state={state} applyState={applyState} baseFiat="QAR" /></MemoryRouter></QueryClientProvider>);
+
+    fireEvent.click(screen.getByLabelText('defaultSaleAccountLbl'));
+    expect(screen.queryByRole('option', { name: /EGP Bank/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: /QAR Hand/ }));
+    expect(applyState).toHaveBeenLastCalledWith(expect.objectContaining({ defaultSaleCashAccountId: 'acc-qar' }));
+    fireEvent.click(screen.getByLabelText('defaultStockAccountLbl'));
+    fireEvent.click(screen.getByRole('option', { name: /QAR Hand/ }));
+    expect(applyState).toHaveBeenLastCalledWith(expect.objectContaining({ defaultStockCashAccountId: 'acc-qar' }));
+  });
+
   it('renders sale_deposit rows and summary totals', () => {
     const queryClient = new QueryClient();
     const state = makeState({
