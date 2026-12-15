@@ -108,4 +108,22 @@ describe('customer share documents', () => {
     expect(first).toMatch(/^RCPT-\d{8}-\d{4}-[A-Z0-9]+-QAR$/);
     expect(first).not.toContain('ORD-');
   });
+
+  it('puts the text direction on the sheet itself and lists the latest payments without totals', () => {
+    const payments = [1, 2, 3, 4, 5].map(n => ({ date: at(n), amount: n * 100, note: null, ref: null, method: 'cash' as const }));
+    const data: BalanceCardData = {
+      customerName: 'محمد',
+      asOf: at(10),
+      accounts: balanceAccountsFromStatements([statement({ totalLoaned: 2720086, totalRepaid: 2621000, outstanding: 99086, payments })]),
+    };
+    const html = buildBalanceCardHtml(data, 'ar');
+
+    expect(html).toContain('<div class="sheet" dir="rtl" lang="ar">');
+    expect(data.accounts[0].recentPayments).toHaveLength(4);
+    expect(data.accounts[0].recentPayments?.[0].ts).toBeGreaterThan(data.accounts[0].recentPayments![1].ts);
+    expect(html).toContain('آخر الدفعات');
+    expect(html).toContain('99,086');
+    expect(html).not.toContain('2,621,000');
+    expect(html).not.toContain('2,720,086');
+  });
 });

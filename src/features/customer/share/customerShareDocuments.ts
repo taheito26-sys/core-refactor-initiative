@@ -12,6 +12,8 @@ export interface BalanceAccount {
   outstanding: number;
   lastPaymentAt: number | null;
   lastPaymentAmount: number | null;
+  /** Newest first; the card lists the latest few. */
+  recentPayments?: { ts: number; amount: number }[];
 }
 
 export interface BalanceCardData {
@@ -39,12 +41,19 @@ const fmtDate = (ts: number, lang: ShareLang): string => new Date(ts).toLocaleDa
   { day: 'numeric', month: 'long', year: 'numeric' },
 );
 
-const fmtDateTime = (ts: number, lang: ShareLang): string => {
-  const time = new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${fmtDate(ts, lang)} · ${time}`;
+/** Clock time as markup: digits stay left-to-right and the Arabic morning/evening marker follows them. */
+const timeHtml = (ts: number, lang: ShareLang): string => {
+  const d = new Date(ts);
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  if (lang !== 'ar') return `<bdi class="num">${String(d.getHours()).padStart(2, '0')}:${mm}</bdi>`;
+  const hour12 = d.getHours() % 12 || 12;
+  return `<bdi class="num">${hour12}:${mm}</bdi> ${d.getHours() < 12 ? 'ص' : 'م'}`;
 };
 
-const pct = (paid: number, total: number): number => (total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0);
+/** A number or amount kept left-to-right inside right-to-left text so digits never reorder. */
+const ltr = (text: string): string => `<bdi class="num">${escapeHtml(text)}</bdi>`;
+
+const RECENT_PAYMENTS_SHOWN = 4;
 
 const L = (lang: ShareLang, en: string, ar: string): string => (lang === 'ar' ? ar : en);
 
@@ -67,6 +76,11 @@ export function balanceAccountsFromStatements(statements: PublicStatement[], asO
       const ts = Number(p.date);
       return Number.isFinite(ts) && (asOf == null || ts <= asOf);
     });
+    const recentPayments = payments
+      .map(p => ({ ts: Number(p.date), amount: Number(p.amount) || 0 }))
+      .filter(p => Number.isFinite(p.ts))
+      .sort((x, y) => y.ts - x.ts)
+      .slice(0, RECENT_PAYMENTS_SHOWN);
     const last = payments.reduce<{ ts: number; amount: number } | null>((best, p) => {
       const ts = Number(p.date);
       if (!Number.isFinite(ts)) return best;
@@ -87,6 +101,7 @@ export function balanceAccountsFromStatements(statements: PublicStatement[], asO
         outstanding: totalLoaned - totalRepaid,
         lastPaymentAt: last?.ts ?? null,
         lastPaymentAmount: last?.amount ?? null,
+        recentPayments,
       };
     }
     return {
@@ -96,6 +111,7 @@ export function balanceAccountsFromStatements(statements: PublicStatement[], asO
       outstanding: Number(s.outstanding) || 0,
       lastPaymentAt: last?.ts ?? null,
       lastPaymentAmount: last?.amount ?? null,
+      recentPayments,
     };
   });
 }
@@ -135,149 +151,143 @@ const documentStyles = `
     --navy: #12324a;
     --navy-deep: #0b2233;
     --teal: #1f8a70;
-    --coral: #ef5a48;
+    --coral: #e5533f;
     --ink: #1c2f3d;
     --muted: #5d6f7b;
-    --line: #d9e2e7;
+    --line: #dde5ea;
     width: 900px;
-    min-height: 1000px;
-    padding: 64px 56px 48px;
+    padding: 56px 52px 44px;
     background: #ffffff;
     color: var(--ink);
     font-family: Tahoma, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    text-align: start;
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden;
   }
-  .sheet::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 22px; background: var(--navy); }
-  .sheet::after { content: ''; position: absolute; inset: 22px 0 auto 0; height: 7px; background: var(--coral); }
+  .sheet::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 14px; background: var(--navy); }
+  .num { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-  .brand { display: flex; align-items: center; gap: 20px; }
-  .mark {
-    width: 84px; height: 84px; border-radius: 24px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--navy); color: #fff; font-size: 46px; font-weight: 900;
-  }
-  .brand b { display: block; color: var(--navy); font-size: 38px; letter-spacing: 2px; line-height: 1; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .mark { width: 72px; height: 72px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--navy); color: #fff; font-size: 40px; font-weight: 900; }
+  .brand b { display: block; color: var(--navy); font-size: 32px; letter-spacing: 2px; line-height: 1; }
   .brand span { display: block; color: var(--muted); font-size: 22px; margin-top: 8px; }
-  .doc { text-align: ${'var(--doc-align, right)'}; }
-  .doc b { display: block; color: var(--navy); font-size: 26px; font-weight: 800; }
-  .doc span { display: block; color: var(--muted); font-size: 20px; margin-top: 6px; }
-  .rule { height: 2px; background: var(--line); margin: 36px 0 34px; }
-  .hero, .receipt-hero {
-    padding: 44px 44px 40px; border-radius: 32px; color: #fff; position: relative; overflow: hidden;
-    background: linear-gradient(135deg, var(--navy-deep), var(--navy));
-  }
-  .receipt-hero { background: linear-gradient(135deg, #0f4d3f, var(--teal)); margin-top: 0; }
-  .hero::after, .receipt-hero::after {
-    content: ''; position: absolute; inset-inline-end: -70px; top: -90px; width: 300px; height: 300px;
-    border-radius: 50%; background: rgba(255,255,255,.07);
-  }
-  .kicker { color: rgba(255,255,255,.78); font-size: 26px; font-weight: 700; }
-  .amount { display: flex; align-items: baseline; gap: 18px; margin-top: 14px; direction: ltr; position: relative; }
-  .amount b { color: #fff; font-size: 116px; font-weight: 900; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
-  .amount span { color: rgba(255,255,255,.82); font-size: 40px; font-weight: 800; }
-  .name { color: #fff; font-size: 38px; font-weight: 800; margin-top: 28px; position: relative; }
-  .asof { color: rgba(255,255,255,.78); font-size: 24px; margin-top: 8px; position: relative; }
-  .status { display: inline-flex; align-items: center; gap: 12px; margin-top: 26px; padding: 12px 24px; border-radius: 999px; font-size: 24px; font-weight: 800; position: relative; }
-  .status.open { color: #ffd9d3; background: rgba(239,90,72,.28); border: 2px solid rgba(255,190,181,.55); }
-  .status.clear, .receipt-hero .status { color: #c9f7e3; background: rgba(255,255,255,.16); border: 2px solid rgba(201,247,227,.55); }
+  .doc { text-align: end; }
+  .doc b { display: block; color: var(--navy); font-size: 30px; font-weight: 800; }
+  .doc span { display: block; color: var(--muted); font-size: 21px; margin-top: 6px; }
+  .who { margin-top: 40px; }
+  .who span { display: block; color: var(--muted); font-size: 22px; font-weight: 700; }
+  .who b { display: block; color: var(--ink); font-size: 46px; font-weight: 800; margin-top: 8px; line-height: 1.25; }
+  .hero { margin-top: 28px; padding: 40px 42px; border-radius: 30px; color: #fff; background: linear-gradient(135deg, var(--navy-deep), var(--navy)); }
+  .hero.paid { background: linear-gradient(135deg, #0f4d3f, var(--teal)); }
+  .kicker { color: rgba(255,255,255,.8); font-size: 28px; font-weight: 700; }
+  .amount { display: flex; align-items: baseline; gap: 18px; margin-top: 14px; }
+  .amount b { color: #fff; font-size: 112px; font-weight: 900; letter-spacing: -2px; line-height: 1.05; }
+  .amount span { color: rgba(255,255,255,.85); font-size: 40px; font-weight: 800; }
+  .hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 30px; padding-top: 26px; border-top: 2px solid rgba(255,255,255,.18); }
+  .asof span { display: block; color: rgba(255,255,255,.72); font-size: 22px; }
+  .asof b { display: block; color: #fff; font-size: 32px; font-weight: 800; margin-top: 6px; }
+  .status { display: inline-flex; align-items: center; gap: 12px; padding: 12px 26px; border-radius: 999px; font-size: 26px; font-weight: 800; }
+  .status.open { color: #ffe0da; background: rgba(229,83,63,.3); border: 2px solid rgba(255,190,181,.55); }
+  .status.clear { color: #c9f7e3; background: rgba(255,255,255,.16); border: 2px solid rgba(201,247,227,.55); }
   .status i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
-  .stat { border: 2px solid var(--line); border-radius: 22px; padding: 22px 22px; background: #f8fafb; }
-  .stat span { display: block; color: var(--muted); font-size: 22px; font-weight: 700; }
-  .stat b { display: block; color: var(--navy); font-size: 40px; font-weight: 900; margin-top: 10px; font-variant-numeric: tabular-nums; }
-  .stat small { color: var(--muted); font-size: 20px; font-weight: 700; }
-  .bar-wrap { margin-top: 24px; padding: 24px 26px; border-radius: 22px; border: 2px solid var(--line); background: #fff; }
-  .bar-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 24px; font-weight: 700; margin-bottom: 14px; }
-  .bar-head b { color: var(--teal); font-size: 28px; }
-  .bar { height: 22px; border-radius: 999px; background: #e3ebef; overflow: hidden; direction: ltr; }
-  .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1f8a70, #46c29c); }
-  .accounts { margin-top: 28px; border: 2px solid var(--line); border-radius: 22px; overflow: hidden; }
-  .accounts-head { background: var(--navy); color: #fff; font-size: 24px; font-weight: 800; padding: 18px 24px; }
-  .account { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 14px; padding: 18px 24px; border-top: 2px solid #edf1f3; font-size: 24px; }
-  .account b { color: var(--navy); font-variant-numeric: tabular-nums; }
-  .account span { color: var(--muted); }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
-  .meta div { border-top: 2px solid var(--line); padding-top: 16px; }
-  .meta span { display: block; color: var(--muted); font-size: 22px; font-weight: 700; }
-  .meta b { display: block; color: var(--ink); font-size: 26px; margin-top: 8px; }
-  .foot { margin-top: auto; padding-top: 36px; border-top: 2px solid var(--line); color: var(--muted); font-size: 20px; line-height: 1.6; text-align: center; }
-  .foot b { color: var(--navy); font-size: 22px; }
-  .receipt-no { color: var(--muted); font-size: 22px; font-weight: 700; direction: ltr; }
-  .receipt-details { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
-  .detail { border: 2px solid var(--line); border-radius: 22px; padding: 22px 24px; background: #f8fafb; }
+  .section { margin-top: 34px; }
+  .section h3 { margin: 0 0 14px; color: var(--navy); font-size: 30px; font-weight: 800; }
+  .list { border: 2px solid var(--line); border-radius: 24px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px 28px; }
+  .row + .row { border-top: 2px solid #edf1f4; }
+  .row-date b { display: block; color: var(--ink); font-size: 30px; font-weight: 700; }
+  .row-date span { display: block; color: var(--muted); font-size: 22px; margin-top: 4px; }
+  .row-amt { color: var(--teal); font-size: 34px; font-weight: 900; }
+  .row-amt small { font-size: 24px; font-weight: 800; color: var(--muted); margin-inline-start: 8px; }
+  .row-out { color: var(--navy); font-size: 34px; font-weight: 900; }
+  .empty { padding: 28px; color: var(--muted); font-size: 26px; text-align: center; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
+  .detail { border: 2px solid var(--line); border-radius: 22px; padding: 22px 26px; background: #f8fafb; }
   .detail span { display: block; color: var(--muted); font-size: 22px; font-weight: 700; }
-  .detail b { display: block; color: var(--navy); font-size: 30px; margin-top: 10px; overflow-wrap: anywhere; }
-  .note { margin-top: 20px; padding: 22px 26px; border-radius: 22px; background: #f5f1ed; border: 2px solid #e7ddd3; }
+  .detail b { display: block; color: var(--navy); font-size: 31px; margin-top: 10px; overflow-wrap: anywhere; }
+  .detail small { display: block; color: var(--muted); font-size: 22px; margin-top: 4px; }
+  .note { margin-top: 18px; padding: 22px 26px; border-radius: 22px; background: #f6f2ee; border: 2px solid #e7ddd3; }
   .note span { display: block; color: #7d6a58; font-size: 22px; font-weight: 700; }
-  .note b { display: block; color: var(--ink); font-size: 26px; margin-top: 8px; }
+  .note b { display: block; color: var(--ink); font-size: 27px; margin-top: 8px; line-height: 1.5; }
+  .foot { margin-top: 36px; padding-top: 24px; border-top: 2px solid var(--line); color: var(--muted); font-size: 21px; line-height: 1.7; text-align: center; }
+  .foot b { color: var(--navy); }
 `;
+
+const sheetOpen = (lang: ShareLang): string => `<div class="sheet" dir="${dir(lang)}" lang="${lang}">`;
+
+const header = (lang: ShareLang, title: string, sub: string): string => `
+  <div class="top">
+    <div class="brand">
+      <div class="mark">R</div>
+      <div><b>RASEED</b><span>${L(lang, 'Customer portal', 'بوابة العملاء')}</span></div>
+    </div>
+    <div class="doc"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+  </div>`;
 
 export function buildBalanceCardHtml(data: BalanceCardData, lang: ShareLang): string {
   const accounts = data.accounts.length ? data.accounts : [{
     currency: 'QAR', totalLoaned: 0, totalRepaid: 0, outstanding: 0, lastPaymentAt: null, lastPaymentAmount: null,
   }];
   const primary = accounts[0];
-  const paidPct = pct(primary.totalRepaid, primary.totalLoaned);
   const settled = primary.outstanding <= 0.005;
-  const lastPayment = primary.lastPaymentAt != null
-    ? `${fmtDate(primary.lastPaymentAt, lang)}${primary.lastPaymentAmount != null ? ` · ${fmt(primary.lastPaymentAmount)} ${primary.currency}` : ''}`
-    : L(lang, 'No payments yet', 'لا توجد دفعات بعد');
-  const accountRows = accounts.length > 1 ? `
-    <div class="accounts">
-      <div class="accounts-head">${L(lang, 'Accounts by currency', 'الحسابات حسب العملة')}</div>
-      ${accounts.map(a => `
-        <div class="account">
-          <span>${escapeHtml(a.currency)}</span>
-          <b>${fmt(a.outstanding)}</b>
-          <span>${L(lang, 'paid', 'مدفوع')} ${fmt(a.totalRepaid)} / ${fmt(a.totalLoaned)}</span>
-        </div>`).join('')}
-    </div>` : '';
+
+  const payments = accounts
+    .flatMap(a => (a.recentPayments ?? []).map(p => ({ ...p, currency: a.currency })))
+    .sort((x, y) => y.ts - x.ts)
+    .slice(0, RECENT_PAYMENTS_SHOWN);
+  const paymentRows = payments.length
+    ? payments.map(p => `
+        <div class="row">
+          <div class="row-date"><b>${fmtDate(p.ts, lang)}</b></div>
+          <div class="row-amt">${ltr(fmt(p.amount))}<small>${escapeHtml(p.currency)}</small></div>
+        </div>`).join('')
+    : `<div class="empty">${L(lang, 'No payments yet', 'لا توجد دفعات بعد')}</div>`;
+
+  const otherAccounts = accounts.length > 1 ? `
+  <div class="section">
+    <h3>${L(lang, 'Balance by currency', 'الرصيد حسب العملة')}</h3>
+    <div class="list">${accounts.map(a => `
+      <div class="row">
+        <div class="row-date"><b>${escapeHtml(a.currency)}</b></div>
+        <div class="row-out">${ltr(fmt(a.outstanding))}</div>
+      </div>`).join('')}
+    </div>
+  </div>` : '';
 
   return `<!doctype html>
 <html lang="${lang}" dir="${dir(lang)}">
 <head><meta charset="utf-8" /><title>${escapeHtml(L(lang, 'Balance summary', 'ملخص الرصيد'))}</title>
 <style>${documentStyles}</style></head>
 <body>
-<div class="sheet" style="--doc-align:${lang === 'ar' ? 'left' : 'right'};">
-  <div class="top">
-    <div class="brand">
-      <div class="mark">R</div>
-      <div><b>RASEED</b><span>${L(lang, 'Customer portal', 'بوابة العملاء')}</span></div>
-    </div>
-    <div class="doc"><b>${L(lang, 'BALANCE SUMMARY', 'ملخص الرصيد')}</b><span>${L(lang, 'Shareable account snapshot', 'لقطة حساب قابلة للمشاركة')}</span></div>
+${sheetOpen(lang)}
+  ${header(lang, L(lang, 'Balance summary', 'ملخص الرصيد'), '')}
+
+  <div class="who">
+    <span>${L(lang, 'Customer', 'العميل')}</span>
+    <b>${escapeHtml(data.customerName || L(lang, 'Customer', 'العميل'))}</b>
   </div>
-  <div class="rule"></div>
 
   <div class="hero">
     <div class="kicker">${L(lang, 'Outstanding balance', 'الرصيد المستحق')}</div>
-    <div class="amount"><b>${fmt(primary.outstanding)}</b><span>${escapeHtml(primary.currency)}</span></div>
-    <div class="name">${escapeHtml(data.customerName || L(lang, 'Customer', 'العميل'))}</div>
-    <div class="asof">${L(lang, 'As of', 'حتى')} ${fmtDate(data.asOf, lang)}</div>
-    <div class="status ${settled ? 'clear' : 'open'}"><i></i>${settled ? L(lang, 'Settled', 'مسدد') : L(lang, 'Payment outstanding', 'يوجد رصيد مستحق')}</div>
+    <div class="amount"><b class="num">${escapeHtml(fmt(primary.outstanding))}</b><span>${escapeHtml(primary.currency)}</span></div>
+    <div class="hero-foot">
+      <div class="asof"><span>${L(lang, 'As of', 'حتى تاريخ')}</span><b>${fmtDate(data.asOf, lang)}</b></div>
+      <div class="status ${settled ? 'clear' : 'open'}"><i></i>${settled ? L(lang, 'Settled', 'مسدد') : L(lang, 'Payment outstanding', 'يوجد رصيد مستحق')}</div>
+    </div>
   </div>
 
-  ${accounts.length === 1 ? `
-  <div class="grid">
-    <div class="stat"><span>${L(lang, 'Total debt', 'إجمالي المديونية')}</span><b>${fmt(primary.totalLoaned)}</b><small>${escapeHtml(primary.currency)}</small></div>
-    <div class="stat"><span>${L(lang, 'Paid', 'المدفوع')}</span><b>${fmt(primary.totalRepaid)}</b><small>${escapeHtml(primary.currency)}</small></div>
-    <div class="stat"><span>${L(lang, 'Remaining', 'المتبقي')}</span><b>${fmt(primary.outstanding)}</b><small>${escapeHtml(primary.currency)}</small></div>
-  </div>
-  <div class="bar-wrap">
-    <div class="bar-head"><span>${L(lang, 'Settlement progress', 'نسبة التسوية')}</span><b>${paidPct}%</b></div>
-    <div class="bar"><i style="width:${paidPct}%"></i></div>
-  </div>` : accountRows}
+  ${otherAccounts}
 
-  <div class="meta">
-    <div><span>${L(lang, 'Last payment', 'آخر دفعة')}</span><b>${escapeHtml(lastPayment)}</b></div>
-    <div><span>${L(lang, 'Issued', 'صادر بتاريخ')}</span><b>${fmtDateTime(Date.now(), lang)}</b></div>
+  <div class="section">
+    <h3>${L(lang, 'Latest payments', 'آخر الدفعات')}</h3>
+    <div class="list">${paymentRows}</div>
   </div>
 
   <div class="foot">
-    ${L(lang, 'This summary is generated from the Raseed customer portal and reflects the account at the time shown above.', 'هذا الملخص صادر من بوابة عملاء Raseed ويعكس الحساب في الوقت الموضح أعلاه.')}<br />
-    <b>${L(lang, 'Keep this snapshot for your records.', 'احتفظ بهذه اللقطة لسجلاتك.')}</b>
+    ${L(lang, 'Issued from the Raseed customer portal.', 'صادر من بوابة عملاء Raseed.')}
+    <b>${L(lang, 'Keep this for your records.', 'احتفظ بهذه البطاقة لسجلاتك.')}</b>
   </div>
 </div>
 </body></html>`;
@@ -285,41 +295,40 @@ export function buildBalanceCardHtml(data: BalanceCardData, lang: ShareLang): st
 
 export function buildPaymentReceiptHtml(data: PaymentReceiptData, lang: ShareLang): string {
   const note = customerFacingDescription(data.note || '');
-  const balance = data.balanceAfter != null ? `${fmt(data.balanceAfter)} ${data.currency}` : L(lang, 'Not available', 'غير متاح');
+  const balance = data.balanceAfter != null ? `${fmt(data.balanceAfter)} ${data.currency}` : '';
   return `<!doctype html>
 <html lang="${lang}" dir="${dir(lang)}">
 <head><meta charset="utf-8" /><title>${escapeHtml(L(lang, 'Payment receipt', 'إيصال دفع'))}</title>
 <style>${documentStyles}</style></head>
 <body>
-<div class="sheet" style="--doc-align:${lang === 'ar' ? 'left' : 'right'};">
-  <div class="top">
-    <div class="brand">
-      <div class="mark">R</div>
-      <div><b>RASEED</b><span>${L(lang, 'Customer portal', 'بوابة العملاء')}</span></div>
+${sheetOpen(lang)}
+  ${header(lang, L(lang, 'PAYMENT RECEIPT', 'إيصال دفع'), ltr(data.receiptNo))}
+
+  <div class="who">
+    <span>${L(lang, 'Customer', 'العميل')}</span>
+    <b>${escapeHtml(data.customerName || L(lang, 'Customer', 'العميل'))}</b>
+  </div>
+
+  <div class="hero paid">
+    <div class="kicker">${L(lang, 'Payment received', 'دفعة مستلمة')}</div>
+    <div class="amount"><b class="num">${escapeHtml(fmt(data.amount))}</b><span>${escapeHtml(data.currency)}</span></div>
+    <div class="hero-foot">
+      <div class="asof"><span>${L(lang, 'Date', 'التاريخ')}</span><b>${fmtDate(data.paidAt, lang)}</b></div>
+      <div class="status clear"><i></i>${L(lang, 'Confirmed by merchant', 'مؤكد من التاجر')}</div>
     </div>
-    <div class="doc"><b>${L(lang, 'PAYMENT RECEIPT', 'إيصال دفع')}</b><span class="receipt-no">${escapeHtml(data.receiptNo)}</span></div>
-  </div>
-  <div class="rule"></div>
-
-  <div class="receipt-hero">
-    <div class="kicker">${L(lang, 'Payment confirmed', 'دفعة مؤكدة')}</div>
-    <div class="amount"><b>${fmt(data.amount)}</b><span>${escapeHtml(data.currency)}</span></div>
-    <div class="name">${escapeHtml(data.customerName || L(lang, 'Customer', 'العميل'))}</div>
-    <div class="asof">${fmtDateTime(data.paidAt, lang)}</div>
-    <div class="status"><i></i>${L(lang, 'Confirmed by merchant', 'مؤكد من التاجر')}</div>
   </div>
 
-  <div class="receipt-details">
+  <div class="grid">
     <div class="detail"><span>${L(lang, 'Payment method', 'طريقة الدفع')}</span><b>${escapeHtml(methodLabel(data.method, lang))}</b></div>
     <div class="detail"><span>${L(lang, 'Cash giver', 'من سلّم المبلغ')}</span><b>${escapeHtml(data.giver || L(lang, 'Not specified', 'غير محدد'))}</b></div>
-    <div class="detail"><span>${L(lang, 'Balance after payment', 'الرصيد بعد الدفعة')}</span><b>${escapeHtml(balance)}</b></div>
-    <div class="detail"><span>${L(lang, 'Receipt date', 'تاريخ الإيصال')}</span><b>${fmtDate(data.paidAt, lang)}</b></div>
+    <div class="detail"><span>${L(lang, 'Balance after payment', 'الرصيد بعد الدفعة')}</span><b>${balance ? ltr(balance) : L(lang, 'Not available', 'غير متاح')}</b></div>
+    <div class="detail"><span>${L(lang, 'Time', 'الوقت')}</span><b>${timeHtml(data.paidAt, lang)}</b></div>
   </div>
 
   ${note ? `<div class="note"><span>${L(lang, 'Note', 'ملاحظة')}</span><b>${escapeHtml(note)}</b></div>` : ''}
 
   <div class="foot">
-    ${L(lang, 'This receipt confirms a payment recorded in the Raseed customer portal. It is generated electronically and needs no signature.', 'يؤكد هذا الإيصال دفعة مسجلة في بوابة عملاء Raseed. صادر إلكترونياً ولا يحتاج إلى توقيع.')}<br />
+    ${L(lang, 'This receipt confirms a payment recorded in the Raseed customer portal. It is generated electronically and needs no signature.', 'يؤكد هذا الإيصال دفعة مسجلة في بوابة عملاء Raseed. صادر إلكترونياً ولا يحتاج إلى توقيع.')}
     <b>${L(lang, 'Keep this receipt for your records.', 'احتفظ بهذا الإيصال لسجلاتك.')}</b>
   </div>
 </div>
