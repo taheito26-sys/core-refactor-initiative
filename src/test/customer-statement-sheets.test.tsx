@@ -30,6 +30,18 @@ describe('LoanStatementSheet', () => {
     expect(within(rows[2]).getByText('Out')).toBeTruthy();
   });
 
+  it('hides internal order references and the customer-reported system prefix', () => {
+    render(<LoanStatementSheet open onOpenChange={() => {}} lang="ar" statements={[statement({
+      orders: [{ ref: 'ORD-G152P5', date: NOW - 2 * 86400000, amount: 500000, paid: 0, remaining: 500000, settled: false, note: null }],
+      payments: [{ date: NOW - 86400000, amount: 20000, note: 'Customer-reported: الدمراوي', ref: 'ORD-G152P5, ORD-H4YVKF' }],
+    })]} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'الكل' }));
+    expect(within(dialog).queryByText(/ORD-G152P5/)).toBeNull();
+    expect(within(dialog).queryByText(/Customer-reported/)).toBeNull();
+    expect(within(dialog).getByText('الدمراوي')).toBeTruthy();
+  });
+
   it('gives each currency its own statement', () => {
     render(<LoanStatementSheet open onOpenChange={() => {}} lang="en" statements={[statement(), statement({ currency: 'EGP' })]} />);
     expect(within(screen.getByRole('dialog')).getAllByRole('region')).toHaveLength(2);

@@ -1,10 +1,21 @@
 import { useMemo, type ReactNode } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AccountHistory } from '@/features/stock/components/AccountHistory';
-import { eventsFromLedger, eventsFromPublicStatement } from '@/features/stock/utils/accountHistory';
+import { eventsFromLedger, eventsFromPublicStatement, type HistoryEvent } from '@/features/stock/utils/accountHistory';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
 
 type Lang = 'en' | 'ar';
+
+// The portal is for the buyer, not the merchant's reconciliation workflow.
+// Order references and the internal "Customer-reported" note prefix add noise
+// without helping the buyer understand their balance. Keep any real note that
+// follows the prefix (including an Arabic payer name) intact.
+const CUSTOMER_REPORTED_PREFIX = /^(?:customer-reported(?:\s+payment)?|أبلغ عنه العميل)\s*[:：-]?\s*/i;
+const customerFacingEvents = (events: HistoryEvent[]): HistoryEvent[] => events.map(event => ({
+  ...event,
+  ref: '',
+  description: event.description.replace(CUSTOMER_REPORTED_PREFIX, '').trim(),
+}));
 
 function Shell({ open, onOpenChange, lang, title, description, children }: { open: boolean; onOpenChange: (open: boolean) => void; lang: Lang; title: string; description: string; children: ReactNode }) {
   return (
@@ -27,7 +38,7 @@ function Shell({ open, onOpenChange, lang, title, description, children }: { ope
 export function LoanStatementSheet({ open, onOpenChange, lang, statements, asOf }: { open: boolean; onOpenChange: (open: boolean) => void; lang: Lang; statements: PublicStatement[]; asOf?: string | null }) {
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   const rounding = L('Rounding', 'تقريب');
-  const prepared = useMemo(() => statements.map(st => ({ st, events: eventsFromPublicStatement(st, rounding) })), [statements, rounding]);
+  const prepared = useMemo(() => statements.map(st => ({ st, events: customerFacingEvents(eventsFromPublicStatement(st, rounding)) })), [statements, rounding]);
   const asOfTs = asOf ? new Date(`${asOf}T23:59:59.999`).getTime() : undefined;
   return (
     <Shell open={open} onOpenChange={onOpenChange} lang={lang} title={L('Account statement', 'كشف الحساب')} description={asOf ? L('Every order and payment through the selected date, with the unpaid amount before and after it', 'كل طلب ودفعة حتى التاريخ المحدد، مع المبلغ غير المسدد قبلها وبعدها') : L('Every order and payment with the unpaid amount before and after it', 'كل طلب ودفعة مع المبلغ غير المسدد قبلها وبعدها')}>
