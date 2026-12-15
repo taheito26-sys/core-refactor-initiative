@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CustomerShareSheet } from './CustomerShareSheet';
 
-const { isNativePlatform, nativeShare, writeFile } = vi.hoisted(() => ({
+const { isNativePlatform, isPluginAvailable, nativeShare, writeFile } = vi.hoisted(() => ({
   isNativePlatform: vi.fn(),
+  isPluginAvailable: vi.fn(),
   nativeShare: vi.fn(),
   writeFile: vi.fn(),
 }));
@@ -11,7 +12,7 @@ const renderHtmlReportToPng = vi.fn(async () => new Blob(['png'], { type: 'image
 const triggerBlobDownload = vi.fn();
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform },
+  Capacitor: { isNativePlatform, isPluginAvailable },
 }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Cache: 'CACHE' },
@@ -28,6 +29,8 @@ vi.mock('@/lib/htmlReportToPdf', () => ({
 beforeEach(() => {
   isNativePlatform.mockReset();
   isNativePlatform.mockReturnValue(false);
+  isPluginAvailable.mockReset();
+  isPluginAvailable.mockReturnValue(false);
   nativeShare.mockReset();
   nativeShare.mockResolvedValue({});
   writeFile.mockReset();
@@ -88,8 +91,29 @@ describe('CustomerShareSheet', () => {
     expect(triggerBlobDownload).not.toHaveBeenCalled();
   });
 
+  it('downloads the PNG instead of calling missing native plugins in an older APK', async () => {
+    isNativePlatform.mockReturnValue(true);
+    render(
+      <CustomerShareSheet
+        open
+        onOpenChange={() => {}}
+        lang="en"
+        title="Balance card"
+        filename="balance.png"
+        html={'<html><style></style><body><div class="sheet">card</div></body></html>'}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByAltText('Balance card')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /Share to WhatsApp/ }));
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(expect.any(Blob), 'balance.png'));
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(nativeShare).not.toHaveBeenCalled();
+  });
+
   it('shares a cached PNG through Capacitor on native Android and iOS', async () => {
     isNativePlatform.mockReturnValue(true);
+    isPluginAvailable.mockReturnValue(true);
     render(
       <CustomerShareSheet
         open

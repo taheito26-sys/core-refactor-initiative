@@ -25,7 +25,11 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 async function sharePng(blob: Blob, filename: string, title: string): Promise<'shared' | 'downloaded'> {
-  if (Capacitor.isNativePlatform()) {
+  const hasNativeFileShare = Capacitor.isNativePlatform()
+    && typeof Capacitor.isPluginAvailable === 'function'
+    && Capacitor.isPluginAvailable('Filesystem')
+    && Capacitor.isPluginAvailable('Share');
+  if (hasNativeFileShare) {
     const { uri } = await Filesystem.writeFile({
       path: filename,
       data: await blobToBase64(blob),
