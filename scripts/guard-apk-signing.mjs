@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 export const PINNED_SHA256 =
-  '49:77:20:4F:05:6A:EB:2F:A1:FB:FA:46:86:4C:50:60:62:33:1C:AE:C3:22:3E:E6:53:F4:99:DF:44:DA:CE:26';
+  '7F:BE:46:28:E0:19:F5:11:73:B0:C6:A6:8E:FD:38:20:40:2B:9C:F6:8D:C3:C4:4A:FD:50:76:57:BD:13:60:3B';
 const KEYSTORE = 'android/app/raseed-debug.keystore';
 
 function sha256Of(args) {
@@ -26,7 +26,7 @@ const check = (label, args) => {
 };
 
 if (!existsSync(KEYSTORE)) failures.push(`${KEYSTORE} is missing`);
-else check(KEYSTORE, ['-list', '-keystore', KEYSTORE, '-storepass', 'android', '-alias', 'androiddebugkey']);
+else check(KEYSTORE, ['-list', '-v', '-keystore', KEYSTORE, '-storepass', 'android', '-alias', 'androiddebugkey']);
 for (const apk of process.argv.slice(2)) check(apk, ['-printcert', '-jarfile', apk]);
 
 if (failures.length) {

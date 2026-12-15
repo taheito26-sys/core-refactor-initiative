@@ -1,29 +1,61 @@
-# APK signing: one key for every agent
+# APK signing: one shared key for every agent
 
-Android only installs an update when it is signed with the same key as the installed app.
-Each machine auto-creates its own `~/.android/debug.keystore`, so an APK built by Manus, Codex
-or Claude in another sandbox had a different key. v2.4 and v2.5 were signed that way and cannot
-update over v2.3.
+Android only installs an update when it is signed with the same certificate as the installed app. Claude, Codex, Manus, and local developers must all use the repository key below; never fall back to a machine-generated `~/.android/debug.keystore`.
 
-The key is now a repository file, `android/app/raseed-debug.keystore` (alias `androiddebugkey`,
-passwords `android`), and `android/app/build.gradle` signs every build with it. The build stops if the
-file is missing, so nothing can fall back to a machine's own key. Pinned SHA256:
+## Shared signing key
 
-    49:77:20:4F:05:6A:EB:2F:A1:FB:FA:46:86:4C:50:60:62:33:1C:AE:C3:22:3E:E6:53:F4:99:DF:44:DA:CE:26
+The tracked key is:
 
-## One-time setup (owner's PC)
+```text
+android/app/raseed-debug.keystore
+```
 
-The original key signed v1.1 to v2.3. Copy it into the repo and commit it:
+Gradle uses:
 
-    copy %USERPROFILE%\.android\debug.keystore android\app\raseed-debug.keystore
-    npm run guard:signing
-    git add android/app/raseed-debug.keystore && git commit -m "Pin the shared APK signing key" && git push origin main
+```text
+alias: androiddebugkey
+store password: android
+key password: android
+certificate SHA-256: 7F:BE:46:28:E0:19:F5:11:73:B0:C6:A6:8E:FD:38:20:40:2B:9C:F6:8D:C3:C4:4A:FD:50:76:57:BD:13:60:3B
+```
 
-If `guard:signing` prints a different fingerprint, that PC's debug key is not the original one; look for the
-original in an older Android Studio profile or backup.
+The signing guard is `scripts/guard-apk-signing.mjs`. Run it before publishing:
 
-## Every release, any agent
+```powershell
+npm run guard:signing -- downloads/raseed-v2.6-debug.apk downloads/raseed-v2.6-lite.apk
+```
 
-1. `git pull`, then bump `versionCode` and `versionName` in `android/app/build.gradle`.
-2. Build with `gradlew assembleDebug assembleLite`.
-3. `npm run guard:signing -- downloads/raseed-vX.Y-debug.apk downloads/raseed-vX.Y-lite.apk` before publishing.
+A mismatch is a release blocker. Do not generate another key or publish an APK with a different certificate under this package name.
+
+## Every release
+
+1. Pull the latest `main` branch.
+2. Bump `versionCode` and `versionName` in `android/app/build.gradle`.
+3. Build both variants with the shared key:
+
+   ```powershell
+   cd android
+   .\gradlew.bat assembleDebug assembleLite
+   ```
+
+4. Copy the outputs to the exact updater names:
+
+   ```text
+   downloads/raseed-v<versionName>-debug.apk
+   downloads/raseed-v<versionName>-lite.apk
+   ```
+
+5. Run `npm run guard:signing -- <both APK paths>`.
+6. Run `npm run build`. Vite generates `dist/app-version.json` from the Gradle version and those exact APK files.
+7. Commit and push the APKs and version bump to `main`. Do not edit `dist/app-version.json` manually.
+8. Verify the production manifest before asking a user to update.
+
+## Current migration release
+
+The v2.6/code17 APKs use a newly generated certificate because the private key that signed the installed v2.5 APK could not be recovered. They intentionally keep the existing package ID:
+
+```text
+com.taheito26sys.corerefactorinitiative
+```
+
+Existing v2.5 installations signed with the old `4C:35...` certificate cannot install v2.6 in place. Read [`docs/android-signing-migration.md`](android-signing-migration.md) before distributing this release.

@@ -35,6 +35,14 @@ Guidance for AI assistants working in this repository. Read this before making c
 Project services: GitHub is the source of truth for code, Supabase owns the backend,
 and Vercel hosts the web app. Use these project connections for investigation and delivery.
 
+### Android signing and migration — read before building an APK
+
+The canonical instructions are [`docs/apk-signing.md`](docs/apk-signing.md) and
+[`docs/android-signing-migration.md`](docs/android-signing-migration.md). All agents must use the
+shared `android/app/raseed-debug.keystore` and run `npm run guard:signing` before publishing. The
+current v2.6 migration uses a new certificate, so existing v2.5 installations cannot update in
+place; follow the migration guide and do not silently generate another key.
+
 ## 1. What this project is
 
 **The Tracker** (`core-refactor-initiative`) — a single Vite + React + TypeScript codebase that
