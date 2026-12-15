@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { CashStatementSheet, LoanStatementSheet } from '@/features/customer/components/StatementSheets';
 import { buildHistoryLines, eventsFromLedger } from '@/features/stock/utils/accountHistory';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
@@ -10,29 +10,55 @@ const at = (m: number, d: number) => new Date(2026, m, d, 12).getTime();
 const NOW = Date.now();
 const statement = (over: Partial<PublicStatement> = {}): PublicStatement => ({
   customerName: 'Mohamed', currency: 'QAR', totalLoaned: 100000, totalRepaid: 65000, outstanding: 35000, issueDate: '2026-11-15',
-  orders: [{ ref: 'ORD-1', date: NOW - 5 * 86400000, amount: 100000, paid: 65000, remaining: 35000, settled: false, note: null }],
-  payments: [{ date: NOW - 2 * 86400000, amount: 50000, note: null, ref: null }, { date: NOW - 86400000, amount: 15000, note: null, ref: null }],
+  orders: [{ ref: 'ORD-1', date: NOW - 5 * 86400000, amount: 100000, paid: 65000, remaining: 35000, settled: false, note: 'Internal loan note' }],
+  payments: [{ date: NOW - 2 * 86400000, amount: 50000, note: 'Customer-reported', ref: null }, { date: NOW - 86400000, amount: 15000, note: 'Another note', ref: null }],
   ...over,
 });
 
+const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map(cell => cell.textContent);
+
 describe('LoanStatementSheet', () => {
-  it('lists the orders as out and the payments as in, with the balance after each', () => {
+  it('renders an Excel-like ledger with date/time, order, cash received, and outstanding only', () => {
     render(<LoanStatementSheet open onOpenChange={() => {}} lang="en" statements={[statement()]} />);
     const dialog = screen.getByRole('dialog');
-    // The whole history, so the dates relative to today never fall outside the shown month.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'All' }));
-    const rows = within(dialog).getAllByRole('listitem');
+    const table = within(dialog).getByRole('table', { name: 'Account ledger' });
+    expect(within(table).getByText('Date & time')).toBeTruthy();
+    expect(within(table).getByText('New order')).toBeTruthy();
+    expect(within(table).getByText('Cash received')).toBeTruthy();
+    expect(within(table).getByText('Outstanding (QAR)')).toBeTruthy();
+
+    const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
-    // Newest on top: the latest payment first, the order that opened the account last.
-    expect(within(rows[0]).getByText('In')).toBeTruthy();
-    expect(within(rows[0]).getByText('Unpaid after 35,000')).toBeTruthy();
-    expect(within(rows[1]).getByText('In')).toBeTruthy();
-    expect(within(rows[2]).getByText('Out')).toBeTruthy();
+    expect(cells(rows[0]).slice(1)).toEqual(['100,000', '—', '100,000']);
+    expect(cells(rows[1]).slice(1)).toEqual(['—', '50,000', '50,000']);
+    expect(cells(rows[2]).slice(1)).toEqual(['—', '15,000', '35,000']);
+    expect(within(dialog).getByText('35,000 QAR')).toBeTruthy();
+    expect(table.textContent).not.toContain('ORD-1');
+    expect(table.textContent).not.toContain('Internal loan note');
+    expect(table.textContent).not.toContain('Customer-reported');
   });
 
-  it('gives each currency its own statement', () => {
+  it('uses the selected as-of date to hide later activity and show that day’s balance', () => {
+    render(<LoanStatementSheet open onOpenChange={() => {}} lang="en" asOf="2026-11-25" statements={[statement({
+      currency: 'QAR', totalLoaned: 1500, totalRepaid: 200, outstanding: 1300,
+      orders: [
+        { ref: 'before', date: at(10, 1), amount: 1000, paid: 200, remaining: 800, settled: false, note: null },
+        { ref: 'after', date: at(10, 26), amount: 500, paid: 0, remaining: 500, settled: false, note: null },
+      ],
+      payments: [{ date: at(10, 20), amount: 200, note: null, ref: null }],
+    })]} />);
+    const table = screen.getByRole('table', { name: 'Account ledger' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(cells(rows[0]).slice(1)).toEqual(['1,000', '—', '1,000']);
+    expect(cells(rows[1]).slice(1)).toEqual(['—', '200', '800']);
+    expect(screen.getByText('800 QAR')).toBeTruthy();
+    expect(table.textContent).not.toContain('500');
+  });
+
+  it('gives each currency its own simple ledger', () => {
     render(<LoanStatementSheet open onOpenChange={() => {}} lang="en" statements={[statement(), statement({ currency: 'EGP' })]} />);
-    expect(within(screen.getByRole('dialog')).getAllByRole('region')).toHaveLength(2);
+    expect(within(screen.getByRole('dialog')).getAllByRole('table', { name: 'Account ledger' })).toHaveLength(2);
   });
 
   it('renders nothing while closed', () => {
@@ -44,29 +70,31 @@ describe('LoanStatementSheet', () => {
 describe('CashStatementSheet', () => {
   const ledger = [
     { id: 'a', ts: NOW - 6 * 86400000, direction: 'in' as const, amount: 10000, type: 'deposit', note: 'Salary' },
-    { id: 'b', ts: NOW - 3 * 86400000, direction: 'out' as const, amount: 2500, type: 'withdrawal', note: null },
+    { id: 'b', ts: NOW - 3 * 86400000, direction: 'out' as const, amount: 2500, type: 'withdrawal', note: 'Internal note' },
   ];
 
-  it('shows money in as In and money out as Out with the balance after', () => {
+  it('renders cash movement as date/time, money in, money out, and balance only', () => {
     render(<CashStatementSheet open onOpenChange={() => {}} lang="en" accountName="Savings" currency="EGP" ledger={ledger} typeLabel={t => ({ deposit: 'Deposit', withdrawal: 'Withdrawal' } as Record<string, string>)[t] ?? t} />);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Savings')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'All' }));
-    // Newest on top: the withdrawal comes before the deposit.
-    const [wd, dep] = within(dialog).getAllByRole('listitem');
-    expect(within(dep).getByText('Deposit')).toBeTruthy();
-    expect(within(dep).getByText('In')).toBeTruthy();
-    expect(within(wd).getByText('Out')).toBeTruthy();
-    expect(within(wd).getByText('Balance after 7,500')).toBeTruthy();
+    const table = within(dialog).getByRole('table', { name: 'Account ledger' });
+    expect(within(table).getByText('Cash in')).toBeTruthy();
+    expect(within(table).getByText('Cash out')).toBeTruthy();
+    expect(within(table).getByText('Balance (EGP)')).toBeTruthy();
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(cells(rows[0]).slice(1)).toEqual(['10,000', '—', '10,000']);
+    expect(cells(rows[1]).slice(1)).toEqual(['—', '2,500', '7,500']);
+    expect(within(dialog).getByText('7,500 EGP')).toBeTruthy();
+    expect(table.textContent).not.toContain('Deposit');
+    expect(table.textContent).not.toContain('Salary');
   });
 
   it('reads in Arabic', () => {
     render(<CashStatementSheet open onOpenChange={() => {}} lang="ar" accountName="التوفير" currency="EGP" ledger={ledger} />);
-    const dialog = screen.getByRole('dialog');
-    // The ledger dates are relative to today; show all of them so the test
-    // does not fail when "this month" starts after the fixture dates.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'الكل' }));
-    expect(within(dialog).getByText('وارد')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'دفتر الحساب' });
+    expect(within(table).getByText('التاريخ والوقت')).toBeTruthy();
+    expect(within(table).getByText('النقد الوارد')).toBeTruthy();
+    expect(within(table).getByText('الرصيد (EGP)')).toBeTruthy();
   });
 });
 
