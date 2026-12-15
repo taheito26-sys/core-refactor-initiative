@@ -55,6 +55,8 @@ captures/
 # Keystore files
 *.jks
 *.keystore
+# This repository intentionally tracks the one shared agent signing key.
+!app/raseed-debug.keystore
 keystore.properties
 
 # External native build folder generated in Android Studio 2.2 and later
