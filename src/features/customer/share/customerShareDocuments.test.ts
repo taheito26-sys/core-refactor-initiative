@@ -3,11 +3,9 @@ import type { PublicStatement } from '@/features/stock/components/PublicStatemen
 import {
   balanceAccountsFromStatements,
   balanceAfterPayment,
-  balanceShareText,
   buildBalanceCardHtml,
   buildPaymentReceiptHtml,
   paymentReceiptNumber,
-  paymentReceiptShareText,
   type BalanceCardData,
   type PaymentReceiptData,
 } from './customerShareDocuments';
@@ -80,7 +78,6 @@ describe('customer share documents', () => {
     expect(html).toContain('600');
     expect(html).toContain('QAR');
     expect(html).not.toContain('ORD-');
-    expect(balanceShareText(data, 'ar')).toContain('600 QAR');
   });
 
   it('builds a payment receipt that keeps a real note but strips system noise', () => {
@@ -103,7 +100,6 @@ describe('customer share documents', () => {
     expect(html).toContain('600 QAR');
     expect(html).not.toContain('ORD-');
     expect(html).not.toContain('Customer-reported');
-    expect(paymentReceiptShareText(data, 'en')).toContain('400 QAR');
   });
 
   it('creates a receipt number that is stable and exposes no internal reference', () => {

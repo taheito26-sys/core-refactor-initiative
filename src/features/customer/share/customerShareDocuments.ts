@@ -341,21 +341,3 @@ export function buildPaymentReceiptHtml(data: PaymentReceiptData, lang: ShareLan
 </div>
 </body></html>`;
 }
-
-export function balanceShareText(data: BalanceCardData, lang: ShareLang): string {
-  const primary = data.accounts[0];
-  if (!primary) return L(lang, 'My account balance from Raseed.', 'رصيد حسابي من Raseed.');
-  return L(
-    lang,
-    `My Raseed account balance as of ${fmtDate(data.asOf, lang)}: ${fmt(primary.outstanding)} ${primary.currency} outstanding.`,
-    `رصيد حسابي لدى Raseed حتى ${fmtDate(data.asOf, lang)}: ${fmt(primary.outstanding)} ${primary.currency} مستحق.`,
-  );
-}
-
-export function paymentReceiptShareText(data: PaymentReceiptData, lang: ShareLang): string {
-  return L(
-    lang,
-    `Payment receipt from Raseed: ${fmt(data.amount)} ${data.currency} on ${fmtDate(data.paidAt, lang)}.`,
-    `إيصال دفع من Raseed: ${fmt(data.amount)} ${data.currency} بتاريخ ${fmtDate(data.paidAt, lang)}.`,
-  );
-}

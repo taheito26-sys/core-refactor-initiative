@@ -37,7 +37,7 @@ import type { PublicStatement } from '@/features/stock/components/PublicStatemen
 import { LoanStatementSheet } from '@/features/customer/components/StatementSheets';
 import { CustomerShareSheet } from '@/features/customer/share/CustomerShareSheet';
 import {
-  balanceAccountsFromStatements, balanceShareText, buildBalanceCardHtml,
+  balanceAccountsFromStatements, buildBalanceCardHtml,
 } from '@/features/customer/share/customerShareDocuments';
 
 /** The loan statement plus the opt-in sale rows returned for ?sales=1. */
@@ -2642,7 +2642,6 @@ export default function CustomerOrdersPage() {
         title={L('Balance card', 'بطاقة الرصيد')}
         filename="raseed-balance.png"
         html={balanceHtml}
-        shareText={balanceShareText(balanceData, lang === 'ar' ? 'ar' : 'en')}
       />
     </div>
   );

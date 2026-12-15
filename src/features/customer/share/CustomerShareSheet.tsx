@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { Download, Loader2, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -6,16 +9,38 @@ import { renderHtmlReportToPng, triggerBlobDownload } from '@/lib/htmlReportToPd
 
 type Lang = 'en' | 'ar';
 
-async function sharePng(blob: Blob, filename: string, title: string, text: string): Promise<'shared' | 'downloaded'> {
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error('Could not prepare the image'));
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('Could not prepare the image'));
+        return;
+      }
+      resolve(reader.result.split(',', 2)[1] ?? reader.result);
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function sharePng(blob: Blob, filename: string, title: string): Promise<'shared' | 'downloaded'> {
+  if (Capacitor.isNativePlatform()) {
+    const { uri } = await Filesystem.writeFile({
+      path: filename,
+      data: await blobToBase64(blob),
+      directory: Directory.Cache,
+    });
+    await Share.share({ files: [uri], title, dialogTitle: title });
+    return 'shared';
+  }
+
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title, text });
+    await navigator.share({ files: [file], title });
     return 'shared';
   }
   triggerBlobDownload(blob, filename);
-  // A browser without file sharing can still open the WhatsApp composer. The
-  // downloaded image is then attached by the sender.
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   return 'downloaded';
 }
 
@@ -26,7 +51,6 @@ export function CustomerShareSheet({
   title,
   filename,
   html,
-  shareText,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,7 +58,6 @@ export function CustomerShareSheet({
   title: string;
   filename: string;
   html: string;
-  shareText: string;
 }) {
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -75,7 +98,7 @@ export function CustomerShareSheet({
   const share = async () => {
     if (!blob) return;
     try {
-      const result = await sharePng(blob, filename, title, shareText);
+      const result = await sharePng(blob, filename, title);
       if (result === 'downloaded') {
         toast.info(L('Image downloaded. Attach it in WhatsApp.', 'تم تنزيل الصورة. أرفقها في واتساب.'));
       }

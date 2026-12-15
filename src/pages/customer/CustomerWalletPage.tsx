@@ -29,7 +29,7 @@ import { ModernSelect } from '@/components/shared/ModernSelect';
 import { CustomerBanksTab } from "@/features/customer/banks/CustomerBanksTab";
 import { CustomerShareSheet } from "@/features/customer/share/CustomerShareSheet";
 import {
-  balanceAfterPayment, buildPaymentReceiptHtml, paymentReceiptNumber, paymentReceiptShareText,
+  balanceAfterPayment, buildPaymentReceiptHtml, paymentReceiptNumber,
   type PaymentReceiptData,
 } from "@/features/customer/share/customerShareDocuments";
 
@@ -2039,7 +2039,6 @@ export default function CustomerWalletPage() {
           title={L("Payment receipt", "إيصال الدفع")}
           filename={`receipt-${receiptData.receiptNo}.png`}
           html={buildPaymentReceiptHtml(receiptData, lang === "ar" ? "ar" : "en")}
-          shareText={paymentReceiptShareText(receiptData, lang === "ar" ? "ar" : "en")}
         />
       )}
       {(() => {

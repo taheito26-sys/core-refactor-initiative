@@ -24,7 +24,7 @@ import { buildActivity } from '@/features/customer/home/home-model';
 import { useRateTrend } from '@/features/customer/home/useRateTrend';
 import { CustomerShareSheet } from '@/features/customer/share/CustomerShareSheet';
 import {
-  balanceAccountsFromStatements, balanceShareText, buildBalanceCardHtml,
+  balanceAccountsFromStatements, buildBalanceCardHtml,
 } from '@/features/customer/share/customerShareDocuments';
 
 const NewOrderForm = lazy(() => import('./CustomerOrdersPage').then(module => ({ default: module.NewOrderForm })));
@@ -436,7 +436,6 @@ export default function CustomerHomePage() {
         title={L('Balance card', 'بطاقة الرصيد')}
         filename="raseed-balance.png"
         html={balanceHtml}
-        shareText={balanceShareText(balanceData, lang)}
       />
 
       {/* Create Cash Account Modal — step by step */}
