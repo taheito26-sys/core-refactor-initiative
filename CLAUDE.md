@@ -584,3 +584,10 @@ other projects can install it from GitHub: `/plugin marketplace add taheito26-sy
 then `/plugin install taheito-ui@taheito`; `plugins/taheito-ui/README.md` has the settings.json form that enables
 it for a whole project. When `src/styles/customer-*.css` change, copy them into the skill's `assets/` and bump
 the plugin version.
+
+## 18. APK signing key — one key for every agent
+
+Every APK must be signed with `android/app/raseed-debug.keystore` (SHA256 pinned in
+`scripts/guard-apk-signing.mjs`). Never build with a machine's own `~/.android/debug.keystore`,
+never create a new keystore, never add a release signing config. Run
+`npm run guard:signing -- <apk files>` before publishing any APK in `downloads/`. See `docs/apk-signing.md`.

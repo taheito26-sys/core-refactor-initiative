@@ -28,6 +28,7 @@
     "guard:generated": "node scripts/validate-generated-patch.mjs",
     "guard:precommit": "node scripts/precommit-source-guard.mjs",
     "statement:generate": "vite-node scripts/generate-buyer-statement.ts --",
+    "guard:signing": "node scripts/guard-apk-signing.mjs",
     "guard:invariants": "node scripts/guard-invariants.mjs"
   },
   "dependencies": {
