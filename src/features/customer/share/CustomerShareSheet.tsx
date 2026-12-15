@@ -87,7 +87,12 @@ export function CustomerShareSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" dir={lang === 'ar' ? 'rtl' : 'ltr'} className="max-h-[92dvh] overflow-y-auto">
+      <SheetContent
+        side="bottom"
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="max-h-[92dvh] overflow-y-auto"
+        style={{ paddingBottom: 'calc(1.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))' }}
+      >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
