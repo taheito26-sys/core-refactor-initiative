@@ -25,18 +25,18 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 async function sharePng(blob: Blob, filename: string, title: string): Promise<'shared' | 'downloaded'> {
-  const hasNativeFileShare = Capacitor.isNativePlatform()
-    && typeof Capacitor.isPluginAvailable === 'function'
-    && Capacitor.isPluginAvailable('Filesystem')
-    && Capacitor.isPluginAvailable('Share');
-  if (hasNativeFileShare) {
-    const { uri } = await Filesystem.writeFile({
-      path: filename,
-      data: await blobToBase64(blob),
-      directory: Directory.Cache,
-    });
-    await Share.share({ files: [uri], title, dialogTitle: title });
-    return 'shared';
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { uri } = await Filesystem.writeFile({
+        path: filename,
+        data: await blobToBase64(blob),
+        directory: Directory.Cache,
+      });
+      await Share.share({ files: [uri], title, dialogTitle: title });
+      return 'shared';
+    } catch (error) {
+      if (!(error instanceof Error) || !/plugin is not implemented/i.test(error.message)) throw error;
+    }
   }
 
   const file = new File([blob], filename, { type: 'image/png' });
