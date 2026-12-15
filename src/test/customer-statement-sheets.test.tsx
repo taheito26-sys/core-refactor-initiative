@@ -32,14 +32,15 @@ describe('LoanStatementSheet', () => {
 
   it('hides internal order references and the customer-reported system prefix', () => {
     render(<LoanStatementSheet open onOpenChange={() => {}} lang="ar" statements={[statement({
-      orders: [{ ref: 'ORD-G152P5', date: NOW - 2 * 86400000, amount: 500000, paid: 0, remaining: 500000, settled: false, note: null }],
-      payments: [{ date: NOW - 86400000, amount: 20000, note: 'Customer-reported: الدمراوي', ref: 'ORD-G152P5, ORD-H4YVKF' }],
+      orders: [{ ref: 'ORD-G152P5', date: NOW - 2 * 86400000, amount: 500000, paid: 0, remaining: 500000, settled: false, note: 'ORD-2YGO1M · 139,923 EGP' }],
+      payments: [{ date: NOW - 86400000, amount: 20000, note: 'ORD-34NZIV, ORD-Q2I9C7, ORD-EJJ41K, ORD-KUVSHU, ORD-7S64G9, ORD-SZEEB4 · Customer-reported: حسن', ref: 'ORD-G152P5, ORD-H4YVKF' }],
     })]} />);
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'الكل' }));
-    expect(within(dialog).queryByText(/ORD-G152P5/)).toBeNull();
+    expect(within(dialog).queryByText(/ORD-/)).toBeNull();
     expect(within(dialog).queryByText(/Customer-reported/)).toBeNull();
-    expect(within(dialog).getByText('الدمراوي')).toBeTruthy();
+    expect(within(dialog).getByText('139,923 EGP')).toBeTruthy();
+    expect(within(dialog).getByText('حسن')).toBeTruthy();
   });
 
   it('gives each currency its own statement', () => {
