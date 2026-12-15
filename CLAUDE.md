@@ -31,6 +31,9 @@ Guidance for AI assistants working in this repository. Read this before making c
 - See `docs/release-workflow.md` for measured deployment timings and permission scope.
 - A pull request is optional here, not the delivery mechanism. Open one only when
   the owner asks for a review; otherwise merging it immediately is expected.
+- Before editing, run `git pull --ff-only origin main`; before pushing, fetch and
+  rebase onto the latest `origin/main`. Follow [`docs/agent-locks.md`](docs/agent-locks.md)
+  for shared-file coordination. Never force-push `main`.
 
 Project services: GitHub is the source of truth for code, Supabase owns the backend,
 and Vercel hosts the web app. Use these project connections for investigation and delivery.
@@ -40,8 +43,9 @@ and Vercel hosts the web app. Use these project connections for investigation an
 The canonical instructions are [`docs/apk-signing.md`](docs/apk-signing.md) and
 [`docs/android-signing-migration.md`](docs/android-signing-migration.md). All agents must use the
 shared `android/app/raseed-debug.keystore` and run `npm run guard:signing` before publishing. The
-current v2.6 migration uses a new certificate, so existing v2.5 installations cannot update in
-place; follow the migration guide and do not silently generate another key.
+v2.6 migration introduced the shared certificate and v2.7 is the current release. Existing
+v2.5/v2.6 installations signed with unrecoverable certificates may need the documented
+uninstall/reinstall migration; follow the guide and do not silently generate another key.
 
 ## 1. What this project is
 

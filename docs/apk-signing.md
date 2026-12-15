@@ -22,7 +22,7 @@ certificate SHA-256: 7F:BE:46:28:E0:19:F5:11:73:B0:C6:A6:8E:FD:38:20:40:2B:9C:F6
 The signing guard is `scripts/guard-apk-signing.mjs`. Run it before publishing:
 
 ```powershell
-npm run guard:signing -- downloads/raseed-v2.6-debug.apk downloads/raseed-v2.6-lite.apk
+npm run guard:signing -- downloads/raseed-v2.7-debug.apk downloads/raseed-v2.7-lite.apk
 ```
 
 A mismatch is a release blocker. Do not generate another key or publish an APK with a different certificate under this package name.
@@ -52,10 +52,10 @@ A mismatch is a release blocker. Do not generate another key or publish an APK w
 
 ## Current migration release
 
-The v2.6/code17 APKs use a newly generated certificate because the private key that signed the installed v2.5 APK could not be recovered. They intentionally keep the existing package ID:
+The v2.6/code17 APKs introduced the shared certificate because the private key that signed the installed v2.5 APK could not be recovered. The current release is v2.7/code18, signed with that same shared certificate and keeping the existing package ID:
 
 ```text
 com.taheito26sys.corerefactorinitiative
 ```
 
-Existing v2.5 installations signed with the old `4C:35...` certificate cannot install v2.6 in place. Read [`docs/android-signing-migration.md`](android-signing-migration.md) before distributing this release.
+Existing v2.5 installations signed with the old `4C:35...` certificate cannot install v2.6 or v2.7 in place. Read [`docs/android-signing-migration.md`](android-signing-migration.md) before distributing this release.
