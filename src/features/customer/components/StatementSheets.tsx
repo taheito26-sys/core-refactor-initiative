@@ -24,14 +24,15 @@ function Shell({ open, onOpenChange, lang, title, description, children }: { ope
  * What the buyer owes, as a bank statement: every order is a debit and every payment a credit, with the unpaid
  * amount before and after each, for any period or any past day. One statement per currency.
  */
-export function LoanStatementSheet({ open, onOpenChange, lang, statements }: { open: boolean; onOpenChange: (open: boolean) => void; lang: Lang; statements: PublicStatement[] }) {
+export function LoanStatementSheet({ open, onOpenChange, lang, statements, asOf }: { open: boolean; onOpenChange: (open: boolean) => void; lang: Lang; statements: PublicStatement[]; asOf?: string | null }) {
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   const rounding = L('Rounding', 'تقريب');
   const prepared = useMemo(() => statements.map(st => ({ st, events: eventsFromPublicStatement(st, rounding) })), [statements, rounding]);
+  const asOfTs = asOf ? new Date(`${asOf}T23:59:59.999`).getTime() : undefined;
   return (
-    <Shell open={open} onOpenChange={onOpenChange} lang={lang} title={L('Account statement', 'كشف الحساب')} description={L('Every order and payment with the unpaid amount before and after it', 'كل طلب ودفعة مع المبلغ غير المسدد قبلها وبعدها')}>
+    <Shell open={open} onOpenChange={onOpenChange} lang={lang} title={L('Account statement', 'كشف الحساب')} description={asOf ? L('Every order and payment through the selected date, with the unpaid amount before and after it', 'كل طلب ودفعة حتى التاريخ المحدد، مع المبلغ غير المسدد قبلها وبعدها') : L('Every order and payment with the unpaid amount before and after it', 'كل طلب ودفعة مع المبلغ غير المسدد قبلها وبعدها')}>
       {prepared.map(({ st, events }) => (
-        <AccountHistory key={st.currency} events={events} currency={st.currency} lang={lang} expectedBalance={st.outstanding} fileBase={`statement-${st.currency}`} />
+        <AccountHistory key={st.currency} events={events} currency={st.currency} lang={lang} expectedBalance={st.outstanding} fileBase={`statement-${st.currency}`} now={asOfTs} />
       ))}
     </Shell>
   );

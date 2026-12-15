@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -104,5 +104,41 @@ describe('customer orders page on a phone', () => {
     renderPage();
     screen.getByText('EN').click();
     expect(update).toHaveBeenCalledWith({ language: 'en' });
+  });
+
+  it('shows every order through 25 November 2026 and the balance on that date', async () => {
+    language = 'en';
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        statements: [{
+          customerName: 'x', currency: 'QAR', totalLoaned: 1733974, totalRepaid: 1599045, outstanding: 134929, issueDate: '',
+          orders: [
+            { ref: 'oct-15', date: new Date(2026, 9, 15, 12).getTime(), amount: 8484, settled: false, paid: 0, emergency: false },
+            { ref: 'oct-12', date: new Date(2026, 9, 12, 12).getTime(), amount: 6234, settled: true, paid: 6234, emergency: false },
+            { ref: 'nov-1', date: new Date(2026, 10, 1, 12).getTime(), amount: 12345, settled: false, paid: 0, emergency: false },
+            { ref: 'nov-26', date: new Date(2026, 10, 26, 12).getTime(), amount: 9999, settled: false, paid: 0, emergency: false },
+          ],
+          payments: [
+            { date: new Date(2026, 10, 20, 12).getTime(), amount: 2000, note: null, ref: null },
+          ],
+        }],
+      },
+      error: null,
+    });
+
+    const { container } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter by day or period' }));
+    const from = screen.getByRole('group', { name: 'From' });
+    const selects = within(from).getAllByRole('combobox');
+    fireEvent.change(selects[0], { target: { value: '25' } });
+    fireEvent.change(selects[1], { target: { value: '11' } });
+    fireEvent.change(selects[2], { target: { value: '2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+
+    await waitFor(() => expect(screen.getByText('Through 25 November 2026')).toBeTruthy());
+    expect(container.querySelectorAll('.co-row')).toHaveLength(3);
+    expect(screen.getAllByText('12,345').length).toBeGreaterThan(0);
+    expect(screen.queryByText('9,999')).toBeNull();
+    expect(container.querySelector('.co-t-out')?.textContent).toContain('25,063');
   });
 });

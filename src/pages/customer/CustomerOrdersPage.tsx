@@ -32,6 +32,7 @@ import { ZoomControls } from '@/components/shared/ZoomControls';
 import { PeriodPicker } from '@/components/shared/PeriodPicker';
 import { statementKey, statementQueryOptions } from '@/features/customer/statements-api';
 import { growth, monthFigures, previousMonth } from '@/features/customer/orders/orders-growth';
+import { balanceAsOf, endOfLocalDay } from '@/features/customer/orders/orders-as-of';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { LoanStatementSheet } from '@/features/customer/components/StatementSheets';
 
@@ -219,6 +220,14 @@ function localMonthKey(date: number | string): string {
 function localDayKey(date: number | string): string {
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDayLong(day: string, lang: 'en' | 'ar'): string {
+  return new Date(`${day}T00:00`).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 }
 
 function groupByDay(orders: WorkflowOrder[], lang: 'en' | 'ar'): { label: string; date: string; orders: WorkflowOrder[] }[] {
@@ -912,6 +921,9 @@ export default function CustomerOrdersPage() {
   const dayActive = orderFilterOn && !!orderFilterDay;
   const orderPeriodEnd = orderFilterTo || orderFilterDay;
   const inOrderPeriod = (dayKey: string) => dayKey >= orderFilterDay && dayKey <= orderPeriodEnd;
+  // A single picked day is a historical snapshot: everything through that day,
+  // not only that day's rows. A real from-to period keeps its period semantics.
+  const isHistoricalDate = dayActive && !orderFilterTo;
   // The date picker in the toolbar, for a day or a period. It also moves the month chips: to the
   // month the period sits in, or to all months when it crosses a month boundary, so what was
   // picked never lands outside the selected month and shows an empty list.
@@ -929,29 +941,31 @@ export default function CustomerOrdersPage() {
     const minAmount = orderFilterMinAmount.trim() ? parseFloat(orderFilterMinAmount) : null;
     const maxAmount = orderFilterMaxAmount.trim() ? parseFloat(orderFilterMaxAmount) : null;
     return orders.filter(o => {
-      if (selectedMonth && localMonthKey(o.created_at) !== selectedMonth) return false;
+      const dayKey = localDayKey(o.created_at);
+      if (selectedMonth && !isHistoricalDate && localMonthKey(o.created_at) !== selectedMonth) return false;
       if (orderFilterOn) {
-        if (orderFilterDay && !inOrderPeriod(localDayKey(o.created_at))) return false;
+        if (orderFilterDay && (isHistoricalDate ? dayKey > orderPeriodEnd : !inOrderPeriod(dayKey))) return false;
         if (minAmount != null && Number.isFinite(minAmount) && o.amount < minAmount) return false;
         if (maxAmount != null && Number.isFinite(maxAmount) && o.amount > maxAmount) return false;
       }
       return true;
     });
-  }, [orders, selectedMonth, orderFilterOn, orderFilterDay, orderFilterTo, orderFilterMinAmount, orderFilterMaxAmount]);
+  }, [orders, selectedMonth, isHistoricalDate, orderFilterOn, orderFilterDay, orderPeriodEnd, orderFilterMinAmount, orderFilterMaxAmount]);
 
   const filteredHistoryOrders = useMemo(() => {
     const minAmount = orderFilterMinAmount.trim() ? parseFloat(orderFilterMinAmount) : null;
     const maxAmount = orderFilterMaxAmount.trim() ? parseFloat(orderFilterMaxAmount) : null;
     return historyOrders.filter(o => {
-      if (selectedMonth && localMonthKey(o.date) !== selectedMonth) return false;
+      const dayKey = localDayKey(o.date);
+      if (selectedMonth && !isHistoricalDate && localMonthKey(o.date) !== selectedMonth) return false;
       if (orderFilterOn) {
-        if (orderFilterDay && !inOrderPeriod(localDayKey(o.date))) return false;
+        if (orderFilterDay && (isHistoricalDate ? dayKey > orderPeriodEnd : !inOrderPeriod(dayKey))) return false;
         if (minAmount != null && Number.isFinite(minAmount) && o.totalAmount < minAmount) return false;
         if (maxAmount != null && Number.isFinite(maxAmount) && o.totalAmount > maxAmount) return false;
       }
       return true;
     });
-  }, [historyOrders, selectedMonth, orderFilterOn, orderFilterDay, orderFilterTo, orderFilterMinAmount, orderFilterMaxAmount]);
+  }, [historyOrders, selectedMonth, isHistoricalDate, orderFilterOn, orderFilterDay, orderPeriodEnd, orderFilterMinAmount, orderFilterMaxAmount]);
 
   // KPI bar over the currently filtered history — same idea as the merchant
   // Orders page's own COUNT/VOLUME row, EGP + QAR only (no USDT, no margin).
@@ -980,20 +994,29 @@ export default function CustomerOrdersPage() {
     return { count: filteredHistoryOrders.length, volumeEgp, totalQar, avgRate, shownAvgRate };
   }, [filteredHistoryOrders]);
 
-  // Debt/payment totals — these are running balances, not scoped to the
-  // selected month, so they're summed straight from every statement.
+  const loanStatements = useMemo(() => historyStatements.filter(st => !st.saleOnly), [historyStatements]);
+
+  // Debt/payment totals. Normally all-time; when a date filter is active they
+  // become the balance that existed at the end of that date, so the tile
+  // answers "what did I owe on 25 Nov", not "what do I owe today".
   const debtKpi = useMemo(() => {
+    const asOfCutoff = dayActive ? endOfLocalDay(orderPeriodEnd) : null;
+    if (asOfCutoff != null) {
+      const balance = balanceAsOf(loanStatements, asOfCutoff);
+      const currency = loanStatements[0]?.currency ?? 'QAR';
+      return { ...balance, currency, asOf: orderPeriodEnd };
+    }
     let totalDebt = 0;
     let totalPaid = 0;
     let outstanding = 0;
-    for (const s of historyStatements.filter(st => !st.saleOnly)) {
+    for (const s of loanStatements) {
       totalDebt += s.totalLoaned;
       totalPaid += s.totalRepaid;
       outstanding += s.outstanding;
     }
-    const currency = historyStatements.find(st => !st.saleOnly)?.currency ?? 'QAR';
-    return { totalDebt, totalPaid, outstanding, currency };
-  }, [historyStatements]);
+    const currency = loanStatements[0]?.currency ?? 'QAR';
+    return { totalDebt, totalPaid, outstanding, currency, asOf: null };
+  }, [loanStatements, dayActive, orderPeriodEnd]);
 
   // Loan-only UI (debt tiles, repayment bars, settled counts, per-order
   // repayment) is hidden for a buyer with no loaned order at all.
@@ -1001,7 +1024,6 @@ export default function CustomerOrdersPage() {
 
   // The account as a bank statement: every order and payment with the unpaid amount before and after it.
   const [accountHistoryOpen, setAccountHistoryOpen] = useState(false);
-  const loanStatements = useMemo(() => historyStatements.filter(st => !st.saleOnly), [historyStatements]);
 
   // Stand-in KPIs for a buyer with no loans: what the orders in view cost
   // and how good the rates were, all derived from the same filtered rows.
@@ -1137,6 +1159,13 @@ export default function CustomerOrdersPage() {
     </>
   );
   const shownCount = filteredOrders.length + filteredHistoryOrders.length;
+  const asOfDayLabel = dayActive ? formatDayLong(orderPeriodEnd, lang === 'ar' ? 'ar' : 'en') : null;
+  const repaidPeriodLabel = debtKpi.asOf
+    ? `${L('Repaid through', 'المسدد حتى')} ${asOfDayLabel}`
+    : L('Repaid this month', 'المسدد هذا الشهر');
+  const repaidAccountLabel = debtKpi.asOf
+    ? `${L('Account repaid through', 'الحساب المسدد حتى')} ${asOfDayLabel}`
+    : L('Repaid all time', 'المسدد إجمالي');
 
   // What was ordered on the picked day: the same figures the tiles show, plus any order still
   // waiting for approval, which the statement does not know about yet.
@@ -1153,18 +1182,27 @@ export default function CustomerOrdersPage() {
     <div className="co-dsum" role="status">
       <CalendarDays className="co-dsum-ic" />
       <div className="co-dsum-t">
-        <b>{orderPeriodEnd === orderFilterDay
+        <b>{isHistoricalDate
+          ? `${L('Through', 'حتى')} ${asOfDayLabel}`
+          : orderPeriodEnd === orderFilterDay
           ? new Date(`${orderFilterDay}T00:00`).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
           : `${new Date(`${orderFilterDay}T00:00`).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' })} – ${new Date(`${orderPeriodEnd}T00:00`).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}</b>
         <span>
           {shownCount === 0
-            ? (orderPeriodEnd === orderFilterDay ? L('No orders on this day', 'لا توجد طلبات في هذا اليوم') : L('No orders in this period', 'لا توجد طلبات في هذه الفترة'))
+            ? (isHistoricalDate
+              ? L('No orders through this date', 'لا توجد طلبات حتى هذا التاريخ')
+              : orderPeriodEnd === orderFilterDay ? L('No orders on this day', 'لا توجد طلبات في هذا اليوم') : L('No orders in this period', 'لا توجد طلبات في هذه الفترة'))
             : [
               `${shownCount} ${shownCount === 1 ? L('order', 'طلب') : L('orders', 'طلبات')}`,
               ...(dayTotals.egp > 0 ? [`${Math.round(dayTotals.egp).toLocaleString('en-US')} ${L('EGP', 'جنيه')}`] : []),
               ...(dayTotals.qar > 0 ? [`${Math.round(dayTotals.qar).toLocaleString('en-US')} ${L('QAR', 'ريال')}`] : []),
             ].join(' · ')}
         </span>
+        {dayActive && hasLoans && (
+          <span>
+            {L('Outstanding on', 'المستحق في')} {asOfDayLabel}: <b>{Math.round(Math.max(0, debtKpi.outstanding)).toLocaleString('en-US')} {debtKpi.currency}</b>
+          </span>
+        )}
       </div>
       <button type="button" className="co-dsum-x" onClick={() => setOrderPeriod('', '')}><X />{L('Clear', 'مسح')}</button>
     </div>
@@ -1301,7 +1339,7 @@ export default function CustomerOrdersPage() {
                   <div className={cn('co-tiles', !hasLoans && 'three')}>
                     {hasLoans && (
                       <div className="co-t t1">
-                        <div className="co-t-top"><span className="co-t-l">{L('Total amounts', 'إجمالي المبالغ')} ({debtKpi.currency === 'QAR' ? L('QAR', 'ريال') : debtKpi.currency})</span><span className="co-t-ic"><Wallet /></span></div>
+                        <div className="co-t-top"><span className="co-t-l">{L('Total amounts', 'إجمالي المبالغ')} ({debtKpi.currency === 'QAR' ? L('QAR', 'ريال') : debtKpi.currency}){debtKpi.asOf ? ` · ${L('through', 'حتى')} ${asOfDayLabel}` : ''}</span><span className="co-t-ic"><Wallet /></span></div>
                         <div className="co-t-v">{Math.round(debtKpi.totalDebt).toLocaleString('en-US')}</div>
                         {!dayActive && gDebt && <GrowthLine g={gDebt} percent />}
                       </div>
@@ -1332,7 +1370,7 @@ export default function CustomerOrdersPage() {
                         <span className="co-t-ic"><Banknote /></span>
                         <div className="co-t-out-txt">
                           <span className="co-t-l">{L('Outstanding balance', 'الرصيد المستحق')} ({debtKpi.currency === 'QAR' ? L('QAR', 'ريال') : debtKpi.currency})</span>
-                          <span className="co-t-c">{L('Paid', 'المدفوع')} {Math.round(debtKpi.totalPaid).toLocaleString('en-US')} {L('of', 'من')} {Math.round(debtKpi.totalDebt).toLocaleString('en-US')}</span>
+                          <span className="co-t-c">{debtKpi.asOf ? `${L('As of', 'بتاريخ')} ${asOfDayLabel} · ` : ''}{L('Paid', 'المدفوع')} {Math.round(debtKpi.totalPaid).toLocaleString('en-US')} {L('of', 'من')} {Math.round(debtKpi.totalDebt).toLocaleString('en-US')}</span>
                         </div>
                         <div className="co-t-v">{Math.round(Math.max(0, debtKpi.outstanding)).toLocaleString('en-US')}</div>
                       </div>
@@ -1369,8 +1407,8 @@ export default function CustomerOrdersPage() {
                     <>
                       <div className="co-prs">
                         {[
-                          { key: 'month', label: L('Repaid this month', 'المسدد هذا الشهر'), pct: repaymentProgress.monthPct, icon: <FileText /> },
-                          { key: 'all', label: L('Repaid all time', 'المسدد إجمالي'), pct: repaymentProgress.allPct, icon: <ChartNoAxesColumn strokeWidth={3} /> },
+                          { key: 'month', label: repaidPeriodLabel, pct: repaymentProgress.monthPct, icon: <FileText /> },
+                          { key: 'all', label: repaidAccountLabel, pct: repaymentProgress.allPct, icon: <ChartNoAxesColumn strokeWidth={3} /> },
                         ].map(row => {
                           const tone = row.key === 'all' || (row.pct != null && row.pct >= 100) ? 'g' : 'a';
                           return (
@@ -2195,9 +2233,9 @@ export default function CustomerOrdersPage() {
             <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 6, marginBottom: 4 }}>
             {[
-              { label: `${L('Total Debt', 'إجمالي المديونية')} (${debtKpi.currency})`, value: Math.round(debtKpi.totalDebt).toLocaleString() },
+              { label: `${L('Total Debt', 'إجمالي المديونية')} (${debtKpi.currency})${debtKpi.asOf ? ` · ${asOfDayLabel}` : ''}`, value: Math.round(debtKpi.totalDebt).toLocaleString() },
               { label: `${L('Paid', 'المدفوع')} (${debtKpi.currency})`, value: Math.round(debtKpi.totalPaid).toLocaleString(), color: 'var(--good)' },
-              { label: `${L('Outstanding', 'المتبقي')} (${debtKpi.currency})`, value: Math.round(debtKpi.outstanding).toLocaleString(), color: debtKpi.outstanding > 0 ? 'var(--warn)' : 'var(--good)' },
+              { label: `${L('Outstanding', 'المتبقي')} (${debtKpi.currency})${debtKpi.asOf ? ` · ${asOfDayLabel}` : ''}`, value: Math.round(debtKpi.outstanding).toLocaleString(), color: debtKpi.outstanding > 0 ? 'var(--warn)' : 'var(--good)' },
             ].map(k => (
               <div key={k.label} style={{
                 minWidth: 0, boxSizing: 'border-box',
@@ -2217,8 +2255,8 @@ export default function CustomerOrdersPage() {
               buyer is catching up or falling behind on the running total. */}
           <div style={{ display: 'grid', gap: 8, marginBottom: 4 }}>
             {[
-              { label: L('Repaid this month', 'المسدد هذا الشهر'), pct: repaymentProgress.monthPct },
-              { label: L('Repaid all time', 'المسدد إجمالي'), pct: repaymentProgress.allPct },
+              { label: repaidPeriodLabel, pct: repaymentProgress.monthPct },
+              { label: repaidAccountLabel, pct: repaymentProgress.allPct },
             ].map(row => (
               <div key={row.label} style={{
                 padding: '8px 10px', borderRadius: 8,
@@ -2566,7 +2604,7 @@ export default function CustomerOrdersPage() {
         />
       )}
 
-      <LoanStatementSheet open={accountHistoryOpen} onOpenChange={setAccountHistoryOpen} lang={lang === 'ar' ? 'ar' : 'en'} statements={loanStatements} />
+      <LoanStatementSheet open={accountHistoryOpen} onOpenChange={setAccountHistoryOpen} lang={lang === 'ar' ? 'ar' : 'en'} statements={loanStatements} asOf={debtKpi.asOf} />
     </div>
   );
 }
