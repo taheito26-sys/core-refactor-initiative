@@ -3,26 +3,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { AccountHistory } from '@/features/stock/components/AccountHistory';
 import { eventsFromLedger, eventsFromPublicStatement, type HistoryEvent } from '@/features/stock/utils/accountHistory';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
+import { customerFacingDescription } from '@/features/customer/customerStatementText';
 
 type Lang = 'en' | 'ar';
-
-// The portal is for the buyer, not the merchant's reconciliation workflow.
-// Order references and the internal "Customer-reported" note prefix add noise
-// without helping the buyer understand their balance. Keep any real note that
-// follows them (including an Arabic payer name) intact.
-const ORDER_REF = /\bORD-[A-Z0-9]+\b/gi;
-const CUSTOMER_REPORTED = /\bCustomer-reported(?:\s+payment)?\b/gi;
-const CUSTOMER_REPORTED_AR = /أبلغ عنه العميل/g;
-const EDGE_PUNCTUATION = /^[\s,;:·•\-–—]+|[\s,;:·•\-–—]+$/g;
-
-const customerFacingDescription = (description: string): string => description
-  .replace(ORDER_REF, '')
-  .replace(CUSTOMER_REPORTED, '')
-  .replace(CUSTOMER_REPORTED_AR, '')
-  .split('·')
-  .map(part => part.replace(EDGE_PUNCTUATION, '').trim())
-  .filter(Boolean)
-  .join(' · ');
 
 const customerFacingEvents = (events: HistoryEvent[]): HistoryEvent[] => events.map(event => ({
   ...event,

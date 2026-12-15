@@ -177,6 +177,7 @@
 .cw-act svg { width: calc(10.5 * var(--q)); height: calc(10.5 * var(--q)); stroke-width: 1.9; }
 .cw-act.note { color: var(--cw-blue); max-width: 45%; }
 .cw-act.note span { overflow: hidden; text-overflow: ellipsis; }
+.cw-act.receipt { color: #0b8a68; font-weight: 700; }
 .cw-act.req { padding: calc(2 * var(--q)) calc(7 * var(--q)); border-radius: 999px; background: #fff3dc; color: #b45309; font-weight: 700; font-size: calc(9 * var(--q)); }
 .cw-act.ask { color: #e11d48; white-space: normal; }
 .cw-mini { height: calc(20 * var(--q)); padding: 0 calc(9 * var(--q)); border-radius: calc(6 * var(--q)); font-size: calc(9.5 * var(--q)); font-weight: 700; border: 1px solid var(--cw-line); color: var(--cw-text); }

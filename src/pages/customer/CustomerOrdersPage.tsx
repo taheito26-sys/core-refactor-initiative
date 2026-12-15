@@ -4,7 +4,7 @@ import { OrderRetractControls } from '@/features/orders/components/OrderRetractC
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Banknote, Coins, ArrowUpRight, ArrowDownRight, Bell, CalendarDays, CalendarPlus, ChartNoAxesColumn, Check, CheckCircle2, ChevronDown, ChevronLeft, ClipboardList, Clock, FileText, Loader2, Package, Plus, User, Wallet, X, XCircle, FileDown, FileSpreadsheet, Filter, Pencil, CalendarIcon } from 'lucide-react';
+import { ArrowRight, Banknote, Coins, ArrowUpRight, ArrowDownRight, Bell, CalendarDays, CalendarPlus, ChartNoAxesColumn, Check, CheckCircle2, ChevronDown, ChevronLeft, ClipboardList, Clock, FileText, Loader2, Package, Plus, Share2, User, Wallet, X, XCircle, FileDown, FileSpreadsheet, Filter, Pencil, CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -35,6 +35,10 @@ import { growth, monthFigures, previousMonth } from '@/features/customer/orders/
 import { balanceAsOf, endOfLocalDay } from '@/features/customer/orders/orders-as-of';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { LoanStatementSheet } from '@/features/customer/components/StatementSheets';
+import { CustomerShareSheet } from '@/features/customer/share/CustomerShareSheet';
+import {
+  balanceAccountsFromStatements, balanceShareText, buildBalanceCardHtml,
+} from '@/features/customer/share/customerShareDocuments';
 
 /** The loan statement plus the opt-in sale rows returned for ?sales=1. */
 type HistoryStatement = PublicStatement & {
@@ -1024,6 +1028,14 @@ export default function CustomerOrdersPage() {
 
   // The account as a bank statement: every order and payment with the unpaid amount before and after it.
   const [accountHistoryOpen, setAccountHistoryOpen] = useState(false);
+  const [balanceShareOpen, setBalanceShareOpen] = useState(false);
+
+  const balanceData = useMemo(() => ({
+    customerName: resolveCustomerDisplayName(customerProfile, lang === 'ar' ? 'ar' : 'en') ?? '—',
+    asOf: dayActive ? endOfLocalDay(orderPeriodEnd) : Date.now(),
+    accounts: balanceAccountsFromStatements(loanStatements, dayActive ? endOfLocalDay(orderPeriodEnd) : null),
+  }), [customerProfile, lang, dayActive, orderPeriodEnd, loanStatements]);
+  const balanceHtml = useMemo(() => buildBalanceCardHtml(balanceData, lang === 'ar' ? 'ar' : 'en'), [balanceData, lang]);
 
   // Stand-in KPIs for a buyer with no loans: what the orders in view cost
   // and how good the rates were, all derived from the same filtered rows.
@@ -1378,9 +1390,16 @@ export default function CustomerOrdersPage() {
                   </div>
 
                   {hasLoans && (
-                    <button type="button" className="co-btn" onClick={() => setAccountHistoryOpen(true)} style={{ alignSelf: 'flex-start', minHeight: 44 }}>
-                      <FileText aria-hidden="true" />{L('Account statement', 'كشف الحساب')}
-                    </button>
+                    <div className="co-statement-actions">
+                      <button type="button" className="co-btn" onClick={() => setAccountHistoryOpen(true)} style={{ minHeight: 44 }}>
+                        <FileText aria-hidden="true" />{L('Account statement', 'كشف الحساب')}
+                      </button>
+                      {balanceData.accounts.length > 0 && (
+                        <button type="button" className="co-btn co-share" onClick={() => setBalanceShareOpen(true)} style={{ minHeight: 44 }}>
+                          <Share2 aria-hidden="true" />{L('Share balance', 'مشاركة الرصيد')}
+                        </button>
+                      )}
+                    </div>
                   )}
 
                   {!hasLoans && (
@@ -2250,6 +2269,17 @@ export default function CustomerOrdersPage() {
             ))}
           </div>
 
+          {balanceData.accounts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setBalanceShareOpen(true)}
+              className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/5 px-3 py-2 text-xs font-semibold text-emerald-600 transition-colors hover:bg-emerald-500/10"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              {L('Share balance', 'مشاركة الرصيد')}
+            </button>
+          )}
+
           {/* Repayment progress — a bar reads faster than another number,
               and pairing "this month" with "all time" shows whether the
               buyer is catching up or falling behind on the running total. */}
@@ -2605,6 +2635,15 @@ export default function CustomerOrdersPage() {
       )}
 
       <LoanStatementSheet open={accountHistoryOpen} onOpenChange={setAccountHistoryOpen} lang={lang === 'ar' ? 'ar' : 'en'} statements={loanStatements} asOf={debtKpi.asOf} />
+      <CustomerShareSheet
+        open={balanceShareOpen}
+        onOpenChange={setBalanceShareOpen}
+        lang={lang === 'ar' ? 'ar' : 'en'}
+        title={L('Balance card', 'بطاقة الرصيد')}
+        filename="raseed-balance.png"
+        html={balanceHtml}
+        shareText={balanceShareText(balanceData, lang === 'ar' ? 'ar' : 'en')}
+      />
     </div>
   );
 }

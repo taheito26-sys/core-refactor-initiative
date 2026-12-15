@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import {
   ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Bell, CalendarDays, ChevronLeft, ChevronRight, Clock,
-  Database, FileText, Info, Landmark, List, Plus, ReceiptText, TrendingUp, User, UserPlus, Wallet,
+  Database, FileText, Info, Landmark, List, Plus, ReceiptText, Share2, TrendingUp, User, UserPlus, Wallet,
 } from 'lucide-react';
 import { ZoomControls } from '@/components/shared/ZoomControls';
 import { BankMisrRateKpi } from '@/features/customer/bank-rate/BankMisrRateKpi';
@@ -32,6 +32,8 @@ export interface CustomerHomeViewProps {
   onToggleEmergencyInfo: () => void;
   /** Opens the account statement of what is owed. */
   onOpenStatement?: () => void;
+  /** Opens the shareable balance card. */
+  onShareBalance?: () => void;
   /** Alerts and notes that sit between the hero and the first card. */
   belowHero?: ReactNode;
 }
@@ -265,10 +267,19 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               {setCol(<TrendingUp className="ch-flip" strokeWidth={2.2} />, '#e9f9f4', '#0b8a68', '#0b8a68', p.fmt(s.paid), t('Paid', 'المدفوع'))}
               {setCol(<ArrowDown strokeWidth={2} />, '#ffedf2', '#f0245b', '#f0245b', p.fmt(s.remaining), t('Remaining', 'المتبقي'))}
             </div>
-            {p.onOpenStatement && (
-              <button type="button" className="ch-all" onClick={p.onOpenStatement} style={{ alignSelf: 'flex-start' }}>
-                <span>{t('Account statement', 'كشف الحساب')}</span><Chev strokeWidth={2.6} />
-              </button>
+            {(p.onOpenStatement || p.onShareBalance) && (
+              <div className="ch-settle-actions">
+                {p.onOpenStatement && (
+                  <button type="button" className="ch-all" onClick={p.onOpenStatement}>
+                    <span>{t('Account statement', 'كشف الحساب')}</span><Chev strokeWidth={2.6} />
+                  </button>
+                )}
+                {p.onShareBalance && (
+                  <button type="button" className="ch-all ch-share" onClick={p.onShareBalance}>
+                    <Share2 strokeWidth={2.4} /><span>{t('Share balance', 'مشاركة الرصيد')}</span>
+                  </button>
+                )}
+              </div>
             )}
             <div className="ch-mint">
               <div className="ch-mint-t">

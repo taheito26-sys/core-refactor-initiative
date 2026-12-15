@@ -22,6 +22,10 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { CustomerHomeView } from '@/features/customer/home/CustomerHomeView';
 import { buildActivity } from '@/features/customer/home/home-model';
 import { useRateTrend } from '@/features/customer/home/useRateTrend';
+import { CustomerShareSheet } from '@/features/customer/share/CustomerShareSheet';
+import {
+  balanceAccountsFromStatements, balanceShareText, buildBalanceCardHtml,
+} from '@/features/customer/share/customerShareDocuments';
 
 const NewOrderForm = lazy(() => import('./CustomerOrdersPage').then(module => ({ default: module.NewOrderForm })));
 
@@ -45,6 +49,7 @@ export default function CustomerHomePage() {
   const fmt = (v: number, d = 0) => formatCustomerNumber(v, lang, d);
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
+  const [showBalanceShare, setShowBalanceShare] = useState(false);
   const { data: orders = [] } = useQuery<WorkflowOrder[]>({
     queryKey: ['c-dash-orders', userId],
     queryFn: async () => { if (!userId) return []; return await listSharedOrdersForActor({ customerUserId: userId }); },
@@ -70,6 +75,13 @@ export default function CustomerHomePage() {
     ...statementQueryOptions<PublicStatement>('plain', userId),
     enabled: !!userId,
   });
+
+  const balanceData = useMemo(() => ({
+    customerName: resolveCustomerDisplayName(customerProfile, lang) ?? '—',
+    asOf: Date.now(),
+    accounts: balanceAccountsFromStatements(historyStatements),
+  }), [historyStatements, customerProfile, lang]);
+  const balanceHtml = useMemo(() => buildBalanceCardHtml(balanceData, lang), [balanceData, lang]);
 
   // `paired` marks rows where the QAR and EGP figures come from the same
   // trade (a loan matched to its binance order by tradeId) — only these can
@@ -412,10 +424,20 @@ export default function CustomerHomePage() {
         onOpenMenu={shell?.openMenu}
         onToggleEmergencyInfo={() => setShowEmergencyInfo(v => !v)}
         onOpenStatement={() => setShowStatement(true)}
+        onShareBalance={balanceData.accounts.length ? () => setShowBalanceShare(true) : undefined}
         belowHero={belowHero}
       />
 
       <LoanStatementSheet open={showStatement} onOpenChange={setShowStatement} lang={lang === 'ar' ? 'ar' : 'en'} statements={historyStatements} />
+      <CustomerShareSheet
+        open={showBalanceShare}
+        onOpenChange={setShowBalanceShare}
+        lang={lang}
+        title={L('Balance card', 'بطاقة الرصيد')}
+        filename="raseed-balance.png"
+        html={balanceHtml}
+        shareText={balanceShareText(balanceData, lang)}
+      />
 
       {/* Create Cash Account Modal — step by step */}
       {showCreateAccount && (

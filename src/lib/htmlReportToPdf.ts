@@ -74,6 +74,54 @@ export interface HtmlReportToPdfOptions {
   renderWidth?: number;
 }
 
+export interface HtmlReportToPngOptions {
+  /** CSS pixels; the output is this width multiplied by `scale`. */
+  width?: number;
+  scale?: number;
+}
+
+/**
+ * Rasterizes the first `.sheet` of a report document to a PNG. Uses the same
+ * browser-layout `<foreignObject>` path as the PDF export, so Arabic joins
+ * and RTL ordering are preserved instead of being redrawn glyph by glyph.
+ */
+export async function renderHtmlReportToPng(
+  reportHtml: string,
+  options: HtmlReportToPngOptions = {},
+): Promise<Blob> {
+  if (typeof document === 'undefined') throw new Error('PNG rendering needs a browser');
+  const { styles, sheets } = extractReportSheets(reportHtml);
+  const sheet = sheets[0];
+  if (!sheet) throw new Error('The share document has no sheet');
+  const width = options.width ?? 900;
+  const scale = options.scale ?? 2;
+
+  const measurer = document.createElement('div');
+  measurer.style.cssText = `position:absolute;left:-9999px;top:0;width:${width}px;background:#fff;`;
+  measurer.innerHTML = `<style>${styles}</style>${sheet}`;
+  document.body.appendChild(measurer);
+  const height = Math.max(1, Math.ceil(measurer.scrollHeight + 2));
+  measurer.remove();
+
+  const img = await svgImageFromHtml(`<style>${styles}</style>${sheet}`, width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas context unavailable');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error('Could not create the share image'));
+    }, 'image/png');
+  });
+}
+
 /** Elements that must never be sliced in half across a page break. */
 const UNBREAKABLE_SELECTOR = 'tr, .card, .settlement, .legal, h2';
 

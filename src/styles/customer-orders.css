@@ -86,8 +86,10 @@
 .co-btn.ok { color: #0b9a68; border-color: #b6e6d3; background: #f1fbf7; }
 .co-btn.bad { color: #f0245b; border-color: #f7c4d1; background: #fff5f8; }
 .co-btn.link { color: #1f63f0; border-color: #bcd3fb; background: #f2f7ff; }
+.co-btn.co-share { color: #0b8a68; border-color: #b6e6d3; background: #f1fbf7; }
 .co-btn.wide { flex: 1; justify-content: center; }
 .co-btn:disabled { opacity: .5; }
+.co-statement-actions { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--q)); align-self: flex-start; }
 .co-edit { display: flex; gap: calc(6 * var(--q)); width: 100%; }
 .co-edit input { flex: 1; min-width: 0; height: calc(30 * var(--q)); border-radius: calc(9 * var(--q)); border: 1px solid #dfe7f3; background: #fff; padding: 0 calc(10 * var(--q)); font-size: calc(12 * var(--q)); color: #0f1f5e; }
 .co-lbl { width: 100%; font-size: calc(9.5 * var(--q)); color: #6b7a9c; }

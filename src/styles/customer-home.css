@@ -159,6 +159,8 @@
 .ch-head-t svg { width: calc(13 * var(--q)); height: calc(13 * var(--q)); }
 .ch-all { display: flex; align-items: center; gap: calc(3 * var(--q)); direction: ltr; color: var(--ch-blue); font-size: calc(11 * var(--q)); font-weight: 600; }
 .ch-all svg { width: calc(12 * var(--q)); height: calc(12 * var(--q)); }
+.ch-settle-actions { display: flex; align-items: center; justify-content: space-between; gap: calc(6 * var(--q)); flex-wrap: wrap; }
+.ch-share { direction: inherit; color: #0b8a68; background: #e9f9f4; padding: calc(4 * var(--q)) calc(8 * var(--q)); border-radius: calc(8 * var(--q)); }
 .ch-row { width: 100%; display: flex; align-items: center; gap: calc(8 * var(--q)); padding: calc(8 * var(--q)) 0; border-top: 1px solid #edf2f9; text-align: start; }
 .ch-row-ic { flex: none; width: calc(28 * var(--q)); height: calc(26 * var(--q)); border-radius: calc(9 * var(--q)); background: #e9f1fe; color: #0f2a7a; display: flex; align-items: center; justify-content: center; }
 .ch-row-ic svg { width: calc(15 * var(--q)); height: calc(15 * var(--q)); }

@@ -3,7 +3,7 @@ import { statementQueryOptions } from "@/features/customer/statements-api";
 import { CashStatementSheet, LoanStatementSheet } from "@/features/customer/components/StatementSheets";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, X, Loader2, Trash2, Edit2, ArrowLeftRight, BookOpen, HandCoins, ChevronDown, ChevronLeft, Pencil, Check, Minus, CalendarDays, Wallet2, Trophy, Search, ArrowUpDown, FileDown, FileSpreadsheet, Filter, CreditCard, Coins, List as ListIcon, FileText, Clock, CheckCircle2, XCircle, ChevronRight, MoreHorizontal, MessageSquare, Database, User, Bell, Info, FilePlus, Users, UserPlus, ArrowUpRight, ArrowDownRight, Landmark } from "lucide-react";
+import { Plus, X, Loader2, Trash2, Edit2, ArrowLeftRight, BookOpen, HandCoins, ChevronDown, ChevronLeft, Pencil, Check, Minus, CalendarDays, Wallet2, Trophy, Search, ArrowUpDown, FileDown, FileSpreadsheet, Filter, CreditCard, Coins, List as ListIcon, FileText, Clock, CheckCircle2, XCircle, ChevronRight, MoreHorizontal, MessageSquare, Database, User, Bell, Info, FilePlus, Users, UserPlus, ArrowUpRight, ArrowDownRight, Landmark, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/auth-context";
 import { useTheme } from "@/lib/theme-context";
@@ -27,6 +27,11 @@ import { useMonthlyStatementExport } from "@/features/stock/utils/useMonthlyStat
 import { useLoanPaymentClaims } from "@/hooks/useLoanPaymentClaims";
 import { ModernSelect } from '@/components/shared/ModernSelect';
 import { CustomerBanksTab } from "@/features/customer/banks/CustomerBanksTab";
+import { CustomerShareSheet } from "@/features/customer/share/CustomerShareSheet";
+import {
+  balanceAfterPayment, buildPaymentReceiptHtml, paymentReceiptNumber, paymentReceiptShareText,
+  type PaymentReceiptData,
+} from "@/features/customer/share/customerShareDocuments";
 
 // ── Types ─────────────────────────────────────────────────────────
 
@@ -620,6 +625,7 @@ export default function CustomerWalletPage() {
   const [expandedLedgerAccountId, setExpandedLedgerAccountId] = useState<string | null>(null);
   /** Which statement is open: what is owed, or one cash account. */
   const [statementView, setStatementView] = useState<null | "loans" | { accountId: string }>(null);
+  const [receiptData, setReceiptData] = useState<PaymentReceiptData | null>(null);
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [showLogPayment, setShowLogPayment] = useState(false);
@@ -727,10 +733,10 @@ export default function CustomerWalletPage() {
   // Stable per-payment key (content-based, not array position) so a
   // customer's own note keeps attaching to the same payment across refetches.
   const loanPayments = useMemo(() => {
-    const rows: { date: number; amount: number; currency: string; note: string | null; ref: string | null; paymentId: string | null; addedByCustomer: boolean }[] = [];
+    const rows: { date: number; amount: number; currency: string; note: string | null; ref: string | null; paymentId: string | null; addedByCustomer: boolean; method: 'cash' | 'bank' | null }[] = [];
     for (const s of loanStatements) {
       for (const p of s.payments) {
-        rows.push({ date: p.date, amount: p.amount, currency: s.currency, note: stripSystemNotePrefix(p.note), ref: p.ref, paymentId: p.paymentId ?? null, addedByCustomer: isCustomerReportedNote(p.note) });
+        rows.push({ date: p.date, amount: p.amount, currency: s.currency, note: stripSystemNotePrefix(p.note), ref: p.ref, paymentId: p.paymentId ?? null, addedByCustomer: isCustomerReportedNote(p.note), method: p.method ?? null });
       }
     }
     return uniquePaymentKeys(rows).sort((a, b) => b.date - a.date);
@@ -886,6 +892,7 @@ export default function CustomerWalletPage() {
       amount: p.amount,
       currency: p.currency,
       note: p.note,
+      method: p.method,
       paymentId: p.paymentId,
       addedByCustomer: p.addedByCustomer,
     })),
@@ -998,6 +1005,7 @@ export default function CustomerWalletPage() {
     amount: number;
     currency: string;
     note: string | null;
+    method: 'cash' | 'bank' | null;
     addedByCustomer: boolean;
     payment: (typeof groupedLoanPayments)[number] | null;
     claim: (typeof myPaymentClaims)[number] | null;
@@ -1032,7 +1040,7 @@ export default function CustomerWalletPage() {
     const maxAmount = paymentFilterMaxAmount.trim() ? parseFloat(paymentFilterMaxAmount) : null;
     const rows: PaymentRow[] = displayedLoanPayments.map(p => ({
       kind: "payment", key: p.key, status: "completed", date: p.date, amount: p.amount, currency: p.currency,
-      note: p.note, addedByCustomer: p.addedByCustomer, payment: p, claim: null,
+      note: p.note, method: p.method ?? null, addedByCustomer: p.addedByCustomer, payment: p, claim: null,
       giver: giverInfo.giverByRow.get(p.key) ?? null, giverNo: giverInfo.numbers.get(p.key) ?? null, assignKey: p.key,
     }));
     for (const c of unsettledPaymentClaims) {
@@ -1044,7 +1052,7 @@ export default function CustomerWalletPage() {
       }
       rows.push({
         kind: "claim", key: `claim:${c.id}`, status: c.status === "pending" ? "pending" : "rejected",
-        date: new Date(c.paidAt).getTime(), amount: c.amount, currency: c.currency, note: c.note, addedByCustomer: true, payment: null, claim: c,
+        date: new Date(c.paidAt).getTime(), amount: c.amount, currency: c.currency, note: c.note, method: null, addedByCustomer: true, payment: null, claim: c,
         giver: giverInfo.giverByRow.get(`claim:${c.id}`) ?? null, giverNo: giverInfo.numbers.get(`claim:${c.id}`) ?? null, assignKey: claimPaymentKey(c),
       });
     }
@@ -1059,6 +1067,22 @@ export default function CustomerWalletPage() {
     });
     return matching;
   }, [displayedLoanPayments, unsettledPaymentClaims, giverInfo, paymentNoteByKey, paymentsMonth, paymentSearch, paymentSort, paymentFilterOn, paymentFilterDay, paymentFilterTo, paymentFilterMinAmount, paymentFilterMaxAmount]);
+
+  const openPaymentReceipt = (r: PaymentRow) => {
+    if (r.status !== "completed") return;
+    setMenuRowKey(null);
+    setReceiptData({
+      customerName: displayName,
+      currency: r.currency,
+      amount: r.amount,
+      paidAt: r.date,
+      receiptNo: paymentReceiptNumber(r.currency, r.date, r.amount),
+      method: r.method,
+      giver: r.giver,
+      note: r.note,
+      balanceAfter: balanceAfterPayment(loanStatements, r.currency, r.date, r.amount),
+    });
+  };
 
   // The giver filter narrows the rows before the status chips count them, so every chip
   // and the list agree on what is on screen. The giver chips themselves count over paymentRows.
@@ -1893,6 +1917,12 @@ export default function CustomerWalletPage() {
                                 )
                               )}
 
+                              {p && r.status === "completed" && (
+                                <button type="button" className="cw-act receipt" onClick={() => openPaymentReceipt(r)}>
+                                  <ReceiptText />{L("Receipt", "إيصال")}
+                                </button>
+                              )}
+
                               {correction && (
                                 correction.changeRequest ? (
                                   <>
@@ -1966,6 +1996,11 @@ export default function CustomerWalletPage() {
                                       <MessageSquare /> {myNote ? L("Edit note", "تعديل الملاحظة") : L("Add note", "إضافة ملاحظة")}
                                     </button>
                                   )}
+                                  {p && r.status === "completed" && (
+                                    <button type="button" onClick={() => openPaymentReceipt(r)}>
+                                      <ReceiptText /> {L("Payment receipt", "إيصال الدفع")}
+                                    </button>
+                                  )}
                                   {correction && !correction.changeRequest && (
                                     <>
                                       <button type="button" onClick={() => { setMenuRowKey(null); correction.onEdit(); }}><Pencil /> {L("Edit", "تعديل")}</button>
@@ -1996,6 +2031,17 @@ export default function CustomerWalletPage() {
 
       {/* ── Modals ── */}
       <LoanStatementSheet open={statementView === "loans"} onOpenChange={o => { if (!o) setStatementView(null); }} lang={lang === "ar" ? "ar" : "en"} statements={loanStatements} />
+      {receiptData && (
+        <CustomerShareSheet
+          open
+          onOpenChange={o => { if (!o) setReceiptData(null); }}
+          lang={lang === "ar" ? "ar" : "en"}
+          title={L("Payment receipt", "إيصال الدفع")}
+          filename={`receipt-${receiptData.receiptNo}.png`}
+          html={buildPaymentReceiptHtml(receiptData, lang === "ar" ? "ar" : "en")}
+          shareText={paymentReceiptShareText(receiptData, lang === "ar" ? "ar" : "en")}
+        />
+      )}
       {(() => {
         const acc = statementView && statementView !== "loans" ? accounts.find(x => x.id === statementView.accountId) : undefined;
         return (
