@@ -1,3 +1,4 @@
+import { WatchLookup } from './WatchLookup';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -13,6 +14,7 @@ type Props = {
   items: WatchItem[];
   locations: WatchLocation[];
   funding: FundingStatus;
+  canPost?: boolean;
   busy: boolean;
   cancel: () => void;
   save: (payload: object) => void;
@@ -21,7 +23,17 @@ const input = 'mt-1 w-full min-w-0 rounded-lg border bg-background p-2 text-sm';
 const panel = 'space-y-4 rounded-xl border bg-muted/30 p-4 text-sm';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-export function WatchExchangeForm({ editor, book, items, locations, funding, busy, cancel, save }: Props) {
+export function WatchExchangeForm({
+  editor,
+  book,
+  items,
+  locations,
+  funding,
+  busy,
+  canPost = true,
+  cancel,
+  save,
+}: Props) {
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const [linked, setLinked] = useState(false);
@@ -52,7 +64,7 @@ export function WatchExchangeForm({ editor, book, items, locations, funding, bus
   );
   const buttons = (title: string, blocked = false) => (
     <div className="flex flex-wrap gap-2">
-      <Button disabled={busy || blocked}>{title}</Button>
+      <Button disabled={!canPost || busy || blocked}>{title}</Button>
       <Button variant="outline" type="button" disabled={busy} onClick={cancel}>
         {t('Cancel', 'إلغاء')}
       </Button>
@@ -79,6 +91,7 @@ export function WatchExchangeForm({ editor, book, items, locations, funding, bus
         className={panel}
         onSubmit={(e) => {
           e.preventDefault();
+          if (!canPost) return;
           const f = new FormData(e.currentTarget);
           save({
             action: editor.action,
@@ -216,6 +229,7 @@ export function WatchExchangeForm({ editor, book, items, locations, funding, bus
       className={panel}
       onSubmit={(e) => {
         e.preventDefault();
+        if (!canPost) return;
         const f = Object.fromEntries(new FormData(e.currentTarget));
         const shared = { date: f.date, currency: unit, rate };
         save({
@@ -361,18 +375,7 @@ export function WatchExchangeForm({ editor, book, items, locations, funding, bus
               <input className={input} name="supplier" required />
             </label>
           )}
-          <label>
-            {t('Brand', 'العلامة')}
-            <input className={input} name="brand" required />
-          </label>
-          <label>
-            {t('Model', 'الموديل')}
-            <input className={input} name="model" required />
-          </label>
-          <label>
-            {t('Reference', 'المرجع')}
-            <input className={input} name="ref" />
-          </label>
+          <WatchLookup referenceName="ref" />
           <label>
             {t('Serial number', 'الرقم التسلسلي')}
             <input className={input} name="serial" />

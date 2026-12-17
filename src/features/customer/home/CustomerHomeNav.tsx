@@ -1,4 +1,4 @@
-import { Bell, Watch, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { Bell, Boxes, LayoutDashboard, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import '@/styles/customer-home.css';
 import '@/styles/customer-theme.css';
 
@@ -7,7 +7,8 @@ function HomeSolid() {
 }
 
 /** The phone pages' bottom bar: Home, Orders, Cash, Shipments, Notifications, Chat, More, matching PRIMARY_NAV in CustomerLayout. */
-export function CustomerHomeNav({ lang, chatUnread, notificationsUnread = 0, onNavigate, onMore, activeKey = 'home' }: {
+export function CustomerHomeNav({ watchSection,lang, chatUnread, notificationsUnread = 0, onNavigate, onMore, activeKey = 'home' }: {
+  watchSection?: 'dashboard'|'orders'|'stock';
   lang: 'en' | 'ar'; chatUnread: number; notificationsUnread?: number; onNavigate: (path: string) => void; onMore: () => void;
   /** Which of home / orders / notifications / chat is the current page. */
   activeKey?: 'home' | 'orders' | 'cash' | 'notifications' | 'chat' | 'shipments' | 'watches';
@@ -23,8 +24,10 @@ export function CustomerHomeNav({ lang, chatUnread, notificationsUnread = 0, onN
     { key: 'more', label: t('More', 'المزيد'), icon: <Menu strokeWidth={1.9} />, go: onMore },
   ];
   const visible=activeKey==='watches' ? [
-   {key:'watches',label:t('Watches','الساعات'),icon:<Watch strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches'),on:true,badge:0},
-   ...items.filter(item=>['notifications','chat','more'].includes(item.key))
+   {key:'dashboard',label:t('Dashboard','الرئيسية'),icon:<LayoutDashboard strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches'),on:watchSection==='dashboard',badge:0},
+   {key:'orders',label:t('Orders','الطلبات'),icon:<ShoppingCart strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/orders'),on:watchSection==='orders',badge:0},
+   {key:'stock',label:t('Stock','المخزون'),icon:<Boxes strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/stock'),on:watchSection==='stock',badge:0},
+   ...items.filter(item=>['chat','more'].includes(item.key))
   ]:items;
   return (
     <nav className="ch-nav" dir={lang === 'ar' ? 'rtl' : 'ltr'} aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}>

@@ -1,3 +1,4 @@
+import { WatchLookup } from './WatchLookup';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,13 +7,14 @@ import type { WatchItem, WatchLocation } from './watch-inventory';
 import type { FundingStatus } from './watch-funding';
 import { watchName, cents, fmt, preview, qar, type Deal, type DealBook, type Leg } from './watch-deals';
 
-export type Editor = { action: 'buy' | 'sell' } | { action: 'pay' | 'deliver'; deal: Deal };
+export type Editor = { action: 'buy' | 'sell'; item?: string } | { action: 'pay' | 'deliver'; deal: Deal };
 type Props = {
   editor: Editor;
   book: DealBook;
   funding: FundingStatus;
   items: WatchItem[];
   locations: WatchLocation[];
+  canPost?: boolean;
   busy: boolean;
   cancel: () => void;
   save: (payload: object) => void;
@@ -20,13 +22,30 @@ type Props = {
 
 const control = 'mt-1 w-full min-w-0 rounded-lg border bg-background p-2 text-sm font-normal';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-export function WatchDealForm({ editor, book, funding, items, locations, busy, cancel, save }: Props) {
+export function WatchDealForm({
+  editor,
+  book,
+  funding,
+  items,
+  locations,
+  busy,
+  canPost = true,
+  cancel,
+  save,
+}: Props) {
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const deal = 'deal' in editor ? editor.deal : undefined;
   const buy = (deal?.side ?? editor.action) === 'buy';
   const delivery = editor.action === 'deliver';
-  const [watchId, setWatch] = useState(deal?.watch_id ?? '');
+  const candidates = items.filter(
+    (w) =>
+      w.status === 'in_stock' &&
+      !book.deals.some((d) => !d.reversed_at && d.watch_id === w.id && (buy || d.side === 'sell')),
+  );
+  const [watchId, setWatch] = useState(
+    deal?.watch_id ?? ('item' in editor && candidates.some((w) => w.id === editor.item) ? editor.item! : ''),
+  );
   const [party, setParty] = useState('');
   const [buyer, setBuyer] = useState('');
   const [location, setLocation] = useState(deal?.location_id ?? '');
@@ -42,10 +61,6 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
   const { paid, pending, fees, due, over } = preview(total, legs, deal);
   const purchase = book.deals.find((d) => !d.reversed_at && d.side === 'buy' && d.watch_id === watchId);
   const cost = purchase ? purchase.total_qar + purchase.fee_qar : Number(opening);
-  const candidates = items.filter(
-    (w) =>
-      w.status === 'in_stock' && !book.deals.some((d) => !d.reversed_at && d.watch_id === w.id && (buy || d.side === 'sell')),
-  );
   const locationOptions = (
     <>
       <option value="">{t('Choose location', 'اختر الموقع')}</option>
@@ -80,7 +95,11 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
     })
     .filter((a) => a.delta !== 0);
   const invalid =
-    (!deal && !party.trim()) ||
+    (!deal &&
+      (!party.trim() ||
+        !location ||
+        (!buy && !watchId) ||
+        (watchId && !candidates.some((w) => w.id === watchId)))) ||
     over ||
     total <= 0 ||
     legs.some((l) => !cents(l.amount, l.rate)) ||
@@ -100,6 +119,7 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
       className="space-y-4 rounded-xl border bg-muted/30 p-4 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!canPost) return;
         if (invalid || busy) return;
         const fields = Object.fromEntries(new FormData(e.currentTarget));
         save(
@@ -173,18 +193,7 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
             </label>
             {buy && !watchId && (
               <>
-                <label>
-                  {t('Brand', 'العلامة')}
-                  <input name="brand" className={control} required />
-                </label>
-                <label>
-                  {t('Model', 'الموديل')}
-                  <input name="model" className={control} required />
-                </label>
-                <label>
-                  {t('Reference', 'المرجع')}
-                  <input name="reference" className={control} />
-                </label>
+                <WatchLookup />
                 <label>
                   {t('Serial number', 'الرقم التسلسلي')}
                   <input name="serial" className={control} />
@@ -480,6 +489,11 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
         <p className="font-bold">
           {buy ? t('Payable', 'مستحق للمورّد') : t('Receivable', 'مستحق من المشتري')} {qar(due / 100)}
         </p>
+        {!deal && !buy && watchId && (purchase || opening) && (
+          <p>
+            {t('Acquisition cost', 'تكلفة الشراء')} {qar(cost)}
+          </p>
+        )}
         {!deal && (
           <p>
             {buy ? t('Acquisition cost', 'تكلفة الشراء') : t('Margin at handover', 'الربح عند التسليم')}{' '}
@@ -494,7 +508,7 @@ export function WatchDealForm({ editor, book, funding, items, locations, busy, c
         {over && <p role="alert">{t('Payments exceed the agreed price.', 'الدفعات تتجاوز السعر.')}</p>}
       </div>
       <div className="flex gap-2">
-        <Button disabled={busy || invalid}>{t('Confirm', 'تأكيد')}</Button>
+        <Button disabled={!canPost || busy || invalid}>{t('Confirm', 'تأكيد')}</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={cancel}>
           {t('Cancel', 'إلغاء')}
         </Button>

@@ -1,3 +1,4 @@
+import {watchPage} from '@/features/watches/watch-dashboard';
 import {useWatchAccess} from '@/features/watches/useWatchAccess';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ZoomControls } from '@/components/shared/ZoomControls';
@@ -71,7 +72,7 @@ export function CustomerLayout() {
   const isWalletPhone = isMobile && (location.pathname === '/c/wallet' || location.pathname === '/c/wallet/');
   // Shipments draws the same header on a phone, with its own tab lit in the bottom bar.
   const isShipmentsPhone = isMobile && (location.pathname === '/c/shipments' || location.pathname === '/c/shipments/');
-  const isWatchesPhone = isMobile && /^\/c\/watches\/?$/.test(location.pathname);
+  const isWatchesPhone = isMobile && /^\/c\/watches(\/|$)/.test(location.pathname);
   const ownsShell = isWatchesPhone || isHomeRoute || isOrdersPhone || isWalletPhone || isShipmentsPhone;
   const chatUnread = useChatStore(s => Object.values(s.unreadCounts).reduce((sum, n) => sum + (n || 0), 0));
   const displayName = resolveCustomerDisplayName(customerProfile, lang);
@@ -198,7 +199,7 @@ export function CustomerLayout() {
             to reach it instead of it always being visible. `main`'s
             bottom padding above keeps content from sitting underneath it. */}
         {isMobile && ownsShell && (
-          <CustomerHomeNav lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={go} onMore={() => setDrawerOpen(true)} activeKey={isWatchesPhone ? 'watches' : isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
+          <CustomerHomeNav watchSection={watchPage(location.pathname)} lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={go} onMore={() => setDrawerOpen(true)} activeKey={isWatchesPhone ? 'watches' : isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
         )}
         {isMobile && !ownsShell && (
           <nav

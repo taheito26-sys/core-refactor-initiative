@@ -1,9 +1,14 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WatchFunds } from './WatchFunds';
 import { useWatchAccess } from './useWatchAccess';
 import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
 import { useAuth } from '@/features/auth/auth-context';
-import { Truck, Boxes } from 'lucide-react';
+import { WatchLookup } from './WatchLookup';
+import { WatchDashboard } from './WatchDashboard';
+import { watchPage } from './watch-dashboard';
+import { useQuery } from '@tanstack/react-query';
+import { readDeals, qar } from './watch-deals';
+import { LayoutDashboard, ShoppingCart, Boxes } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, FileText, MapPin, Plus, RefreshCw, Watch } from 'lucide-react';
@@ -381,8 +386,23 @@ function DealerInventory({
   controls,
 }: { merchantId: string } & Pick<WatchPortalProps, 'controls'>) {
   const ar = useT().isRTL;
-  const { customerProfile } = useAuth();
-  const [tab, setTab] = useState<'stock' | 'trade' | 'ship'>('stock');
+  const { customerProfile, userId } = useAuth();
+  const route = useLocation();
+  const navigate = useNavigate();
+  const tab = watchPage(route.pathname);
+  useEffect(() => {
+    document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
+  }, [route.pathname, route.search]);
+  const [filter, setFilter] = useState('');
+  const book = useQuery({
+    queryKey: ['watch-deals', userId, merchantId],
+    queryFn: readDeals,
+    gcTime: 0,
+    refetchInterval: 30000,
+    retry: 1,
+  });
+  const deals = book.data?.deals ?? [];
+  const stockOnly = tab === 'stock';
   const [site, setSite] = useState('all');
   const { toast } = useToast();
   const tr = useInventoryText();
@@ -448,10 +468,16 @@ function DealerInventory({
 
   const inventory = items.filter((item) => item.status !== 'sold' && item.status !== 'archived');
   const sold = items.filter((item) => item.status === 'sold');
-  const displayed =
+  const atSite =
     site === 'sold'
       ? sold
       : inventory.filter((item) => site === 'all' || (item.current_location_id ?? 'none') === site);
+  const displayed = atSite.filter((w) =>
+    [w.brand, w.model, w.reference, w.serial_number]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
   const countAt = (id: string) =>
     inventory.filter((item) => (item.current_location_id ?? 'none') === id).length;
 
@@ -537,25 +563,66 @@ function DealerInventory({
     <WatchPortal
       controls={controls}
       name={customerProfile?.display_name || merchantId}
-      title={ar ? 'الساعات الفاخرة' : 'Luxury Watches'}
+      title={
+        tab === 'dashboard'
+          ? ar
+            ? 'الساعات الفاخرة'
+            : 'Luxury Watches'
+          : stockOnly
+            ? ar
+              ? 'المخزون'
+              : 'Stock'
+            : ar
+              ? 'طلبات البيع'
+              : 'Sales orders'
+      }
       subtitle={(ar ? 'التاجر المرتبط · ' : 'Linked merchant · ') + merchantId}
       count={loading || error ? undefined : inventory.length}
       countLabel={ar ? 'في المخزون' : 'In inventory'}
     >
-      <WatchTabs<typeof tab>
-        label={ar ? 'تجارة الساعات' : 'Watch business'}
-        active={tab}
-        change={setTab}
-        tabs={[
-          ['stock', ar ? 'المخزون' : 'Inventory', Boxes],
-          ['trade', ar ? 'الصفقات' : 'Trading', ArrowRightLeft],
-          ['ship', ar ? 'الشحن' : 'Shipping', Truck],
-        ]}
+      {!controls && (
+        <WatchTabs<typeof tab>
+          label={ar ? 'الساعات' : 'Watches'}
+          active={tab}
+          change={(key) => navigate('/c/watches' + (key === 'dashboard' ? '' : '/' + key))}
+          tabs={[
+            ['dashboard', ar ? 'الرئيسية' : 'Dashboard', LayoutDashboard],
+            ['orders', ar ? 'الطلبات' : 'Orders', ShoppingCart],
+            ['stock', ar ? 'المخزون' : 'Stock', Boxes],
+          ]}
+        />
+      )}
+      {book.isError ? (
+        <p role="alert">{ar ? 'تعذر تحميل الصفقات' : 'Could not load deals.'}</p>
+      ) : (
+        tab === 'dashboard' &&
+        (book.data && !loading ? (
+          <WatchDashboard items={items} deals={deals} />
+        ) : (
+          <p role="status">{ar ? 'تحميل…' : 'Loading…'}</p>
+        ))
+      )}
+      <WatchFunds
+        key={route.pathname + route.search}
+        tab={tab}
+        book={book.isError ? undefined : book.data}
+        merchantId={merchantId}
+        items={items}
+        locations={locations}
+        reload={load}
       />
-      <WatchFunds tab={tab} merchantId={merchantId} items={items} locations={locations} reload={load} />
       <div hidden={tab !== 'stock'} className="space-y-3">
         {!loading && !error && (
           <section className="ch-card watch-panel">
+            <input
+              type="search"
+              aria-label={ar ? 'بحث في المخزون' : 'Search stock'}
+              placeholder={
+                ar ? 'العلامة أو الموديل أو المرجع أو الرقم التسلسلي' : 'Brand, model, reference or serial'
+              }
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
             <div className="co-mtop">
               <h2 className="font-semibold">{ar ? 'الساعات حسب الموقع' : 'Watches by location'}</h2>
               <button
@@ -628,6 +695,12 @@ function DealerInventory({
                     ? locationById.get(item.current_location_id)
                     : null;
                   const history = events.filter((event) => event.watch_id === item.id);
+                  const purchase = deals.find(
+                    (d) => d.watch_id === item.id && d.side === 'buy' && !d.reversed_at,
+                  );
+                  const sale = deals.find(
+                    (d) => d.watch_id === item.id && d.side === 'sell' && !d.reversed_at,
+                  );
                   const itemDocuments = documents.filter((document) => document.watch_id === item.id);
                   return (
                     <div key={item.id} className="rounded-xl border bg-background p-4">
@@ -640,6 +713,38 @@ function DealerInventory({
                             <bdi>
                               {item.brand} {item.model}
                             </bdi>
+                          </div>
+                          <div className="wd-stock">
+                            <span>
+                              {ar ? 'التكلفة' : 'Cost'} ·{' '}
+                              <bdi>
+                                {purchase
+                                  ? qar(purchase.total_qar + purchase.fee_qar)
+                                  : sale?.cost_qar != null
+                                    ? qar(sale.cost_qar)
+                                    : ar
+                                      ? 'غير مسجلة'
+                                      : 'Unrecorded'}
+                              </bdi>
+                            </span>
+                            {sale ? (
+                              <Link to={'/c/watches/orders?q=' + sale.id}>
+                                {ar ? 'عرض الطلب' : 'View order'} · {qar(sale.total_qar)}
+                              </Link>
+                            ) : (
+                              item.status === 'in_stock' && (
+                                <>
+                                  {!purchase && (
+                                    <Link to={'/c/watches/stock?new=buy&item=' + item.id}>
+                                      {ar ? 'تسجيل الشراء' : 'Record purchase'}
+                                    </Link>
+                                  )}
+                                  <Link to={'/c/watches/orders?new=sell&item=' + item.id}>
+                                    {ar ? 'بيع الساعة' : 'Sell watch'}
+                                  </Link>
+                                </>
+                              )
+                            )}
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {ar
@@ -749,40 +854,15 @@ function DealerInventory({
           <details className="ch-card watch-panel">
             <summary>
               <Watch size={18} />
-              {tr('Register watch')}
+              {ar ? 'إضافة ساعة سابقة بدون حركة مالية' : 'Register opening stock without payment'}
               <Plus size={17} />
             </summary>
             <div>
               <form onSubmit={submitWatch} className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="watch-brand">{tr('Brand')}</Label>
-                  <Input
-                    id="watch-brand"
-                    value={watchForm.brand}
-                    onChange={(e) => setWatchForm({ ...watchForm, brand: e.target.value })}
-                    placeholder="Rolex"
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="watch-model">{tr('Model')}</Label>
-                  <Input
-                    id="watch-model"
-                    value={watchForm.model}
-                    onChange={(e) => setWatchForm({ ...watchForm, model: e.target.value })}
-                    placeholder="Daytona"
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="watch-reference">{tr('Reference')}</Label>
-                  <Input
-                    id="watch-reference"
-                    value={watchForm.reference}
-                    onChange={(e) => setWatchForm({ ...watchForm, reference: e.target.value })}
-                    placeholder="126500LN"
-                  />
-                </div>
+                <WatchLookup
+                  value={watchForm}
+                  onChange={(values) => setWatchForm({ ...watchForm, ...values })}
+                />
                 <div>
                   <Label htmlFor="watch-serial">{tr('Serial number')}</Label>
                   <Input
@@ -896,7 +976,7 @@ function DealerInventory({
             </div>
           </details>
 
-          <details className="ch-card watch-panel">
+          <details id="watch-locations" className="ch-card watch-panel">
             <summary>
               <MapPin size={18} />
               {tr('Custody locations')}

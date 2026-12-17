@@ -1,26 +1,28 @@
 import { WatchReports } from './WatchReports';
 import { useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/features/auth/auth-context';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useT } from '@/lib/i18n';
 import type { WatchItem, WatchLocation } from './watch-inventory';
 import type { loadWatchBalances } from './watch-balances';
-import { fundingMatches } from './watch-funding';
+import { fundingMatches, fundingSources } from './watch-funding';
 import { useFundingStatus } from './useFundingStatus';
 import { WatchExchangeForm, type ExchangeEditor } from './WatchExchangeForm';
 import { WatchDealForm, type Editor } from './WatchDealForm';
-import { watchName, readDeals, dealTotals, postDeal, fmt, qar } from './watch-deals';
+import { watchName, type DealBook, dealTotals, postDeal, fmt, qar } from './watch-deals';
 
 export function WatchDeals({
-  alertsOnly = false,
+  tab,
+  book,
   merchantId,
   items,
   locations,
   balances,
   reload,
 }: {
-  alertsOnly?: boolean;
+  tab: import('./watch-dashboard').WatchPage;
+  book?: DealBook;
   merchantId: string;
   items: WatchItem[];
   locations: WatchLocation[];
@@ -30,34 +32,39 @@ export function WatchDeals({
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const client = useQueryClient();
-  const { userId } = useAuth();
+  const [params] = useSearchParams();
+  const orders = tab === 'orders';
+  const action = orders ? 'sell' : 'buy';
   const funding = useFundingStatus(merchantId);
-  const book = useQuery({
-    queryKey: ['watch-deals', userId, merchantId],
-    queryFn: readDeals,
-    enabled: funding.data?.revision != null,
-    refetchInterval: 30000,
-    retry: 1,
-    gcTime: 0,
-  });
-  const [editor, setEditor] = useState<Editor | ExchangeEditor | null>(null);
+  const [editor, setEditor] = useState<Editor | ExchangeEditor | null>(() =>
+    params.get('new') === action ? { action, item: params.get('item') ?? '' } : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState(params.get('q') ?? '');
   const pending = useRef<{ key: string; op: string }>();
   const top = useRef<HTMLElement>(null);
   const status = funding.data;
-  if (status?.revision == null || funding.isError) return null;
-  if (!book.data || book.isError)
-    return (
-      <p className="border-t p-4">
-        {book.isError
-          ? t('Cannot retrieve watch deals.', 'تعذر استرجاع الصفقات.')
-          : t('Loading deals…', 'تحميل الصفقات…')}
-      </p>
-    );
-  const { deals } = book.data;
-  const enabled = status.pilot && fundingMatches(balances, status);
+  if (!book) return null;
+  const { deals } = book;
+  const visible = deals.filter((d) => d.side === action);
+  const enabled =
+    !!status &&
+    status.revision != null &&
+    !funding.isError &&
+    status.pilot &&
+    fundingMatches(balances, status);
+  const formFunding =
+    status?.revision != null
+      ? status
+      : {
+          pilot: false,
+          revision: null,
+          openedAt: null,
+          accounts: fundingSources(balances).map((a) => ({ ...a, held: 0 })),
+          holds: [],
+        };
   const totals = dealTotals(deals);
   const begin = (next: Editor | ExchangeEditor | null) => {
     setError('');
@@ -65,7 +72,7 @@ export function WatchDeals({
     top.current?.scrollIntoView?.({ block: 'start' });
   };
   async function save(payload: object) {
-    if (busy || !enabled) return;
+    if (busy || !enabled || status?.revision == null) return;
     setBusy(true);
     setError('');
     try {
@@ -88,72 +95,77 @@ export function WatchDeals({
     }
   }
   return (
-    <section ref={top} className={alertsOnly ? 'contents' : 'space-y-4 border-t p-4 text-sm'}>
-      <div hidden={alertsOnly} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{t('Purchases & sales', 'المشتريات والمبيعات')}</h2>
-          {!editor && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={busy || !enabled || !locations.length}
-                onClick={() => begin({ action: 'buy' })}
-              >
-                {t('Buy watch', 'شراء ساعة')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy || !enabled || !locations.length}
-                onClick={() => begin({ action: 'sell' })}
-              >
-                {t('Sell watch', 'بيع ساعة')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy || !enabled || !locations.length}
-                onClick={() => begin({ action: 'swap' })}
-              >
+    <section ref={top} className="text-sm">
+      {status?.revision != null && (
+        <WatchReports
+          alertsOnly={tab !== 'dashboard'}
+          merchantId={merchantId}
+          revision={status.revision}
+          matches={fundingMatches(balances, status)}
+          profit={totals.profit}
+          items={items}
+          locations={locations}
+          deals={deals}
+          reload={reload}
+        />
+      )}
+      <div hidden={tab === 'dashboard'} className="space-y-4 p-4">
+        <div className="wd-line">
+          <h2>
+            {orders ? t('Orders', 'الطلبات') : t('Purchases', 'المشتريات')} · {visible.length}
+          </h2>
+          <div>
+            {orders ? t('Receivable', 'مدينون') : t('Payable', 'دائنون')}{' '}
+            <bdi dir="ltr">{qar(orders ? totals.receivable : totals.payable)}</bdi>
+          </div>
+        </div>
+        {!editor && (
+          <div className="flex gap-2">
+            <Button className="flex-1" disabled={busy} onClick={() => begin({ action })}>
+              {orders ? t('Sell watch', 'بيع ساعة') : t('Buy watch', 'شراء ساعة')}
+            </Button>
+            {!orders && (
+              <Button variant="outline" disabled={busy} onClick={() => begin({ action: 'swap' })}>
                 {t('Swap watches', 'مبادلة الساعات')}
               </Button>
-            </div>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {[
-            [t('Purchased stock at cost', 'المخزون بسعر التكلفة'), totals.cost],
-            [t('Payable', 'دائنون'), totals.payable],
-            [t('Receivable', 'مدينون'), totals.receivable],
-            [t('Realized watch profit', 'ربح الساعات المحقق'), totals.profit],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-muted p-3">
-              <div className="text-xs text-muted-foreground">{label}</div>
-              <bdi dir="ltr" className="mt-1 block break-words font-bold">
-                {qar(Number(value))}
-              </bdi>
-            </div>
-          ))}
-        </div>
-      </div>
-      <WatchReports
-        alertsOnly={alertsOnly}
-        merchantId={merchantId}
-        revision={status.revision}
-        matches={fundingMatches(balances, status)}
-        profit={totals.profit}
-        items={items}
-        locations={locations}
-        deals={deals}
-        reload={reload}
-      />
-      <div hidden={alertsOnly} className="space-y-4">
-        {!locations.length && (
-          <p>{t('Add a location in Inventory to start trading.', 'أضف موقعاً في المخزون للبدء.')}</p>
-        )}
-        {!enabled && (
-          <p>
-            {t(
-              'Trading paused. Verify pilot access and shared balances.',
-              'التداول متوقف. تحقق من الصلاحيات والأرصدة.',
             )}
+          </div>
+        )}
+        {orders &&
+          !items.some(
+            (w) =>
+              w.status === 'in_stock' &&
+              !deals.some((d) => d.watch_id === w.id && d.side === 'sell' && !d.reversed_at),
+          ) && (
+            <Link className="block underline" to="/c/watches/stock">
+              {t('Add a watch in Stock to make a sale', 'أضف ساعة في المخزون لإجراء عملية بيع')}
+            </Link>
+          )}
+        {!orders && !locations.length && (
+          <button
+            className="underline"
+            onClick={() => {
+              const el = document.getElementById('watch-locations') as HTMLDetailsElement | null;
+              if (el) {
+                el.open = true;
+                el.scrollIntoView?.();
+              }
+            }}
+          >
+            {t('Add your first stock location', 'أضف أول موقع للمخزون')}
+          </button>
+        )}
+        {!enabled && !funding.isLoading && (
+          <p className="rounded-lg bg-muted p-3 text-xs">
+            {status && !status.pilot
+              ? t(
+                  'Preview only. Financial posting is disabled for this merchant.',
+                  'للمعاينة فقط. التسجيل المالي غير مفعّل لهذا التاجر.',
+                )
+              : t(
+                  'Preview only. Check shared balances on the dashboard before posting.',
+                  'للمعاينة فقط. تحقق من الأرصدة المشتركة في الرئيسية قبل التسجيل.',
+                )}
           </p>
         )}
         {error && (
@@ -165,8 +177,9 @@ export function WatchDeals({
           (editor.action === 'swap' || editor.action === 'return' || editor.action === 'fail' ? (
             <WatchExchangeForm
               editor={editor}
-              book={book.data}
-              funding={status}
+              book={book}
+              canPost={enabled}
+              funding={formFunding}
               items={items}
               locations={locations}
               busy={busy}
@@ -176,8 +189,9 @@ export function WatchDeals({
           ) : (
             <WatchDealForm
               editor={editor as Editor}
-              book={book.data}
-              funding={status}
+              book={book}
+              canPost={enabled}
+              funding={formFunding}
               items={items}
               locations={locations}
               busy={busy}
@@ -185,7 +199,7 @@ export function WatchDeals({
               cancel={() => begin(null)}
             />
           ))}
-        {deals.length > 0 && (
+        {visible.length > 0 && (
           <input
             className="w-full rounded-lg border bg-background p-2"
             type="search"
@@ -197,7 +211,14 @@ export function WatchDeals({
             )}
           />
         )}
-        {deals.map((d) => {
+        {!visible.length && !editor && (
+          <p>
+            {orders
+              ? t('No orders yet.', 'لا توجد طلبات بعد.')
+              : t('No purchases yet.', 'لا توجد مشتريات بعد.')}
+          </p>
+        )}
+        {visible.slice(0, orders || showAll || search ? undefined : 2).map((d) => {
           const watch = items.find((i) => i.id === d.watch_id);
           const title = watch ? watchName(watch) : d.watch_id;
           const city = locations.find((l) => l.id === d.location_id)?.city;
@@ -205,7 +226,7 @@ export function WatchDeals({
             ? deals.find((x) => x.exchange_id === d.exchange_id && x.id !== d.id)
             : null;
           if (
-            ![title, d.party, city, d.deal_date, d.id, d.exchange_id]
+            ![title, d.watch_id, d.party, city, d.deal_date, d.id, d.exchange_id]
               .join(' ')
               .toLowerCase()
               .includes(search.trim().toLowerCase())
@@ -219,7 +240,7 @@ export function WatchDeals({
           const shipping = !buy && watch?.status === 'in_transit';
           const blocked = busy || !!editor || !enabled || !!d.reversed_at;
           return (
-            <article key={d.id} className="space-y-2 rounded-xl border p-3">
+            <article key={d.id} className="wd-deal space-y-2 rounded-xl border p-3">
               <div className="flex flex-wrap justify-between gap-2">
                 <b>
                   {buy ? t('Purchase', 'شراء') : t('Sale', 'بيع')} · {title}
@@ -232,15 +253,14 @@ export function WatchDeals({
                 {d.party} · {city} · {d.deal_date} · {d.id.slice(0, 8)}
               </p>
               {d.exchange_id && (
-                <button
-                  type="button"
+                <Link
+                  to={'/c/watches/' + (buy ? 'orders' : 'stock') + '?q=' + d.exchange_id}
                   className="text-start font-medium text-primary underline"
-                  onClick={() => setSearch(search === d.exchange_id ? '' : d.exchange_id!)}
                 >
                   {d.exchange_mode === 'swap' ? t('Swap', 'مبادلة') : t('Linked trade', 'صفقة مرتبطة')} #
                   {d.exchange_id.slice(0, 8)} · {pair && items.find((i) => i.id === pair.watch_id)?.model}
                   {!!d.trade_in_qar && ' · ' + t('Trade-in', 'قيمة المبادلة') + ' ' + qar(d.trade_in_qar)}
-                </button>
+                </Link>
               )}
               {d.failed_at && (
                 <p className="text-amber-700">
@@ -271,7 +291,7 @@ export function WatchDeals({
                 {buy
                   ? t('Total cost', 'إجمالي التكلفة') + ' ' + qar(d.total_qar + d.fee_qar)
                   : d.profit_qar != null
-                    ? t('Realized margin', 'الربح المحقق') + ' ' + qar(d.profit_qar)
+                    ? t('Realized profit', 'الربح المحقق') + ' ' + qar(d.profit_qar)
                     : ''}
               </p>
               {d.reversed_at && d.fee_qar > 0 && (
@@ -291,8 +311,8 @@ export function WatchDeals({
                 >
                   <span>
                     {p.is_fee ? t('Fee · ', 'رسوم · ') : ''}
-                    {status.accounts.find((a) => a.source === p.source)?.name} · {fmt(p.amount)} {p.currency}{' '}
-                    · {qar(p.value_qar)} · {p.reference}{' '}
+                    {formFunding.accounts.find((a) => a.source === p.source)?.name} · {fmt(p.amount)}{' '}
+                    {p.currency} · {qar(p.value_qar)} · {p.reference}{' '}
                     {p.status === 'pending'
                       ? t('Pending', 'معلق')
                       : p.status === 'cleared'
@@ -375,6 +395,11 @@ export function WatchDeals({
             </article>
           );
         })}
+        {!orders && !search && visible.length > 2 && (
+          <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>
+            {showAll ? t('Show less', 'عرض أقل') : t('Show all purchases', 'عرض جميع المشتريات')}
+          </button>
+        )}
       </div>
     </section>
   );

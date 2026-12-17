@@ -1,0 +1,1125 @@
+{
+ "source": "https://raw.githubusercontent.com/timepiecepedia/timepiecepedia-data/d37b781c12475cee5dc9a4f270037204590c1575/references.csv",
+ "brands": [
+  {
+   "brand": "A. Lange & Söhne",
+   "file": "e72f035f6b5fae4a",
+   "count": 438
+  },
+  {
+   "brand": "Akrivia",
+   "file": "577985a6796f7e0d",
+   "count": 22
+  },
+  {
+   "brand": "Alexandre Meerson",
+   "file": "fc010588638893c4",
+   "count": 32
+  },
+  {
+   "brand": "Amida",
+   "file": "da50fef93fda9f88",
+   "count": 1
+  },
+  {
+   "brand": "Anonimo",
+   "file": "de6cc860ca885647",
+   "count": 37
+  },
+  {
+   "brand": "Apple",
+   "file": "abbaf4800dfd22ef",
+   "count": 42
+  },
+  {
+   "brand": "Archimede",
+   "file": "ad8d10931fb878e0",
+   "count": 106
+  },
+  {
+   "brand": "Armand Nicolet",
+   "file": "661b7399c09b849a",
+   "count": 1
+  },
+  {
+   "brand": "Armin Strom",
+   "file": "370ad4c199c2f099",
+   "count": 24
+  },
+  {
+   "brand": "Arnold & Son",
+   "file": "092403a0fd2f54f1",
+   "count": 45
+  },
+  {
+   "brand": "Audemars Piguet",
+   "file": "bf09c9f11164171f",
+   "count": 2049
+  },
+  {
+   "brand": "Autodromo",
+   "file": "267880be03af39a8",
+   "count": 15
+  },
+  {
+   "brand": "Avoirdupois",
+   "file": "4625b3c672b1ce54",
+   "count": 1
+  },
+  {
+   "brand": "Ball Watch",
+   "file": "58f448837223f554",
+   "count": 43
+  },
+  {
+   "brand": "Baltic",
+   "file": "8b0e31064ed3ea00",
+   "count": 14
+  },
+  {
+   "brand": "Bastian Antoni",
+   "file": "e205921c5b7f4155",
+   "count": 5
+  },
+  {
+   "brand": "Baume & Mercier",
+   "file": "e122ccaaf94e00d3",
+   "count": 163
+  },
+  {
+   "brand": "Bausele",
+   "file": "2f8a2744b1c0554a",
+   "count": 17
+  },
+  {
+   "brand": "Beijing",
+   "file": "41c44685a9d1e223",
+   "count": 15
+  },
+  {
+   "brand": "Bell & Ross",
+   "file": "86f09ce18f9e276b",
+   "count": 218
+  },
+  {
+   "brand": "Bereve",
+   "file": "267db159468a837e",
+   "count": 4
+  },
+  {
+   "brand": "Berneron",
+   "file": "0d01dcc9eba01725",
+   "count": 4
+  },
+  {
+   "brand": "Blancpain",
+   "file": "d73470de97439890",
+   "count": 294
+  },
+  {
+   "brand": "Boldr",
+   "file": "232482130786c297",
+   "count": 15
+  },
+  {
+   "brand": "Borealis",
+   "file": "cd4ad1328830bb19",
+   "count": 15
+  },
+  {
+   "brand": "Botta-Design",
+   "file": "1b3ae3823a113cdb",
+   "count": 13
+  },
+  {
+   "brand": "Breguet",
+   "file": "a2473bacf9a5e0b9",
+   "count": 328
+  },
+  {
+   "brand": "Breitling",
+   "file": "6976d255e62bdf40",
+   "count": 5539
+  },
+  {
+   "brand": "Bremont",
+   "file": "746218f95e9c80a3",
+   "count": 120
+  },
+  {
+   "brand": "Breva",
+   "file": "c445c6435eff682b",
+   "count": 3
+  },
+  {
+   "brand": "Bulgari",
+   "file": "5f6ab8478bca4ccb",
+   "count": 183
+  },
+  {
+   "brand": "CODE41",
+   "file": "c02066d5bd8fef2e",
+   "count": 90
+  },
+  {
+   "brand": "Carl F. Bucherer",
+   "file": "e244cfbf11263488",
+   "count": 68
+  },
+  {
+   "brand": "Cartier",
+   "file": "7ad78771e2681651",
+   "count": 219
+  },
+  {
+   "brand": "Casio",
+   "file": "c7d4f04a5b558361",
+   "count": 122
+  },
+  {
+   "brand": "Certina",
+   "file": "f9ef1eb621ee07c3",
+   "count": 855
+  },
+  {
+   "brand": "Chopard",
+   "file": "d8343ba06cac035f",
+   "count": 225
+  },
+  {
+   "brand": "Christiaan van der Klaauw",
+   "file": "cacde59d2d8cb28e",
+   "count": 20
+  },
+  {
+   "brand": "Christopher Ward",
+   "file": "2e7544ab8be68c71",
+   "count": 4
+  },
+  {
+   "brand": "ChronoTheory & Co",
+   "file": "42cf85b0a581f195",
+   "count": 3
+  },
+  {
+   "brand": "Citizen",
+   "file": "2d4f83b99f37f46c",
+   "count": 1
+  },
+  {
+   "brand": "Corum",
+   "file": "1aba6237463517ec",
+   "count": 43
+  },
+  {
+   "brand": "Crafter Blue",
+   "file": "5d36cd624883ec1b",
+   "count": 6
+  },
+  {
+   "brand": "Credor",
+   "file": "86541dd4d6cd33dd",
+   "count": 25
+  },
+  {
+   "brand": "Cuervo y Sobrinos",
+   "file": "766c1611729e9f98",
+   "count": 13
+  },
+  {
+   "brand": "Czapek",
+   "file": "78ce40507d5541c7",
+   "count": 16
+  },
+  {
+   "brand": "D. Dornblueth & Sohn",
+   "file": "8b461db21d8c3850",
+   "count": 28
+  },
+  {
+   "brand": "D. Malchert",
+   "file": "8e79841331a5d897",
+   "count": 1
+  },
+  {
+   "brand": "Damasko",
+   "file": "8f6923d9895817f0",
+   "count": 88
+  },
+  {
+   "brand": "Dan Henry",
+   "file": "6d48cf607e13008e",
+   "count": 4
+  },
+  {
+   "brand": "Daniel Roth",
+   "file": "c9a9acdff4a0e827",
+   "count": 1
+  },
+  {
+   "brand": "De Bethune",
+   "file": "26e520afcdc70202",
+   "count": 34
+  },
+  {
+   "brand": "Defakto",
+   "file": "fe4c209ddc968c73",
+   "count": 35
+  },
+  {
+   "brand": "Deutsche Uhrenmanufaktur Glashütte",
+   "file": "f73d9bc2c66b21ba",
+   "count": 12
+  },
+  {
+   "brand": "Dietrich",
+   "file": "f0059af420dfb076",
+   "count": 8
+  },
+  {
+   "brand": "Dornblüth & Sohn",
+   "file": "9db0ba51f4df693f",
+   "count": 12
+  },
+  {
+   "brand": "Doxa",
+   "file": "f7e361d8cda914a0",
+   "count": 38
+  },
+  {
+   "brand": "Eberhard",
+   "file": "703a5084d7b30270",
+   "count": 18
+  },
+  {
+   "brand": "Elka Watch Co.",
+   "file": "63b3a774855644c6",
+   "count": 37
+  },
+  {
+   "brand": "Eterna",
+   "file": "e0229e0b0dcecffb",
+   "count": 86
+  },
+  {
+   "brand": "Excelsior Park",
+   "file": "f5540aad8f3c35b9",
+   "count": 16
+  },
+  {
+   "brand": "FP Journe",
+   "file": "3b51717b96968fa7",
+   "count": 27
+  },
+  {
+   "brand": "Farer",
+   "file": "9b1dfd529cb6d55c",
+   "count": 13
+  },
+  {
+   "brand": "Fiona Krüger",
+   "file": "881bfa611ca18d25",
+   "count": 3
+  },
+  {
+   "brand": "Fiyta",
+   "file": "a79c589d8adbb2d3",
+   "count": 15
+  },
+  {
+   "brand": "Formex",
+   "file": "c438b62ac5d4f8cc",
+   "count": 127
+  },
+  {
+   "brand": "Fortis",
+   "file": "85162b55dbd7559a",
+   "count": 19
+  },
+  {
+   "brand": "Franck Muller",
+   "file": "aed80e0a686fbf2c",
+   "count": 27
+  },
+  {
+   "brand": "Frederique Constant",
+   "file": "a4057595dab6be65",
+   "count": 121
+  },
+  {
+   "brand": "Furlan Marri",
+   "file": "e89d069ec91d94ae",
+   "count": 23
+  },
+  {
+   "brand": "Garrick",
+   "file": "e6a3d4cc430315eb",
+   "count": 11
+  },
+  {
+   "brand": "Gerald Charles",
+   "file": "31a1cfcbbb8b6893",
+   "count": 13
+  },
+  {
+   "brand": "Girard-Perregaux",
+   "file": "45b80ee6aec7f917",
+   "count": 155
+  },
+  {
+   "brand": "Giuliano Mazzuoli",
+   "file": "beedea1e96b4687a",
+   "count": 14
+  },
+  {
+   "brand": "Glashütte Original",
+   "file": "7f12b9e1d18413ce",
+   "count": 813
+  },
+  {
+   "brand": "Glycine",
+   "file": "379e25f112b8e0d7",
+   "count": 11
+  },
+  {
+   "brand": "Graham",
+   "file": "ac464d204c67dc89",
+   "count": 14
+  },
+  {
+   "brand": "Grand Seiko",
+   "file": "cf1c1f34d89d65e8",
+   "count": 104
+  },
+  {
+   "brand": "Greubel Forsey",
+   "file": "7f9df96c47c09d4e",
+   "count": 29
+  },
+  {
+   "brand": "Grönefeld",
+   "file": "c9513825c44c2fb0",
+   "count": 16
+  },
+  {
+   "brand": "H. Moser & Cie",
+   "file": "2e9fdeef89f691ad",
+   "count": 141
+  },
+  {
+   "brand": "HMT",
+   "file": "9ccabd92328f7133",
+   "count": 14
+  },
+  {
+   "brand": "Habring²",
+   "file": "35ca5ffe6fdb9b8d",
+   "count": 15
+  },
+  {
+   "brand": "Halios",
+   "file": "c1221d7edbb9d767",
+   "count": 15
+  },
+  {
+   "brand": "Hamilton",
+   "file": "cff91d98275e5d8a",
+   "count": 1182
+  },
+  {
+   "brand": "Harry Winston",
+   "file": "9824c3437c5f9558",
+   "count": 34
+  },
+  {
+   "brand": "Hautlence",
+   "file": "cd153ff4fdeeeaac",
+   "count": 1
+  },
+  {
+   "brand": "Helson",
+   "file": "b88608b04399d621",
+   "count": 15
+  },
+  {
+   "brand": "Hermès",
+   "file": "c4dd48562addc6b4",
+   "count": 34
+  },
+  {
+   "brand": "Hublot",
+   "file": "8962821f6b935f76",
+   "count": 403
+  },
+  {
+   "brand": "IWC",
+   "file": "ee5cc5c1fa11132a",
+   "count": 1862
+  },
+  {
+   "brand": "Ikepod",
+   "file": "096ff82ce57b0095",
+   "count": 4
+  },
+  {
+   "brand": "Itay Noy",
+   "file": "fb1b3bef6bade476",
+   "count": 13
+  },
+  {
+   "brand": "Jaeger-LeCoultre",
+   "file": "624bcfc7af557772",
+   "count": 629
+  },
+  {
+   "brand": "Jaquet Droz",
+   "file": "703bef3dc50bd558",
+   "count": 33
+  },
+  {
+   "brand": "JeanRichard",
+   "file": "dc38d69e9ca70b62",
+   "count": 6
+  },
+  {
+   "brand": "Junghans",
+   "file": "c2831182288f37d5",
+   "count": 41
+  },
+  {
+   "brand": "Junghans Max Bill",
+   "file": "8c20a7e820bfbe11",
+   "count": 13
+  },
+  {
+   "brand": "Kari Voutilainen",
+   "file": "2a71972dab3c7494",
+   "count": 30
+  },
+  {
+   "brand": "Karoshi",
+   "file": "cfba7294f9276c2a",
+   "count": 1
+  },
+  {
+   "brand": "Kikuchi Nakagawa",
+   "file": "3f6df5621c47d655",
+   "count": 4
+  },
+  {
+   "brand": "Kobold",
+   "file": "e5c9cbbf767597f3",
+   "count": 12
+  },
+  {
+   "brand": "Kollokium",
+   "file": "fbe3a256f4b2fb84",
+   "count": 1
+  },
+  {
+   "brand": "Konstantin Chaykin",
+   "file": "799ec2ba52cce6eb",
+   "count": 13
+  },
+  {
+   "brand": "L & Jr",
+   "file": "680d17c3465456a2",
+   "count": 6
+  },
+  {
+   "brand": "Laarvee",
+   "file": "2d56105d8356c2be",
+   "count": 5
+  },
+  {
+   "brand": "Laco",
+   "file": "904ba564e68278e2",
+   "count": 162
+  },
+  {
+   "brand": "Lang & Heyne",
+   "file": "9e603b125f86c489",
+   "count": 4
+  },
+  {
+   "brand": "Lang 1943",
+   "file": "ce8f733f32bb017d",
+   "count": 5
+  },
+  {
+   "brand": "Laurent Ferrier",
+   "file": "8fc982b6e7099f15",
+   "count": 27
+  },
+  {
+   "brand": "Lebois & Co",
+   "file": "7da02111e5bd16b8",
+   "count": 4
+  },
+  {
+   "brand": "Leijona Heritage",
+   "file": "4a5e1640178524bb",
+   "count": 6
+  },
+  {
+   "brand": "Leroy",
+   "file": "7bccab558ba9abb9",
+   "count": 37
+  },
+  {
+   "brand": "Ligure",
+   "file": "61ba290b53f66435",
+   "count": 7
+  },
+  {
+   "brand": "Limes",
+   "file": "e529cf9b4ee2d16d",
+   "count": 64
+  },
+  {
+   "brand": "Linde Werdelin",
+   "file": "3a24a042895392fa",
+   "count": 14
+  },
+  {
+   "brand": "Longines",
+   "file": "2529c6134970474f",
+   "count": 3970
+  },
+  {
+   "brand": "Lorier",
+   "file": "50505288012dfa90",
+   "count": 15
+  },
+  {
+   "brand": "Louis Erard",
+   "file": "210334f219382248",
+   "count": 49
+  },
+  {
+   "brand": "Louis Vuitton",
+   "file": "263e968ea86e1c36",
+   "count": 30
+  },
+  {
+   "brand": "Lundis Bleus",
+   "file": "d8ec1b739de0e131",
+   "count": 6
+  },
+  {
+   "brand": "Lyrique",
+   "file": "d5b3b53afad55428",
+   "count": 1
+  },
+  {
+   "brand": "Lytt Labs",
+   "file": "db55374ce8c6bebd",
+   "count": 3
+  },
+  {
+   "brand": "Löbner",
+   "file": "c3e5cddd739170c5",
+   "count": 16
+  },
+  {
+   "brand": "MB&F",
+   "file": "1b44bdcbaee4d830",
+   "count": 222
+  },
+  {
+   "brand": "MW&Co",
+   "file": "6ec8eda62189e7d8",
+   "count": 1
+  },
+  {
+   "brand": "Maen",
+   "file": "4da5563cf8f99b9d",
+   "count": 12
+  },
+  {
+   "brand": "Magrette",
+   "file": "81988c3481c0ad4c",
+   "count": 15
+  },
+  {
+   "brand": "Massena LAB",
+   "file": "5e7e520890458abc",
+   "count": 5
+  },
+  {
+   "brand": "Maurice Lacroix",
+   "file": "b7ef897f13e068b4",
+   "count": 16
+  },
+  {
+   "brand": "Maximilian Büsser",
+   "file": "daa0baaf668282c2",
+   "count": 8
+  },
+  {
+   "brand": "MeisterSinger",
+   "file": "5f59ab71dd783f24",
+   "count": 21
+  },
+  {
+   "brand": "Mido",
+   "file": "f5d068f9cf667b89",
+   "count": 385
+  },
+  {
+   "brand": "Milus",
+   "file": "4bd9f64ee137fb1d",
+   "count": 8
+  },
+  {
+   "brand": "Minase",
+   "file": "c6514ae673634379",
+   "count": 3
+  },
+  {
+   "brand": "Monta",
+   "file": "65e1ebaae133ac0a",
+   "count": 15
+  },
+  {
+   "brand": "Montblanc",
+   "file": "1a61355df449077a",
+   "count": 192
+  },
+  {
+   "brand": "Montegrappa",
+   "file": "e191bc51469cf66d",
+   "count": 2
+  },
+  {
+   "brand": "Moritz Grossmann",
+   "file": "fbdd8bacdd3cdf49",
+   "count": 46
+  },
+  {
+   "brand": "Mühle Glashütte",
+   "file": "55f1c0655bd75215",
+   "count": 100
+  },
+  {
+   "brand": "Nivada Grenchen",
+   "file": "bcb26fd089f05865",
+   "count": 158
+  },
+  {
+   "brand": "Nomos Glashütte",
+   "file": "98fa7097f7fafdab",
+   "count": 571
+  },
+  {
+   "brand": "Norqain",
+   "file": "bd4896bf90df0f1c",
+   "count": 9
+  },
+  {
+   "brand": "Ollech & Wajs",
+   "file": "49fbfb68e9c8dfc8",
+   "count": 2
+  },
+  {
+   "brand": "Omega",
+   "file": "1b8eb94c2b8052a8",
+   "count": 6149
+  },
+  {
+   "brand": "Ophion",
+   "file": "271db3a012ab0a04",
+   "count": 1
+  },
+  {
+   "brand": "Orient",
+   "file": "b89a03cedc68341e",
+   "count": 16
+  },
+  {
+   "brand": "Oris",
+   "file": "0040021decadf680",
+   "count": 1728
+  },
+  {
+   "brand": "Panerai",
+   "file": "3280eaceafc915b5",
+   "count": 979
+  },
+  {
+   "brand": "Parmigiani Fleurier",
+   "file": "953668c63aad4657",
+   "count": 141
+  },
+  {
+   "brand": "Patek Philippe",
+   "file": "fcc2ecb312402647",
+   "count": 997
+  },
+  {
+   "brand": "Pequignet",
+   "file": "223de55eebb4ce4f",
+   "count": 62
+  },
+  {
+   "brand": "Perrelet",
+   "file": "552013cc0382798c",
+   "count": 44
+  },
+  {
+   "brand": "Pheidippides Watches",
+   "file": "97e1515d4bf4e094",
+   "count": 1
+  },
+  {
+   "brand": "Philippe Dufour",
+   "file": "8dbc310f0d109cc7",
+   "count": 26
+  },
+  {
+   "brand": "Piaget",
+   "file": "ced274fa97350c31",
+   "count": 155
+  },
+  {
+   "brand": "Pinion",
+   "file": "ad69535639a7f1d4",
+   "count": 6
+  },
+  {
+   "brand": "Poljot",
+   "file": "115d9208cf946851",
+   "count": 14
+  },
+  {
+   "brand": "Porsche Design",
+   "file": "56eb6d227b1aa9fd",
+   "count": 3
+  },
+  {
+   "brand": "Prim",
+   "file": "4b5a2b047789bb9a",
+   "count": 2
+  },
+  {
+   "brand": "RGM",
+   "file": "ff009ae05daa18d9",
+   "count": 1
+  },
+  {
+   "brand": "Rado",
+   "file": "cd03c64917da924e",
+   "count": 107
+  },
+  {
+   "brand": "Raketa",
+   "file": "bd8297f1adb53611",
+   "count": 15
+  },
+  {
+   "brand": "Ralph Lauren",
+   "file": "f7ed62cc669bbc1f",
+   "count": 11
+  },
+  {
+   "brand": "Reservoir",
+   "file": "100f360c37f23023",
+   "count": 10
+  },
+  {
+   "brand": "Ressence",
+   "file": "956635f6782f79c7",
+   "count": 14
+  },
+  {
+   "brand": "Richard Mille",
+   "file": "4551a1c1e0053712",
+   "count": 1
+  },
+  {
+   "brand": "Robot Watch",
+   "file": "aa915b92154dc0f6",
+   "count": 3
+  },
+  {
+   "brand": "Roger Dubuis",
+   "file": "22c2c8f2a51aad24",
+   "count": 6
+  },
+  {
+   "brand": "Roger W. Smith",
+   "file": "3a483947dfed4286",
+   "count": 23
+  },
+  {
+   "brand": "Rolex",
+   "file": "3c0989ea63738097",
+   "count": 6613
+  },
+  {
+   "brand": "Romain Gauthier",
+   "file": "bb50efc74d53f187",
+   "count": 25
+  },
+  {
+   "brand": "Romain Jerome",
+   "file": "5a0b7956f08dedfe",
+   "count": 14
+  },
+  {
+   "brand": "SYE",
+   "file": "667c00cd10eba43f",
+   "count": 40
+  },
+  {
+   "brand": "San Martin",
+   "file": "012e88e175c65c62",
+   "count": 15
+  },
+  {
+   "brand": "Schofield",
+   "file": "0b1dd1a22d6b4346",
+   "count": 13
+  },
+  {
+   "brand": "Schwarz Etienne",
+   "file": "bb75f11e3e84e685",
+   "count": 43
+  },
+  {
+   "brand": "Sea-Gull",
+   "file": "5b87f1e805b3893d",
+   "count": 14
+  },
+  {
+   "brand": "Seiko",
+   "file": "88ea42c098675301",
+   "count": 138
+  },
+  {
+   "brand": "SevenFriday",
+   "file": "01b4ac9d8cb0b050",
+   "count": 29
+  },
+  {
+   "brand": "Shanghai",
+   "file": "2161cd8ca88cc1e8",
+   "count": 15
+  },
+  {
+   "brand": "Sherpa",
+   "file": "7bb465a36fd951b0",
+   "count": 2
+  },
+  {
+   "brand": "Shinola",
+   "file": "7b02ea271f2f0aa6",
+   "count": 14
+  },
+  {
+   "brand": "Sinn",
+   "file": "ab976ef1d243312c",
+   "count": 156
+  },
+  {
+   "brand": "Smith & Sons",
+   "file": "7761dc3e8cb3f7ae",
+   "count": 15
+  },
+  {
+   "brand": "Speake-Marin",
+   "file": "264b58adba386545",
+   "count": 31
+  },
+  {
+   "brand": "Squale",
+   "file": "2d9c17420575495b",
+   "count": 15
+  },
+  {
+   "brand": "Staudt",
+   "file": "ab575ccd86ec831a",
+   "count": 53
+  },
+  {
+   "brand": "Steeldive",
+   "file": "83014fcfa2b35d16",
+   "count": 15
+  },
+  {
+   "brand": "Steinhart",
+   "file": "21b5189b71070b7b",
+   "count": 71
+  },
+  {
+   "brand": "Stowa",
+   "file": "ea1c400a42f5eada",
+   "count": 11
+  },
+  {
+   "brand": "Stuckx",
+   "file": "9f1ea095a215f5fe",
+   "count": 5
+  },
+  {
+   "brand": "Sturmanskie",
+   "file": "18abef4b90e06c82",
+   "count": 15
+  },
+  {
+   "brand": "Swatch",
+   "file": "a6f8a187e63d4569",
+   "count": 86
+  },
+  {
+   "brand": "TAG Heuer",
+   "file": "d9d633dd702c43c6",
+   "count": 1613
+  },
+  {
+   "brand": "TWCO",
+   "file": "4cfce266e9970684",
+   "count": 5
+  },
+  {
+   "brand": "Tag Heuer Connected",
+   "file": "b0f2049fd8e0ce90",
+   "count": 13
+  },
+  {
+   "brand": "Takano",
+   "file": "03c5be1205984afa",
+   "count": 2
+  },
+  {
+   "brand": "Tissot",
+   "file": "7e2894061aad2575",
+   "count": 1976
+  },
+  {
+   "brand": "Toledano & Chan",
+   "file": "bf4a67361a0839a9",
+   "count": 1
+  },
+  {
+   "brand": "Tudor",
+   "file": "9175d100038adf49",
+   "count": 1121
+  },
+  {
+   "brand": "Tutima",
+   "file": "d0ff6723b6d48511",
+   "count": 14
+  },
+  {
+   "brand": "Ulysse Nardin",
+   "file": "79b5227b767267b7",
+   "count": 40
+  },
+  {
+   "brand": "Unimatic",
+   "file": "c74318d9ac944e83",
+   "count": 142
+  },
+  {
+   "brand": "Universal Geneve",
+   "file": "0787801ebbb88855",
+   "count": 50
+  },
+  {
+   "brand": "Uniwerk",
+   "file": "fa29d78a0426ee37",
+   "count": 11
+  },
+  {
+   "brand": "Urwerk",
+   "file": "0e24b115bed32c60",
+   "count": 8
+  },
+  {
+   "brand": "Vacheron Constantin",
+   "file": "8df8b3a1ec3a4868",
+   "count": 531
+  },
+  {
+   "brand": "Van Cleef & Arpels",
+   "file": "bb8e3d50a6023d2d",
+   "count": 28
+  },
+  {
+   "brand": "Van der Gang Watches",
+   "file": "54396993495de63a",
+   "count": 34
+  },
+  {
+   "brand": "Vianney Halter",
+   "file": "36c410dd0a094c85",
+   "count": 22
+  },
+  {
+   "brand": "Victorinox",
+   "file": "b2529ce49be66a75",
+   "count": 9
+  },
+  {
+   "brand": "Vortic",
+   "file": "5bea3ff4986628c0",
+   "count": 12
+  },
+  {
+   "brand": "Vostok",
+   "file": "674f124d7acf6b77",
+   "count": 13
+  },
+  {
+   "brand": "Voutilainen",
+   "file": "97ffe5b4e5761f84",
+   "count": 28
+  },
+  {
+   "brand": "Weiss Watch Company",
+   "file": "6f4daa08951ab66b",
+   "count": 11
+  },
+  {
+   "brand": "Wempe Glashütte I/SA",
+   "file": "6734ab1f9f541756",
+   "count": 13
+  },
+  {
+   "brand": "Wyler Geneve",
+   "file": "97bd905380344e76",
+   "count": 2
+  },
+  {
+   "brand": "Yema",
+   "file": "1468a824232bc535",
+   "count": 15
+  },
+  {
+   "brand": "Zeitwinkel",
+   "file": "24d766619680a795",
+   "count": 28
+  },
+  {
+   "brand": "Zenith",
+   "file": "5ebbba08f78b291b",
+   "count": 663
+  },
+  {
+   "brand": "rolex",
+   "file": "337087c4f2903ba1",
+   "count": 6
+  },
+  {
+   "brand": "tudor",
+   "file": "cf6ab9466705fe26",
+   "count": 1
+  },
+  {
+   "brand": "Äonic",
+   "file": "c6013e273d93971c",
+   "count": 1
+  }
+ ]
+}

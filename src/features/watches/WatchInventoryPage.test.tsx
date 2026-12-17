@@ -77,19 +77,22 @@ describe('watch workspace access', () => {
       shares: [],
     });
     show();
-    expect(await screen.findByText('Test Chronograph')).toBeVisible();
+    expect(await screen.findByText('Net revenue')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Luxury Watches' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Stock' }));
+    expect(screen.getByText('Test Chronograph')).toBeVisible();
     expect(inventory).toHaveBeenCalledWith('M');
     expect(screen.getByText('Dealer balances')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Unassigned/ }));
     expect(screen.queryByText('Test Chronograph')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Dubai/ }));
     expect(screen.getByText('Test Chronograph')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Luxury Watches' })).toBeVisible();
-    const trade = screen.getByRole('button', { name: 'Trading' });
+
+    const trade = screen.getByRole('button', { name: 'Orders' });
     fireEvent.click(trade);
     expect(trade).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Test Chronograph')).not.toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Inventory' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stock' }));
     expect(screen.getByText('Test Chronograph')).toBeVisible();
   });
 

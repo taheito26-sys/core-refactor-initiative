@@ -406,7 +406,7 @@ const App = () => (
                   <Route path="/c/notifications" element={<CustomerNotificationsPage />} />
                   <Route path="/c/chat" element={<CustomerChatPage />} />
                   <Route path="/c/shipments" element={<CustomerShipmentsPage />} />
-                  <Route path="/c/watches" element={<CustomerWatchesPage />} />
+                  <Route path="/c/watches/*" element={<CustomerWatchesPage />} />
                   <Route path="/c/settings" element={<CustomerSettingsPage />} />
                 </Route>
 

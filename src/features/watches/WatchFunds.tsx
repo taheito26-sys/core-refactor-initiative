@@ -11,12 +11,14 @@ import { loadWatchBalances } from './watch-balances';
 
 export function WatchFunds({
   tab,
+  book,
   merchantId,
   items,
   locations,
   reload,
 }: {
-  tab: 'stock' | 'trade' | 'ship';
+  tab: import('./watch-dashboard').WatchPage;
+  book?: import('./watch-deals').DealBook;
   merchantId: string;
   items: WatchItem[];
   locations: WatchLocation[];
@@ -43,31 +45,33 @@ export function WatchFunds({
   };
   return (
     <section className="ch-card watch-funds" aria-label={ar ? 'الأرصدة' : 'Balances'}>
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <h2 className="font-semibold">{ar ? 'الأرصدة المشتركة' : 'Shared balances'}</h2>
-          <p className="text-xs text-muted-foreground">
-            {ar ? 'آخر بيانات متزامنة' : 'Synced records'}
-            {funds.isSuccess && (
-              <>
-                {' '}
-                · {ar ? 'آخر تحقق' : 'Checked'} {new Date(funds.dataUpdatedAt).toLocaleTimeString()}
-              </>
-            )}
-          </p>
+      <div hidden={tab !== 'dashboard' && !funds.isError}>
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+          <div>
+            <h2 className="font-semibold">{ar ? 'الأرصدة المشتركة' : 'Shared balances'}</h2>
+            <p className="text-xs text-muted-foreground">
+              {ar ? 'آخر بيانات متزامنة' : 'Synced records'}
+              {funds.isSuccess && (
+                <>
+                  {' '}
+                  · {ar ? 'آخر تحقق' : 'Checked'} {new Date(funds.dataUpdatedAt).toLocaleTimeString()}
+                </>
+              )}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={funds.isFetching}
+            onClick={() => {
+              void funds.refetch();
+              void client.invalidateQueries({ queryKey: ['funding-status'] });
+            }}
+            aria-label={ar ? 'تحديث الأرصدة' : 'Refresh balances'}
+          >
+            <RefreshCw className={'h-4 w-4 ' + (funds.isFetching ? 'animate-spin' : '')} />
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={funds.isFetching}
-          onClick={() => {
-            void funds.refetch();
-            void client.invalidateQueries({ queryKey: ['funding-status'] });
-          }}
-          aria-label={ar ? 'تحديث الأرصدة' : 'Refresh balances'}
-        >
-          <RefreshCw className={'h-4 w-4 ' + (funds.isFetching ? 'animate-spin' : '')} />
-        </Button>
       </div>
       {funds.isError ? (
         <p role="alert" className="p-4 text-sm text-destructive">
@@ -79,69 +83,77 @@ export function WatchFunds({
         </p>
       ) : (
         <>
-          <div className="watch-values">
-            {[
-              {
-                to: 'stock',
-                icon: Coins,
-                title: ar ? 'مخزون USDT' : 'USDT stock',
-                value: fmt(funds.data.usdt, 8) + ' USDT',
-              },
-              {
-                to: 'cash',
-                icon: Landmark,
-                title: ar ? 'إجمالي حسابات الريال' : 'QAR accounts',
-                value: fmt(funds.data.qar) + ' QAR',
-              },
-            ].map(({ to, icon: Icon, title, value }) => (
-              <div key={to} className="min-w-0">
-                <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Icon className="h-4 w-4 text-primary" />
-                  {title}
-                </span>
-                <bdi dir="ltr" className="mt-2 block break-words text-2xl font-bold tabular-nums">
-                  {value}
-                </bdi>
-              </div>
-            ))}
+          <div hidden={tab !== 'dashboard'}>
+            <div className="watch-values">
+              {[
+                {
+                  to: 'stock',
+                  icon: Coins,
+                  title: ar ? 'مخزون USDT' : 'USDT stock',
+                  value: fmt(funds.data.usdt, 8) + ' USDT',
+                },
+                {
+                  to: 'cash',
+                  icon: Landmark,
+                  title: ar ? 'إجمالي حسابات الريال' : 'QAR accounts',
+                  value: fmt(funds.data.qar) + ' QAR',
+                },
+              ].map(({ to, icon: Icon, title, value }) => (
+                <div key={to} className="min-w-0">
+                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Icon className="h-4 w-4 text-primary" />
+                    {title}
+                  </span>
+                  <bdi dir="ltr" className="mt-2 block break-words text-2xl font-bold tabular-nums">
+                    {value}
+                  </bdi>
+                </div>
+              ))}
+            </div>
+            <details className="border-t px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">
+                {ar ? 'الحسابات حسب العملة' : 'Accounts by currency'} ({funds.data.accounts.length})
+              </summary>
+              {funds.data.accounts.map((account) => (
+                <div key={account.id} className="mt-2 flex flex-wrap justify-between gap-1 border-t pt-2">
+                  <span>
+                    {account.name} · {labels[account.type] ?? account.type}
+                  </span>
+                  <bdi dir="ltr" className="font-semibold tabular-nums">
+                    {fmt(account.amount, 8)} {account.currency}
+                  </bdi>
+                </div>
+              ))}
+            </details>
           </div>
-          <details className="border-t px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">
-              {ar ? 'الحسابات حسب العملة' : 'Accounts by currency'} ({funds.data.accounts.length})
-            </summary>
-            {funds.data.accounts.map((account) => (
-              <div key={account.id} className="mt-2 flex flex-wrap justify-between gap-1 border-t pt-2">
-                <span>
-                  {account.name} · {labels[account.type] ?? account.type}
-                </span>
-                <bdi dir="ltr" className="font-semibold tabular-nums">
-                  {fmt(account.amount, 8)} {account.currency}
-                </bdi>
-              </div>
-            ))}
-          </details>
           <WatchDeals
-            alertsOnly={tab !== 'trade'}
+            tab={tab}
+            book={book}
             merchantId={merchantId}
             items={items}
             locations={locations}
             balances={funds.data}
             reload={reload}
           />
-          <div hidden={tab !== 'trade'}>
-            <WatchReservations merchantId={merchantId} balances={funds.data} items={items} />
-          </div>
+          {tab === 'dashboard' && (
+            <>
+              <WatchReservations merchantId={merchantId} balances={funds.data} items={items} />
+            </>
+          )}
         </>
       )}
-      <div hidden={tab !== 'ship'}>
-        <WatchShipments
-          merchantId={merchantId}
-          items={items}
-          locations={locations}
-          reload={reload}
-          balances={funds.isSuccess ? funds.data : undefined}
-        />
-      </div>
+      {tab === 'stock' && (
+        <details className="border-t p-4">
+          <summary>{ar ? 'الشحن والنقل' : 'Shipping & transfers'}</summary>
+          <WatchShipments
+            merchantId={merchantId}
+            items={items}
+            locations={locations}
+            reload={reload}
+            balances={funds.isSuccess ? funds.data : undefined}
+          />
+        </details>
+      )}
     </section>
   );
 }
