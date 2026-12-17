@@ -2,6 +2,7 @@ import { useLocation, Link } from 'react-router-dom';
 import {
   BarChart3,
   Box,
+  Watch,
   Database,
   Plus,
   LayoutDashboard,
@@ -50,6 +51,7 @@ export const tradingNav: NavItem[] = [
 
 export const networkNav: NavItem[] = [
   { labelKey: 'theMerchants', fallback: 'The Merchants', icon: Store, path: '/merchants' },
+  { labelKey: 'luxuryWatches', fallback: 'Luxury Watches', icon: Watch, path: '/trading/watches' },
   { labelKey: 'marketplace', fallback: 'OTC Market', icon: Handshake, path: '/marketplace' },
   { labelKey: 'settings', fallback: 'Settings', icon: Settings, path: '/settings' },
 ];
