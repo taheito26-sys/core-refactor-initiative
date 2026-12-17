@@ -1,0 +1,57 @@
+/* ─── Orders header: figures on one line, large icon-over-label tabs, search with a filter button ───
+   Colours are the active theme's variables, so a theme picked in Settings recolours it. */
+.onh { display: flex; flex-direction: column; gap: 14px; }
+.onh * { box-sizing: border-box; }
+.onh button { font-family: inherit; cursor: pointer; }
+.onh svg { flex: none; }
+
+.onh-kpis { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; padding: 4px 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.onh-kpi { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 16px; border-inline-start: 1px solid color-mix(in srgb, var(--line) 80%, transparent); white-space: nowrap; }
+.onh-kpi:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.onh-klabel { color: var(--muted); font-size: 14px; font-weight: 500; }
+.onh-kval { display: inline-flex; align-items: baseline; gap: 5px; color: var(--text); }
+.onh-kval b { font-size: 24px; font-weight: 800; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.onh-kval small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.onh-kdelta { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 700; }
+.onh-kdelta svg { width: 12px; height: 12px; }
+.onh-kdelta.up { color: var(--good); }
+.onh-kdelta.down { color: var(--bad); }
+
+.onh-tabs { display: grid; gap: 12px; }
+.onh-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  min-height: 108px; padding: 14px 8px; border-radius: 16px; text-align: center;
+  border: 1.5px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--card-bg); color: var(--text);
+  font-size: 17px; font-weight: 700; line-height: 1.2; transition: border-color .15s, background .15s, color .15s;
+}
+.onh-tab svg { width: 34px; height: 34px; stroke-width: 1.7; }
+.onh-tab span { overflow-wrap: anywhere; }
+.onh-tab:hover { border-color: color-mix(in srgb, var(--brand) 55%, var(--line)); }
+.onh-tab.on { border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card-bg)); color: var(--brand); }
+
+.onh-search { display: flex; gap: 12px; }
+.onh-search-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--card-bg); color: var(--muted); }
+.onh-search-box:focus-within { border-color: var(--brand); }
+.onh-search-box svg { width: 22px; height: 22px; }
+.onh-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; font-family: inherit; }
+.onh-search-box input::placeholder { color: var(--muted); }
+.onh-search-box button { display: inline-flex; border: 0; background: transparent; color: var(--muted); padding: 4px; }
+.onh-search-box button svg { width: 18px; height: 18px; }
+.onh-filter { position: relative; width: 52px; height: 52px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--card-bg); color: var(--text); }
+.onh-filter svg { width: 22px; height: 22px; }
+.onh-filter.on { border-color: var(--brand); color: var(--brand); }
+.onh-filter i { position: absolute; top: 9px; inset-inline-end: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); }
+
+/* Phone width: figures in two columns, smaller tiles. */
+@media (max-width: 720px) {
+  .onh { gap: 10px; }
+  .onh-kpis { display: grid; grid-template-columns: 1fr 1fr; row-gap: 10px; column-gap: 8px; padding-bottom: 10px; }
+  .onh-kpi { padding: 0; border: 0; flex-wrap: wrap; row-gap: 2px; }
+  .onh-klabel { font-size: 12px; flex-basis: 100%; }
+  .onh-kval b { font-size: 20px; }
+  .onh-tabs { gap: 6px; }
+  .onh-tab { min-height: 84px; gap: 8px; padding: 10px 2px; border-radius: 12px; font-size: 12px; }
+  .onh-tab svg { width: 26px; height: 26px; }
+  .onh-search-box, .onh-filter { height: 46px; }
+  .onh-filter { width: 46px; }
+}

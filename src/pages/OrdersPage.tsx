@@ -40,6 +40,7 @@ import { useCreateAllocations, calculateAllocationEconomics, calculateOperatorPr
 import { calculateOperatorPriorityProfit } from '@/lib/trading/operator-priority';
 import { splitOrder, validateSplitOrder } from '@/lib/trading/split-order';
 import { ExchangeReferenceSearch } from '@/features/exchanges/components/ExchangeReferenceSearch';
+import { OrdersNewHeader } from '@/features/orders/v2/OrdersNewHeader';
 import { P2POrderAlertsToggle } from '@/features/exchanges/components/P2POrderAlertsToggle';
 import { applySplitOffFinancials, getSplitBlockReason } from '@/features/orders/utils/splitOrderFinancials';
 import { SplitOrderPanel, type SplitLegState, type SplitLegHandlers, type SplitPanelOption } from '@/features/orders/components/SplitOrderPanel';
@@ -85,7 +86,7 @@ import {
   ThRoot, type ThStripe, type ThTone,
 } from '@/features/taheito/kit';
 import {
-  BoltMark, OrdersV2Card, OrdersV2Kpis, OrdersV2ListHeader, OrdersV2Months, OrdersV2SearchBar, OrdersV2Sheet, OrdersV2Tabs,
+  BoltMark, OrdersV2Card, OrdersV2ListHeader, OrdersV2Months, OrdersV2Sheet,
   type V2Kpi, type V2MenuItem,
 } from '@/features/orders/v2/OrdersV2';
 import { useOrdersDesign } from '@/features/orders/v2/design';
@@ -521,6 +522,8 @@ export default function OrdersPage() {
   const v2 = isMobile && design === 'v2';
   // The Taheito design draws its own page at every width: hero, main card, stripe cards and a detail sheet.
   const taheito = design === 'taheito';
+  // The "New" design's header (figures, tabs, search) is drawn at every width; only the phone also gets the card list below it.
+  const newHead = design === 'v2';
   const [thOpen, setThOpen] = useState<{ kind: 'trade' | 'deal'; id: string; perspective?: 'incoming' | 'outgoing' } | null>(null);
   const [thShown, setThShown] = useState(40);
   const [v2Oldest, setV2Oldest] = useState(false);
@@ -4225,7 +4228,7 @@ export default function OrdersPage() {
 
   const v2KpiSource = activeTab === 'incoming' ? inKpi : activeTab === 'outgoing' ? outKpi : myKpi;
   const v2Kpis: V2Kpi[] = (() => {
-    if (!(v2 || taheito) || activeTab === 'customers' || activeTab === 'usdt' || activeTab === 'calendar') return [];
+    if (!(newHead || taheito) || activeTab === 'customers' || activeTab === 'usdt' || activeTab === 'calendar') return [];
     const isMy = activeTab === 'my';
     const rows = isMy ? subFilteredMy : [];
     const sparkOf = (pick: (tr: Trade) => number) => bucketSeries(rows.map(tr => ({ ts: tr.ts, value: pick(tr) })));
@@ -4245,7 +4248,7 @@ export default function OrdersPage() {
     ];
     return cards;
   })();
-  const v2Extras = !(v2 || taheito) ? [] : [
+  const v2Extras = !(newHead || taheito) ? [] : [
     ...(activeTab === 'my' && buyerFilter && myKpi.egpTotal != null ? [{ key: 'egp', label: t('ov2TotalEgp'), value: fmtTotal(myKpi.egpTotal) }] : []),
     ...(activeTab !== 'my' && activeTab !== 'customers' && activeTab !== 'usdt' && activeTab !== 'calendar' && v2KpiSource.count > 0 ? [{ key: 'avg', label: t('ov2AvgDeal'), value: stripUnit(fmtC(v2KpiSource.vol / v2KpiSource.count)) }] : []),
   ];
@@ -4625,12 +4628,21 @@ export default function OrdersPage() {
 
       <P2POrderAlertsToggle />
 
-      {taheito ? renderTaheitoPage() : v2 ? (
+      {taheito ? renderTaheitoPage() : newHead ? (
         <>
-          {v2Kpis.length > 0 && <OrdersV2Kpis compact cards={v2Kpis} extras={v2Extras} />}
-          <OrdersV2Tabs
+          <OrdersNewHeader
+            kpis={v2Kpis}
+            extras={v2Extras}
             active={tabGroup}
             onSelect={selectTabGroup}
+            search={activeTab === 'my' ? {
+              value: v2SearchValue,
+              onChange: v => update({ searchQuery: v }),
+              placeholder: t('ov2Search'),
+              onFilter: () => setV2FilterOpen(true),
+              filterActive: v2FiltersActive,
+              filterLabel: t('ov2Filters'),
+            } : undefined}
             tabs={[
               { id: 'my', label: t('ov2AllOrders'), Icon: ListChecks },
               { id: 'deals', label: t('tabMerchantDeals'), Icon: ArrowLeftRightIcon },
@@ -4642,14 +4654,6 @@ export default function OrdersPage() {
           {dealDirectionSwitch}
           {activeTab === 'my' && (
             <>
-              <OrdersV2SearchBar
-                value={v2SearchValue}
-                onChange={v => update({ searchQuery: v })}
-                placeholder={t('ov2Search')}
-                onFilter={() => setV2FilterOpen(true)}
-                filterActive={v2FiltersActive}
-                filterLabel={t('ov2Filters')}
-              />
               <ExchangeReferenceSearch state={state} scope="orders" compact value={v2SearchValue} onValueChange={v => update({ searchQuery: v })} hideInput />
             </>
           )}
@@ -7335,7 +7339,7 @@ export default function OrdersPage() {
       )}
 
       {/* ── Redesigned layout: the filters sheet behind the funnel, and the way back to the classic layout ── */}
-      {v2 && (
+      {newHead && (
         <OrdersV2Sheet open={v2FilterOpen} title={t('ov2Filters')} onClose={() => setV2FilterOpen(false)} doneLabel={t('ov2Done')}>
           <label>{t('buyer')}
             <ModernSelect value={buyerFilter} onChange={e => setBuyerFilter(e.target.value)}>
