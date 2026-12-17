@@ -135,10 +135,16 @@ export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchIt
         </details>
       </section>
       <div className="wd-actions">
-        <Link to="/c/watches/orders?new=sell">
-          <ShoppingBag />
-          {t('Sell watch', 'بيع ساعة')}
-        </Link>
+        {items.some(
+          (w) =>
+            w.status === 'in_stock' &&
+            !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
+        ) && (
+          <Link to="/c/watches/orders?new=sell">
+            <ShoppingBag />
+            {t('Sell watch', 'بيع ساعة')}
+          </Link>
+        )}
         <Link to="/c/watches/stock?new=buy">
           <Boxes />
           {t('Buy stock', 'شراء مخزون')}

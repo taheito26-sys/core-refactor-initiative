@@ -48,7 +48,9 @@ export function WatchDealForm({
   );
   const [party, setParty] = useState('');
   const [buyer, setBuyer] = useState('');
-  const [location, setLocation] = useState(deal?.location_id ?? '');
+  const [location, setLocation] = useState(
+    deal?.location_id ?? (locations.length === 1 ? locations[0].id : ''),
+  );
   const [dest, setDest] = useState('');
   const [price, setPrice] = useState('');
   const [currency, setCurrency] = useState('QAR');
@@ -56,6 +58,9 @@ export function WatchDealForm({
   const [opening, setOpening] = useState('');
   const [delivered, setDelivered] = useState(delivery);
   const [credit, setCredit] = useState('');
+  const [step, setStep] = useState(deal ? 1 : 0);
+  const [label, setLabel] = useState('');
+  const [unpaid, setUnpaid] = useState(false);
   const [legs, setLegs] = useState<Leg[]>([]);
   const total = deal ? Math.round(deal.total_qar * 100) : cents(price, rate);
   const { paid, pending, fees, due, over } = preview(total, legs, deal);
@@ -114,12 +119,50 @@ export function WatchDealForm({
       : buy
         ? t('Buy watch', 'شراء ساعة')
         : t('Sell watch', 'بيع ساعة');
+  const go = (next: number) => {
+    setStep(next);
+    document.getElementById('wf-title')?.scrollIntoView?.({ block: 'start' });
+  };
+  const chooseAccount = (source: string) => {
+    const a = account(source);
+    const leg = newLeg(source);
+    if (!legs.length && !deal && currency === a.currency) leg.amount = price;
+    else if (a.currency === 'QAR' && due > pending) leg.amount = ((due - pending) / 100).toFixed(2);
+    setUnpaid(false);
+    setLegs([...legs, leg]);
+  };
+  const selectPayment = !!legs.length || unpaid;
   return (
     <form
-      className="space-y-4 rounded-xl border bg-muted/30 p-4 text-sm"
+      className="wf-form space-y-4 text-sm"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!canPost) return;
+        if (busy) return;
+        const form = e.currentTarget;
+        for (const input of form.querySelectorAll<HTMLInputElement>('input,select')) {
+          if (!input.closest('[hidden]') && !input.reportValidity()) return;
+        }
+        if (!deal && step === 0) {
+          if (total <= 0 || !party.trim()) return;
+          const fields = new FormData(form);
+          const w = candidates.find((w) => w.id === watchId);
+          setLabel(
+            w
+              ? watchName(w)
+              : ['brand', 'model', 'reference']
+                  .map((k) => fields.get(k))
+                  .filter(Boolean)
+                  .join(' · '),
+          );
+          go(1);
+          return;
+        }
+        if (!deal && step === 1) {
+          if (!invalid && selectPayment) go(2);
+          return;
+        }
+        if (!canPost || (!deal && !selectPayment)) return;
         if (invalid || busy) return;
         const fields = Object.fromEntries(new FormData(e.currentTarget));
         save(
@@ -141,7 +184,7 @@ export function WatchDealForm({
                 price,
                 rate,
                 openingCost: opening || null,
-                credit: credit || null,
+                credit: delivered && due > 0 ? credit || null : null,
                 delivered,
                 deliveryLocation: dest || location,
                 legs,
@@ -149,342 +192,463 @@ export function WatchDealForm({
         );
       }}
     >
-      <h3 className="text-base font-bold">
-        {heading}
-        {deal ? ' · ' + deal.party : ''}
-      </h3>
-      <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
-        {!deal && (
-          <>
-            <label>
-              {t('Watch', 'الساعة')}
-              <select
-                className={control}
-                required={!buy}
-                value={watchId}
-                onChange={(e) => {
-                  setWatch(e.target.value);
-                  setLegs([]);
-                  setOpening('');
-                }}
-              >
-                <option value="">
-                  {buy
-                    ? t('Register new watch', 'تسجيل ساعة جديدة')
-                    : t('Select inventory', 'اختر من المخزون')}
-                </option>
-                {candidates.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {watchName(w)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('Agreement date', 'تاريخ الاتفاق')}
-              <input
-                className={control}
-                name="date"
-                type="date"
-                max={today()}
-                defaultValue={today()}
-                required
-              />
-            </label>
-            {buy && !watchId && (
-              <>
-                <WatchLookup />
-                <label>
-                  {t('Serial number', 'الرقم التسلسلي')}
-                  <input name="serial" className={control} />
-                </label>
-              </>
-            )}
-            {!buy && watchId && !purchase && (
-              <label>
-                {t('Verified opening cost · QAR', 'التكلفة الافتتاحية المؤكدة · QAR')}
-                <input
-                  className={control}
-                  type="number"
-                  min=".01"
-                  step=".01"
-                  required
-                  value={opening}
-                  onChange={(e) => setOpening(e.target.value)}
-                />
-              </label>
-            )}
-            {!buy && (
-              <label>
-                {t('Share receipt with', 'مشاركة الإيصال مع')}
+      <div className="wd-line" id="wf-title">
+        <h3 className="text-base font-bold">
+          {heading}
+          {deal ? ' · ' + deal.party : ''}
+        </h3>
+        <button type="button" disabled={busy} onClick={cancel}>
+          {t('Cancel', 'إلغاء')}
+        </button>
+      </div>
+      {!deal && (
+        <div className="wf-steps">
+          {[t('Watch', 'الساعة'), t('Payment', 'الدفع'), t('Review', 'المراجعة')].map((name, i) => (
+            <span key={name} aria-current={step === i ? 'step' : undefined} data-done={i <= step}>
+              {i + 1} · {name}
+            </span>
+          ))}
+        </div>
+      )}
+      <div hidden={step !== 0}>
+        <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {!deal && (
+            <>
+              <label hidden={buy && !candidates.length}>
+                {t('Watch', 'الساعة')}
                 <select
                   className={control}
-                  value={buyer}
+                  required={!buy}
+                  value={watchId}
                   onChange={(e) => {
-                    setBuyer(e.target.value);
-                    setParty(book.buyers.find((b) => b.id === e.target.value)?.name ?? '');
+                    setWatch(e.target.value);
+                    setUnpaid(false);
+                    setDelivered(false);
+                    setDest('');
+                    setCredit('');
+                    setLegs([]);
+                    setOpening('');
                   }}
                 >
-                  <option value="">{t('Walk-in · private', 'عميل مباشر · خاص')}</option>
-                  {book.buyers.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} · {b.key || b.id.slice(0, 8)}
+                  <option value="">
+                    {buy
+                      ? t('Register new watch', 'تسجيل ساعة جديدة')
+                      : t('Select inventory', 'اختر من المخزون')}
+                  </option>
+                  {candidates.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {watchName(w)}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-            <label>
-              {buy ? t('Supplier', 'المورّد') : t('Buyer', 'المشتري')}
-              <input
-                className={control}
-                required
-                maxLength={180}
-                value={party}
-                onChange={(e) => setParty(e.target.value)}
-                readOnly={!!buyer && !!book.buyers.find((b) => b.id === buyer)?.name}
-              />
-            </label>
-            <label>
-              {t('Deal location', 'موقع الصفقة')}
-              <select
-                className={control}
-                required
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              >
-                {locationOptions}
-              </select>
-            </label>
-            <label>
-              {t('Agreed price', 'السعر المتفق عليه')}
-              <input
-                className={control}
-                type="number"
-                required
-                min={currency === 'USDT' ? 1e-8 : 0.01}
-                step={currency === 'USDT' ? 1e-8 : 0.01}
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </label>
-            <label>
-              {t('Currency', 'العملة')}
-              <select
-                className={control}
-                value={currency}
-                onChange={(e) => {
-                  setCurrency(e.target.value);
-                  setRate(e.target.value === 'QAR' ? '1' : '');
-                }}
-              >
-                {Array.from(
-                  new Set([
-                    'QAR',
-                    'USDT',
-                    'AED',
-                    'HKD',
-                    'USD',
-                    'EUR',
-                    'GBP',
-                    ...funding.accounts.map((a) => a.currency),
-                  ]),
-                ).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            {currency !== 'QAR' && (
               <label>
-                QAR / {currency}
+                {t('Agreement date', 'تاريخ الاتفاق')}
                 <input
                   className={control}
-                  type="number"
-                  min="0.00000001"
-                  step="0.00000001"
-                  value={rate}
+                  name="date"
+                  type="date"
+                  max={today()}
+                  defaultValue={today()}
                   required
-                  onChange={(e) => setRate(e.target.value)}
                 />
               </label>
-            )}
-            {!buy && (
-              <label>
-                {t(
-                  'Authorized credit terms for unpaid delivery',
-                  'شروط الائتمان المعتمدة للتسليم قبل السداد',
-                )}
-                <input
-                  className={control}
-                  value={credit}
-                  required={delivered && due > 0}
-                  onChange={(e) => setCredit(e.target.value)}
-                />
-              </label>
-            )}
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={delivered} onChange={(e) => setDelivered(e.target.checked)} />
-              {buy ? t('Watch received', 'تم الاستلام') : t('Handed over to buyer', 'تم التسليم للمشتري')}
-            </label>
-          </>
-        )}
-        {delivered && (
-          <label>
-            {buy ? t('Received at', 'موقع الاستلام') : t('Handed over at', 'موقع التسليم')}
-            <select
-              className={control}
-              required
-              value={dest || location}
-              onChange={(e) => setDest(e.target.value)}
-            >
-              {locationOptions}
-            </select>
-          </label>
-        )}
-      </fieldset>
-      {!delivery && (
-        <>
-          <h4 className="font-semibold">{t('Payments', 'الدفعات')}</h4>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'Record payments already made. This does not send money. Mark unconfirmed bank transfers as pending.',
-              'سجّل الدفعات الفعلية فقط. لا يتم إرسال الأموال. حدّد التحويلات غير المؤكدة كمعلّقة.',
-            )}
-          </p>
-          {!legs.length && (
-            <p className="text-muted-foreground">
-              {t('No payment entered. The balance stays outstanding.', 'لم تُسجل دفعة. سيبقى المبلغ مستحقاً.')}
-            </p>
-          )}
-          {legs.map((leg, i) => {
-            const a = account(leg.source);
-            const bank = book.bankSources.includes(leg.source);
-            return (
-              <fieldset
-                key={i}
-                disabled={busy}
-                className="grid min-w-0 gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-3"
-              >
+              {buy && !watchId && (
+                <>
+                  <WatchLookup />
+                  <label>
+                    {t('Serial number (optional)', 'الرقم التسلسلي (اختياري)')}
+                    <input name="serial" className={control} />
+                  </label>
+                </>
+              )}
+              {!buy && watchId && !purchase && (
                 <label>
-                  {t('Account', 'الحساب')}
+                  {t('Verified opening cost · QAR', 'التكلفة الافتتاحية المؤكدة · QAR')}
+                  <input
+                    className={control}
+                    type="number"
+                    min=".01"
+                    step=".01"
+                    required
+                    value={opening}
+                    onChange={(e) => setOpening(e.target.value)}
+                  />
+                </label>
+              )}
+              {!buy && (
+                <label>
+                  {t('Share receipt with (optional)', 'مشاركة الإيصال مع (اختياري)')}
                   <select
                     className={control}
-                    disabled={!!leg.hold}
-                    value={leg.source}
-                    onChange={(e) => update(i, { ...newLeg(e.target.value), hold: undefined })}
+                    value={buyer}
+                    onChange={(e) => {
+                      setBuyer(e.target.value);
+                      setParty(book.buyers.find((b) => b.id === e.target.value)?.name ?? '');
+                    }}
                   >
-                    {funding.accounts.map((s) => (
-                      <option key={s.source} value={s.source}>
-                        {s.name} · {s.currency}
+                    <option value="">{t('Walk-in · private', 'عميل مباشر · خاص')}</option>
+                    {book.buyers.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} · {b.key || b.id.slice(0, 8)}
                       </option>
                     ))}
                   </select>
                 </label>
+              )}
+              <label>
+                {buy ? t('Supplier', 'المورّد') : t('Buyer', 'المشتري')}
+                <input
+                  className={control}
+                  required
+                  maxLength={180}
+                  value={party}
+                  onChange={(e) => setParty(e.target.value)}
+                  readOnly={!!buyer && !!book.buyers.find((b) => b.id === buyer)?.name}
+                />
+              </label>
+              <label>
+                {t('Deal location', 'موقع الصفقة')}
+                <select
+                  className={control}
+                  required
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                >
+                  {locationOptions}
+                </select>
+              </label>
+              <label>
+                {t('Agreed price', 'السعر المتفق عليه')}
+                <input
+                  className={control}
+                  type="number"
+                  required
+                  min={currency === 'USDT' ? 1e-8 : 0.01}
+                  step={currency === 'USDT' ? 1e-8 : 0.01}
+                  value={price}
+                  onChange={(e) => {
+                    setPrice(e.target.value);
+                    setLegs([]);
+                    setUnpaid(false);
+                  }}
+                />
+              </label>
+              <label>
+                {t('Currency', 'العملة')}
+                <select
+                  className={control}
+                  value={currency}
+                  onChange={(e) => {
+                    setCurrency(e.target.value);
+                    setLegs([]);
+                    setUnpaid(false);
+                    setRate(e.target.value === 'QAR' ? '1' : '');
+                  }}
+                >
+                  {Array.from(
+                    new Set([
+                      'QAR',
+                      'USDT',
+                      'AED',
+                      'HKD',
+                      'USD',
+                      'EUR',
+                      'GBP',
+                      ...funding.accounts.map((a) => a.currency),
+                    ]),
+                  ).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              {currency !== 'QAR' && (
                 <label>
-                  {t('Amount', 'المبلغ')} · {a.currency}
+                  QAR / {currency}
                   <input
                     className={control}
                     type="number"
+                    min="0.00000001"
+                    step="0.00000001"
+                    value={rate}
                     required
-                    readOnly={!!leg.hold}
-                    min={leg.source === 'stock' ? 1e-8 : 0.01}
-                    step={leg.source === 'stock' ? 1e-8 : 0.01}
-                    value={leg.amount}
-                    onChange={(e) => update(i, { amount: e.target.value })}
+                    onChange={(e) => {
+                      setRate(e.target.value);
+                      setLegs([]);
+                      setUnpaid(false);
+                    }}
                   />
                 </label>
-                {a.currency !== 'QAR' && (
+              )}
+            </>
+          )}
+        </fieldset>
+      </div>
+      <div hidden={!deal && step !== 2} className="wf-delivery">
+        {!deal && (
+          <div className="wf-summary">
+            <strong>{label}</strong>
+            <p>
+              {party} · {locations.find((l) => l.id === location)?.city}
+            </p>
+            <div className="wd-line">
+              <span>{buy ? t('Purchase price', 'سعر الشراء') : t('Sale price', 'سعر البيع')}</span>
+              <bdi dir="ltr">
+                {fmt(Number(price))} {currency}
+              </bdi>
+            </div>
+            {legs.map((leg, i) => (
+              <div className="wd-line" key={i}>
+                <span>
+                  {leg.fee || buy ? t('From', 'من') : t('To', 'إلى')} {account(leg.source).name}{' '}
+                  {leg.pending ? t('(pending)', '(معلق)') : leg.fee ? t('(fee)', '(رسوم)') : ''}
+                </span>
+                <bdi dir="ltr">
+                  {fmt(Number(leg.amount))} {account(leg.source).currency}
+                </bdi>
+              </div>
+            ))}
+            {!legs.length && <p>{t('Unpaid · No balance will change', 'غير مدفوع · لن يتغير الرصيد')}</p>}
+          </div>
+        )}
+        <fieldset disabled={busy} className="grid gap-3">
+          {!deal && (
+            <>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={delivered} onChange={(e) => setDelivered(e.target.checked)} />
+                {buy ? t('Watch received', 'تم الاستلام') : t('Handed over to buyer', 'تم التسليم للمشتري')}
+              </label>
+              {!buy && delivered && due > 0 && (
+                <label>
+                  {t(
+                    'Authorized credit terms for unpaid delivery',
+                    'شروط الائتمان المعتمدة للتسليم قبل السداد',
+                  )}
+                  <input
+                    className={control}
+                    value={credit}
+                    required={delivered && due > 0}
+                    onChange={(e) => setCredit(e.target.value)}
+                  />
+                </label>
+              )}
+              <p>
+                {delivered
+                  ? buy
+                    ? t('This watch will be available to sell.', 'ستكون الساعة جاهزة للبيع.')
+                    : t('This sale will count toward revenue.', 'ستُحتسب المبيعات ضمن الإيرادات.')
+                  : buy
+                    ? t(
+                        'Awaiting receipt. Mark it received in Stock before selling.',
+                        'بانتظار الاستلام. أكّد الاستلام في المخزون قبل البيع.',
+                      )
+                    : t(
+                        'Reserved only. Revenue is recorded at handover.',
+                        'حجز فقط. تُسجّل الإيرادات عند التسليم.',
+                      )}
+              </p>
+            </>
+          )}
+          {delivered && (
+            <label>
+              {buy ? t('Received at', 'موقع الاستلام') : t('Handed over at', 'موقع التسليم')}
+              <select
+                className={control}
+                required
+                value={dest || location}
+                onChange={(e) => setDest(e.target.value)}
+              >
+                {locationOptions}
+              </select>
+            </label>
+          )}
+        </fieldset>
+      </div>
+      <div hidden={!deal && step !== 1} className="space-y-3">
+        {!delivery && (
+          <>
+            <h4>
+              {!legs.length
+                ? buy
+                  ? t('How did you pay?', 'كيف دفعت؟')
+                  : t('How did the buyer pay?', 'كيف دفع المشتري؟')
+                : t('Payments', 'الدفعات')}
+            </h4>
+            <p>
+              {t('Record only actual payments. No money is sent.', 'سجّل الدفعات الفعلية فقط. لن تُرسل أموال.')}
+            </p>
+            {!legs.length && (
+              <div className="wf-methods">
+                {funding.accounts.map((a) => (
+                  <button
+                    type="button"
+                    key={a.source}
+                    disabled={busy}
+                    onClick={() => chooseAccount(a.source)}
+                  >
+                    <span>
+                      <strong>
+                        {a.source === 'stock'
+                          ? 'USDT'
+                          : book.bankSources.includes(a.source)
+                            ? t('Bank transfer', 'تحويل بنكي')
+                            : t('Cash', 'نقداً')}
+                      </strong>
+                      <small>{a.source === 'stock' ? t('Merchant balance', 'رصيد التاجر') : a.name}</small>
+                    </span>
+                    <bdi dir="ltr">
+                      <small>{t('Available', 'المتاح')}</small>
+                      {fmt(a.balance - a.held)} {a.currency}
+                    </bdi>
+                  </button>
+                ))}
+                {!deal && (
+                  <button type="button" aria-pressed={unpaid} onClick={() => setUnpaid(!unpaid)}>
+                    {t('Not paid yet', 'لم يتم الدفع بعد')} {unpaid ? '✓' : ''}
+                  </button>
+                )}
+              </div>
+            )}
+            {legs.map((leg, i) => {
+              const a = account(leg.source);
+              const bank = book.bankSources.includes(leg.source);
+              return (
+                <fieldset
+                  key={i}
+                  disabled={busy}
+                  className="grid min-w-0 gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-3"
+                >
                   <label>
-                    QAR / {a.currency}
+                    {t('Account', 'الحساب')}
+                    <select
+                      className={control}
+                      disabled={!!leg.hold}
+                      value={leg.source}
+                      onChange={(e) => update(i, { ...newLeg(e.target.value), hold: undefined })}
+                    >
+                      {funding.accounts.map((s) => (
+                        <option key={s.source} value={s.source}>
+                          {s.name} · {s.currency}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t('Amount', 'المبلغ')} · {a.currency}
                     <input
                       className={control}
                       type="number"
-                      min="0.00000001"
-                      step="0.00000001"
                       required
-                      value={leg.rate}
-                      onChange={(e) => update(i, { rate: e.target.value })}
+                      readOnly={!!leg.hold}
+                      min={leg.source === 'stock' ? 1e-8 : 0.01}
+                      step={leg.source === 'stock' ? 1e-8 : 0.01}
+                      value={leg.amount}
+                      onChange={(e) => update(i, { amount: e.target.value })}
                     />
                   </label>
-                )}
-                <label>
-                  {bank ? t('Bank reference', 'مرجع التحويل') : t('Payment reference', 'مرجع الدفعة')}
-                  <input
-                    className={control}
-                    required={bank}
-                    value={leg.reference}
-                    onChange={(e) => update(i, { reference: e.target.value })}
-                  />
-                </label>
-                {bank && !leg.fee && !leg.hold && (
-                  <label className="flex items-center gap-2">
+                  {a.currency !== 'QAR' && (
+                    <label>
+                      QAR / {a.currency}
+                      <input
+                        className={control}
+                        type="number"
+                        min="0.00000001"
+                        step="0.00000001"
+                        required
+                        value={leg.rate}
+                        onChange={(e) => update(i, { rate: e.target.value })}
+                      />
+                    </label>
+                  )}
+                  <label>
+                    {bank ? t('Bank reference', 'مرجع التحويل') : t('Payment reference', 'مرجع الدفعة')}
                     <input
-                      type="checkbox"
-                      checked={leg.pending}
-                      onChange={(e) => update(i, { pending: e.target.checked })}
+                      className={control}
+                      required={bank}
+                      value={leg.reference}
+                      onChange={(e) => update(i, { reference: e.target.value })}
                     />
-                    {t('Awaiting bank clearance', 'بانتظار تأكيد البنك')}
                   </label>
-                )}
-                {!deal && !leg.pending && (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={leg.fee}
-                      onChange={(e) => update(i, { fee: e.target.checked })}
-                    />
-                    {t('Direct fee paid out', 'رسوم مباشرة مدفوعة')}
-                  </label>
-                )}
-                <div className="flex items-center justify-between">
-                  {qar(cents(leg.amount, leg.rate) / 100)}
-                  {leg.hold && t(' · Held', ' · محجوز')}
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    aria-label={t('Remove payment', 'حذف الدفعة')}
-                    onClick={() => setLegs(legs.filter((_, n) => i !== n))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </fieldset>
-            );
-          })}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              type="button"
-              disabled={busy || legs.length >= 24}
-              onClick={() => setLegs([...legs, newLeg('stock')])}
-            >
-              <Plus className="me-1 h-4 w-4" />
-              {t('Add payment', 'إضافة دفعة')}
-            </Button>
-            {buy &&
-              funding.holds
-                .filter((h) => h.watchId === watchId && !legs.some((l) => l.hold === h.id))
-                .map((h) => (
-                  <Button
-                    variant="outline"
-                    type="button"
-                    key={h.id}
-                    disabled={busy}
-                    onClick={() =>
-                      setLegs([...legs, { ...newLeg(h.source), hold: h.id, amount: String(h.amount) }])
-                    }
-                  >
-                    {t('Use hold', 'استخدام الحجز')} · {fmt(h.amount)} {account(h.source).currency}
-                  </Button>
-                ))}
-          </div>
-        </>
-      )}
-      <div aria-live="polite" className="space-y-1 rounded-lg bg-background p-3 tabular-nums">
+                  {bank && !leg.fee && !leg.hold && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={leg.pending}
+                        onChange={(e) => update(i, { pending: e.target.checked })}
+                      />
+                      {t('Awaiting bank clearance', 'بانتظار تأكيد البنك')}
+                    </label>
+                  )}
+                  {!deal && !leg.pending && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={leg.fee}
+                        onChange={(e) => update(i, { fee: e.target.checked })}
+                      />
+                      {t('Direct fee paid out', 'رسوم مباشرة مدفوعة')}
+                    </label>
+                  )}
+                  <div className="flex items-center justify-between">
+                    {qar(cents(leg.amount, leg.rate) / 100)}
+                    {leg.hold && t(' · Held', ' · محجوز')}
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t('Remove payment', 'حذف الدفعة')}
+                      onClick={() => setLegs(legs.filter((_, n) => i !== n))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </fieldset>
+              );
+            })}
+            <div className="flex flex-wrap gap-2">
+              {legs.length > 0 && (
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={busy || legs.length >= 24}
+                  onClick={() => chooseAccount('stock')}
+                >
+                  <Plus className="me-1 h-4 w-4" />
+                  {t('Add payment', 'إضافة دفعة')}
+                </Button>
+              )}
+              {buy &&
+                funding.holds
+                  .filter((h) => h.watchId === watchId && !legs.some((l) => l.hold === h.id))
+                  .map((h) => (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      key={h.id}
+                      disabled={busy}
+                      onClick={() =>
+                        setLegs([...legs, { ...newLeg(h.source), hold: h.id, amount: String(h.amount) }])
+                      }
+                    >
+                      {t('Use hold', 'استخدام الحجز')} · {fmt(h.amount)} {account(h.source).currency}
+                    </Button>
+                  ))}
+            </div>
+          </>
+        )}
+      </div>
+      <div
+        hidden={!deal && step === 0}
+        aria-live="polite"
+        className="space-y-1 rounded-lg bg-background p-3 tabular-nums"
+      >
         <p>
-          {t('Price', 'السعر')} {qar(total / 100)} · {t('Paid', 'المدفوع')} {qar(paid / 100)} ·{' '}
-          {t('Pending', 'معلّق')} {qar(pending / 100)}
+          {t('Price', 'السعر')} {qar(total / 100)} · {t('Paid', 'المدفوع')} {qar(paid / 100)}{' '}
+          {pending > 0 && (
+            <>
+              {t('Pending', 'معلّق')} {qar(pending / 100)}
+            </>
+          )}
         </p>
         <p className="font-bold">
           {buy ? t('Payable', 'مستحق للمورّد') : t('Receivable', 'مستحق من المشتري')} {qar(due / 100)}
@@ -507,10 +671,41 @@ export function WatchDealForm({
         ))}
         {over && <p role="alert">{t('Payments exceed the agreed price.', 'الدفعات تتجاوز السعر.')}</p>}
       </div>
+      {balancePreview.some((a) => a.after < -1e-9) && (
+        <p role="alert">
+          {t(
+            'Not enough available funds. Check the amount or change accounts.',
+            'الرصيد غير كافٍ. راجع المبلغ أو غيّر الحساب.',
+          )}
+        </p>
+      )}
       <div className="flex gap-2">
-        <Button disabled={!canPost || busy || invalid}>{t('Confirm', 'تأكيد')}</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={cancel}>
-          {t('Cancel', 'إلغاء')}
+        {!deal && step > 0 && (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => go(step - 1)}>
+            {t('Back', 'رجوع')}
+          </Button>
+        )}
+        <Button
+          className="flex-1"
+          type="submit"
+          disabled={
+            busy ||
+            (!deal && step === 0
+              ? false
+              : !deal && step === 1
+                ? !selectPayment || invalid
+                : !canPost || invalid)
+          }
+        >
+          {deal
+            ? t('Confirm', 'تأكيد')
+            : step === 0
+              ? t('Continue to payment', 'متابعة إلى الدفع')
+              : step === 1
+                ? t('Review', 'مراجعة')
+                : buy
+                  ? t('Save purchase', 'حفظ الشراء')
+                  : t('Save sale', 'حفظ البيع')}
         </Button>
       </div>
     </form>

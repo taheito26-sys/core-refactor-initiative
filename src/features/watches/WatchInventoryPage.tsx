@@ -486,10 +486,12 @@ function DealerInventory({
     if (!locationForm.name.trim() || !locationForm.city.trim()) return;
     setSaving(true);
     try {
+      const first = !locations.length;
       await createWatchLocation(locationForm);
       setLocationForm({ name: '', city: '', country: '', locationType: 'store' });
       toast({ title: tr('Location added'), description: tr('It is now available for watch custody.') });
       await load();
+      if (first && tab === 'stock') navigate('/c/watches/stock?new=buy', { replace: true });
     } catch (cause) {
       toast({
         title: tr('Could not add location'),
@@ -559,6 +561,90 @@ function DealerInventory({
     }
   };
 
+  const locationPanel = (
+    <details
+      key={locations.length ? 'more' : 'first'}
+      open={!locations.length}
+      id="watch-locations"
+      className="ch-card watch-panel"
+    >
+      <summary>
+        <MapPin size={18} />
+        {locations.length
+          ? tr('Custody locations')
+          : ar
+            ? 'أين تحتفظ بالساعات؟'
+            : 'Where do you keep your watches?'}
+        <Plus size={17} />
+      </summary>
+      <div>
+        <form onSubmit={submitLocation} className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="location-name">{ar ? 'اسم الموقع' : 'Location name'}</Label>
+            <Input
+              id="location-name"
+              value={locationForm.name}
+              onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
+              placeholder={tr('Dubai showroom')}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="location-city">{tr('City')}</Label>
+            <Input
+              id="location-city"
+              value={locationForm.city}
+              onChange={(e) => setLocationForm({ ...locationForm, city: e.target.value })}
+              placeholder={tr('Dubai')}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="location-country">{ar ? 'البلد (اختياري)' : 'Country (optional)'}</Label>
+            <Input
+              id="location-country"
+              value={locationForm.country}
+              onChange={(e) => setLocationForm({ ...locationForm, country: e.target.value })}
+              placeholder={tr('UAE')}
+            />
+          </div>
+          <div>
+            <Label>{tr('Type')}</Label>
+            <Select
+              value={locationForm.locationType}
+              onValueChange={(locationType) => setLocationForm({ ...locationForm, locationType })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {['store', 'vault', 'supplier', 'courier', 'customer', 'other'].map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {tr(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" disabled={saving}>
+            <Plus className="mr-2 h-4 w-4" />
+            {tr('Add location')}
+          </Button>
+        </form>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          {locations.map((location) => (
+            <div key={location.id} className="rounded-lg border bg-background p-3">
+              <div className="font-semibold">{location.name}</div>
+              <div className="text-xs text-muted-foreground">
+                {location.city}
+                {location.country ? `, ${location.country}` : ''} · {tr(location.location_type)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </details>
+  );
   return (
     <WatchPortal
       controls={controls}
@@ -602,6 +688,7 @@ function DealerInventory({
           <p role="status">{ar ? 'تحميل…' : 'Loading…'}</p>
         ))
       )}
+      {stockOnly && !locations.length && !loading && !error && locationPanel}
       <WatchFunds
         key={route.pathname + route.search}
         tab={tab}
@@ -611,7 +698,7 @@ function DealerInventory({
         locations={locations}
         reload={load}
       />
-      <div hidden={tab !== 'stock'} className="space-y-3">
+      <div hidden={tab !== 'stock'} className="wf-inventory space-y-3">
         {!loading && !error && (
           <section className="ch-card watch-panel">
             <input
@@ -976,79 +1063,7 @@ function DealerInventory({
             </div>
           </details>
 
-          <details id="watch-locations" className="ch-card watch-panel">
-            <summary>
-              <MapPin size={18} />
-              {tr('Custody locations')}
-              <Plus size={17} />
-            </summary>
-            <div>
-              <form onSubmit={submitLocation} className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="location-name">{tr('Name')}</Label>
-                  <Input
-                    id="location-name"
-                    value={locationForm.name}
-                    onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
-                    placeholder={tr('Dubai showroom')}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="location-city">{tr('City')}</Label>
-                  <Input
-                    id="location-city"
-                    value={locationForm.city}
-                    onChange={(e) => setLocationForm({ ...locationForm, city: e.target.value })}
-                    placeholder={tr('Dubai')}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="location-country">{tr('Country')}</Label>
-                  <Input
-                    id="location-country"
-                    value={locationForm.country}
-                    onChange={(e) => setLocationForm({ ...locationForm, country: e.target.value })}
-                    placeholder={tr('UAE')}
-                  />
-                </div>
-                <div>
-                  <Label>{tr('Type')}</Label>
-                  <Select
-                    value={locationForm.locationType}
-                    onValueChange={(locationType) => setLocationForm({ ...locationForm, locationType })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {['store', 'vault', 'supplier', 'courier', 'customer', 'other'].map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {tr(value)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button type="submit" disabled={saving}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  {tr('Add location')}
-                </Button>
-              </form>
-              <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                {locations.map((location) => (
-                  <div key={location.id} className="rounded-lg border bg-background p-3">
-                    <div className="font-semibold">{location.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {location.city}
-                      {location.country ? `, ${location.country}` : ''} · {tr(location.location_type)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </details>
+          {locations.length > 0 && locationPanel}
         </div>
       </div>
     </WatchPortal>

@@ -75,11 +75,14 @@ describe('watch purchase and sale', () => {
     fill(/^Supplier/, 'Supplier');
     fill(/^Deal location/, 'a');
     fill(/^Agreed price/, '36.50');
-    fireEvent.click(screen.getByText('Add payment'));
+    fireEvent.click(screen.getByText('Continue to payment'));
+    fireEvent.click(screen.getByRole('button', { name: /USDT/ }));
     fill(/^Amount/, '10');
     fill(/^QAR \/ USDT/, '3.65');
     expect(screen.getByText('Payable 0.00 QAR')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save purchase' }));
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'buy',
@@ -89,6 +92,50 @@ describe('watch purchase and sale', () => {
         brand: 'Brand',
         legs: [expect.objectContaining({ source: 'stock', amount: '10', rate: '3.65' })],
       }),
+    );
+  });
+
+  it('requires a payment decision and keeps an unpaid order reserved through review and back', () => {
+    const save = vi.fn();
+    render(
+      <WatchDealForm
+        editor={{ action: 'sell', item: 'w' }}
+        items={[
+          {
+            id: 'w',
+            brand: 'Omega',
+            model: 'Speedmaster',
+            status: 'in_stock',
+          } as import('./watch-inventory').WatchItem,
+        ]}
+        funding={{ pilot: true, revision: 1, holds: [], openedAt: 'today', accounts: [] }}
+        book={{
+          buyers: [],
+          bankSources: [],
+          deals: [{ side: 'buy', watch_id: 'w', total_qar: 100, fee_qar: 5 } as Deal],
+        }}
+        locations={[
+          { id: 'a', name: 'Vault', city: 'Dubai', country: null, location_type: 'vault', active: true },
+        ]}
+        busy={false}
+        save={save}
+        cancel={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/^Buyer/), { target: { value: 'Customer' } });
+    fireEvent.change(screen.getByLabelText(/^Agreed price/), { target: { value: '130' } });
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    click('Continue to payment');
+    expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
+    click('Not paid yet');
+    click('Review');
+    click('Back');
+    click('Review');
+    expect(screen.getByText(/Reserved only/)).toBeVisible();
+    expect(save).not.toHaveBeenCalled();
+    click('Save sale');
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'sell', watchId: 'w', legs: [], delivered: false, price: '130' }),
     );
   });
 });

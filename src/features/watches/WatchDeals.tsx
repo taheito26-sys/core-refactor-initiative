@@ -36,7 +36,7 @@ export function WatchDeals({
   const orders = tab === 'orders';
   const action = orders ? 'sell' : 'buy';
   const funding = useFundingStatus(merchantId);
-  const [editor, setEditor] = useState<Editor | ExchangeEditor | null>(() =>
+  const [requested, setEditor] = useState<Editor | ExchangeEditor | null>(() =>
     params.get('new') === action ? { action, item: params.get('item') ?? '' } : null,
   );
   const [busy, setBusy] = useState(false);
@@ -48,6 +48,16 @@ export function WatchDeals({
   const status = funding.data;
   if (!book) return null;
   const { deals } = book;
+  const sellable = items.some(
+    (w) =>
+      w.status === 'in_stock' &&
+      !deals.some((d) => d.watch_id === w.id && d.side === 'sell' && !d.reversed_at),
+  );
+  const editor =
+    requested &&
+    ((requested.action === 'sell' && !sellable) || (requested.action === 'buy' && !locations.length))
+      ? null
+      : requested;
   const visible = deals.filter((d) => d.side === action);
   const enabled =
     !!status &&
@@ -109,64 +119,52 @@ export function WatchDeals({
           reload={reload}
         />
       )}
-      <div hidden={tab === 'dashboard'} className="space-y-4 p-4">
-        <div className="wd-line">
-          <h2>
-            {orders ? t('Orders', 'الطلبات') : t('Purchases', 'المشتريات')} · {visible.length}
-          </h2>
-          <div>
-            {orders ? t('Receivable', 'مدينون') : t('Payable', 'دائنون')}{' '}
-            <bdi dir="ltr">{qar(orders ? totals.receivable : totals.payable)}</bdi>
-          </div>
-        </div>
+      <div hidden={tab === 'dashboard'} className={editor ? 'wf-edit space-y-4 p-4' : 'space-y-4 p-4'}>
         {!editor && (
-          <div className="flex gap-2">
-            <Button className="flex-1" disabled={busy} onClick={() => begin({ action })}>
-              {orders ? t('Sell watch', 'بيع ساعة') : t('Buy watch', 'شراء ساعة')}
-            </Button>
-            {!orders && (
-              <Button variant="outline" disabled={busy} onClick={() => begin({ action: 'swap' })}>
-                {t('Swap watches', 'مبادلة الساعات')}
-              </Button>
+          <>
+            <div className="wd-line">
+              <h2>
+                {orders ? t('Sales', 'المبيعات') : t('Purchases', 'المشتريات')} · {visible.length}
+              </h2>
+              <span>
+                {orders ? t('To collect', 'للتحصيل') : t('To pay', 'للدفع')}{' '}
+                <bdi dir="ltr">{qar(orders ? totals.receivable : totals.payable)}</bdi>
+              </span>
+            </div>
+            {orders && !sellable ? (
+              <div className="wf-open">
+                <p>
+                  {t('Receive a watch into stock before selling it.', 'استلم ساعة في المخزون قبل بيعها.')}
+                </p>
+                <Link className="wf-primary" to="/c/watches/stock">
+                  {t('Go to stock', 'عرض المخزون')}
+                </Link>
+              </div>
+            ) : (
+              locations.length > 0 && (
+                <div className="flex gap-2">
+                  <Button className="flex-1" disabled={busy} onClick={() => begin({ action })}>
+                    {orders ? t('Sell watch', 'بيع ساعة') : t('Buy watch', 'شراء ساعة')}
+                  </Button>
+                  {!orders && sellable && (
+                    <Button variant="outline" disabled={busy} onClick={() => begin({ action: 'swap' })}>
+                      {t('Swap watches', 'مبادلة الساعات')}
+                    </Button>
+                  )}
+                </div>
+              )
             )}
-          </div>
-        )}
-        {orders &&
-          !items.some(
-            (w) =>
-              w.status === 'in_stock' &&
-              !deals.some((d) => d.watch_id === w.id && d.side === 'sell' && !d.reversed_at),
-          ) && (
-            <Link className="block underline" to="/c/watches/stock">
-              {t('Add a watch in Stock to make a sale', 'أضف ساعة في المخزون لإجراء عملية بيع')}
-            </Link>
-          )}
-        {!orders && !locations.length && (
-          <button
-            className="underline"
-            onClick={() => {
-              const el = document.getElementById('watch-locations') as HTMLDetailsElement | null;
-              if (el) {
-                el.open = true;
-                el.scrollIntoView?.();
-              }
-            }}
-          >
-            {t('Add your first stock location', 'أضف أول موقع للمخزون')}
-          </button>
+          </>
         )}
         {!enabled && !funding.isLoading && (
-          <p className="rounded-lg bg-muted p-3 text-xs">
-            {status && !status.pilot
-              ? t(
-                  'Preview only. Financial posting is disabled for this merchant.',
-                  'للمعاينة فقط. التسجيل المالي غير مفعّل لهذا التاجر.',
-                )
-              : t(
-                  'Preview only. Check shared balances on the dashboard before posting.',
-                  'للمعاينة فقط. تحقق من الأرصدة المشتركة في الرئيسية قبل التسجيل.',
-                )}
-          </p>
+          <div className="wf-notice">
+            {status?.pilot && status.revision === null
+              ? t('Confirm your balances before saving a transaction.', 'أكد أرصدتك قبل حفظ العملية.')
+              : status && !status.pilot
+                ? t('Watch payments are disabled for this merchant.', 'دفع الساعات غير مفعّل لهذا التاجر.')
+                : t('Review your shared balances before saving.', 'راجع الأرصدة المشتركة قبل الحفظ.')}{' '}
+            <Link to="/c/watches">{t('Review balances', 'مراجعة الأرصدة')}</Link>
+          </div>
         )}
         {error && (
           <p className="text-destructive" role="alert">
@@ -199,207 +197,211 @@ export function WatchDeals({
               cancel={() => begin(null)}
             />
           ))}
-        {visible.length > 0 && (
-          <input
-            className="w-full rounded-lg border bg-background p-2"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t(
-              'Search watches, parties, cities or dates',
-              'البحث بالساعة أو الطرف أو المدينة أو التاريخ',
+        {!editor && (
+          <>
+            {visible.length > 0 && (
+              <input
+                className="w-full rounded-lg border bg-background p-2"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t(
+                  'Search watches, parties, cities or dates',
+                  'البحث بالساعة أو الطرف أو المدينة أو التاريخ',
+                )}
+              />
             )}
-          />
-        )}
-        {!visible.length && !editor && (
-          <p>
-            {orders
-              ? t('No orders yet.', 'لا توجد طلبات بعد.')
-              : t('No purchases yet.', 'لا توجد مشتريات بعد.')}
-          </p>
-        )}
-        {visible.slice(0, orders || showAll || search ? undefined : 2).map((d) => {
-          const watch = items.find((i) => i.id === d.watch_id);
-          const title = watch ? watchName(watch) : d.watch_id;
-          const city = locations.find((l) => l.id === d.location_id)?.city;
-          const pair = d.exchange_id
-            ? deals.find((x) => x.exchange_id === d.exchange_id && x.id !== d.id)
-            : null;
-          if (
-            ![title, d.watch_id, d.party, city, d.deal_date, d.id, d.exchange_id]
-              .join(' ')
-              .toLowerCase()
-              .includes(search.trim().toLowerCase())
-          )
-            return null;
-          const buy = d.side === 'buy';
-          const due = d.total_qar - d.paid_qar;
-          const pendingTotal = d.payments
-            .filter((p) => p.status === 'pending')
-            .reduce((sum, p) => sum + p.value_qar, 0);
-          const shipping = !buy && watch?.status === 'in_transit';
-          const blocked = busy || !!editor || !enabled || !!d.reversed_at;
-          return (
-            <article key={d.id} className="wd-deal space-y-2 rounded-xl border p-3">
-              <div className="flex flex-wrap justify-between gap-2">
-                <b>
-                  {buy ? t('Purchase', 'شراء') : t('Sale', 'بيع')} · {title}
-                </b>
-                <bdi>
-                  {fmt(d.price)} {d.currency}
-                </bdi>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {d.party} · {city} · {d.deal_date} · {d.id.slice(0, 8)}
-              </p>
-              {d.exchange_id && (
-                <Link
-                  to={'/c/watches/' + (buy ? 'orders' : 'stock') + '?q=' + d.exchange_id}
-                  className="text-start font-medium text-primary underline"
-                >
-                  {d.exchange_mode === 'swap' ? t('Swap', 'مبادلة') : t('Linked trade', 'صفقة مرتبطة')} #
-                  {d.exchange_id.slice(0, 8)} · {pair && items.find((i) => i.id === pair.watch_id)?.model}
-                  {!!d.trade_in_qar && ' · ' + t('Trade-in', 'قيمة المبادلة') + ' ' + qar(d.trade_in_qar)}
-                </Link>
-              )}
-              {d.failed_at && (
-                <p className="text-amber-700">
-                  {d.delivered_at
-                    ? t('Previous failed handover', 'تعذر تسليم سابق')
-                    : t('Handover failed', 'تعذر التسليم')}{' '}
-                  · {d.failure_reason}
-                </p>
-              )}
-              {d.reversed_at ? (
-                <p>
-                  {t('Reversed', 'معكوسة')} · {new Date(d.reversed_at).toLocaleDateString()} ·{' '}
-                  {d.reversal_reason}
-                </p>
-              ) : (
-                <div>
-                  {d.delivered_at
-                    ? buy
-                      ? t('Received', 'مستلمة')
-                      : t('Delivered', 'تم التسليم')
-                    : buy
-                      ? t('Awaiting receipt', 'بانتظار الاستلام')
-                      : t('Reserved for buyer', 'محجوزة للمشتري')}{' '}
-                  · {t('Paid', 'المدفوع')} {qar(d.paid_qar)} · {t('Due', 'المتبقي')} {qar(due)}
-                </div>
-              )}
+            {!visible.length && (!orders || sellable) && locations.length > 0 && (
               <p>
-                {buy
-                  ? t('Total cost', 'إجمالي التكلفة') + ' ' + qar(d.total_qar + d.fee_qar)
-                  : d.profit_qar != null
-                    ? t('Realized profit', 'الربح المحقق') + ' ' + qar(d.profit_qar)
-                    : ''}
+                {orders
+                  ? t('No orders yet.', 'لا توجد طلبات بعد.')
+                  : t('No purchases yet.', 'لا توجد مشتريات بعد.')}
               </p>
-              {d.reversed_at && d.fee_qar > 0 && (
-                <p>
-                  {t('Non-refundable fees', 'الرسوم غير المستردة')} · {qar(d.fee_qar)}
-                </p>
-              )}
-              {d.credit_terms && (
-                <p>
-                  {t('Credit terms', 'شروط الائتمان')} · {d.credit_terms}
-                </p>
-              )}
-              {d.payments.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs"
-                >
-                  <span>
-                    {p.is_fee ? t('Fee · ', 'رسوم · ') : ''}
-                    {formFunding.accounts.find((a) => a.source === p.source)?.name} · {fmt(p.amount)}{' '}
-                    {p.currency} · {qar(p.value_qar)} · {p.reference}{' '}
-                    {p.status === 'pending'
-                      ? t('Pending', 'معلق')
-                      : p.status === 'cleared'
-                        ? t('Cleared', 'مؤكد')
-                        : t('Cancelled', 'ملغى')}
-                  </span>
-                  {d.reversed_at && p.status === 'cleared' && !p.is_fee && (
-                    <span>{t('Refunded', 'مستردة')}</span>
+            )}
+            {visible.slice(0, orders || showAll || search ? undefined : 2).map((d) => {
+              const watch = items.find((i) => i.id === d.watch_id);
+              const title = watch ? watchName(watch) : d.watch_id;
+              const city = locations.find((l) => l.id === d.location_id)?.city;
+              const pair = d.exchange_id
+                ? deals.find((x) => x.exchange_id === d.exchange_id && x.id !== d.id)
+                : null;
+              if (
+                ![title, d.watch_id, d.party, city, d.deal_date, d.id, d.exchange_id]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase())
+              )
+                return null;
+              const buy = d.side === 'buy';
+              const due = d.total_qar - d.paid_qar;
+              const pendingTotal = d.payments
+                .filter((p) => p.status === 'pending')
+                .reduce((sum, p) => sum + p.value_qar, 0);
+              const shipping = !buy && watch?.status === 'in_transit';
+              const blocked = busy || !!editor || !enabled || !!d.reversed_at;
+              return (
+                <article key={d.id} className="wd-deal space-y-2 rounded-xl border p-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <b>
+                      {buy ? t('Purchase', 'شراء') : t('Sale', 'بيع')} · {title}
+                    </b>
+                    <bdi>
+                      {fmt(d.price)} {d.currency}
+                    </bdi>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {d.party} · {city} · {d.deal_date} · {d.id.slice(0, 8)}
+                  </p>
+                  {d.exchange_id && (
+                    <Link
+                      to={'/c/watches/' + (buy ? 'orders' : 'stock') + '?q=' + d.exchange_id}
+                      className="text-start font-medium text-primary underline"
+                    >
+                      {d.exchange_mode === 'swap' ? t('Swap', 'مبادلة') : t('Linked trade', 'صفقة مرتبطة')} #
+                      {d.exchange_id.slice(0, 8)} · {pair && items.find((i) => i.id === pair.watch_id)?.model}
+                      {!!d.trade_in_qar && ' · ' + t('Trade-in', 'قيمة المبادلة') + ' ' + qar(d.trade_in_qar)}
+                    </Link>
                   )}
-                  {p.status === 'pending' && (
-                    <div className="flex gap-2">
-                      {['clear', 'cancel'].map((action) => (
+                  {d.failed_at && (
+                    <p className="text-amber-700">
+                      {d.delivered_at
+                        ? t('Previous failed handover', 'تعذر تسليم سابق')
+                        : t('Handover failed', 'تعذر التسليم')}{' '}
+                      · {d.failure_reason}
+                    </p>
+                  )}
+                  {d.reversed_at ? (
+                    <p>
+                      {t('Reversed', 'معكوسة')} · {new Date(d.reversed_at).toLocaleDateString()} ·{' '}
+                      {d.reversal_reason}
+                    </p>
+                  ) : (
+                    <div>
+                      {d.delivered_at
+                        ? buy
+                          ? t('Received', 'مستلمة')
+                          : t('Delivered', 'تم التسليم')
+                        : buy
+                          ? t('Awaiting receipt', 'بانتظار الاستلام')
+                          : t('Reserved for buyer', 'محجوزة للمشتري')}{' '}
+                      · {t('Paid', 'المدفوع')} {qar(d.paid_qar)} · {t('Due', 'المتبقي')} {qar(due)}
+                    </div>
+                  )}
+                  <p>
+                    {buy
+                      ? t('Total cost', 'إجمالي التكلفة') + ' ' + qar(d.total_qar + d.fee_qar)
+                      : d.profit_qar != null
+                        ? t('Realized profit', 'الربح المحقق') + ' ' + qar(d.profit_qar)
+                        : ''}
+                  </p>
+                  {d.reversed_at && d.fee_qar > 0 && (
+                    <p>
+                      {t('Non-refundable fees', 'الرسوم غير المستردة')} · {qar(d.fee_qar)}
+                    </p>
+                  )}
+                  {d.credit_terms && (
+                    <p>
+                      {t('Credit terms', 'شروط الائتمان')} · {d.credit_terms}
+                    </p>
+                  )}
+                  {d.payments.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs"
+                    >
+                      <span>
+                        {p.is_fee ? t('Fee · ', 'رسوم · ') : ''}
+                        {formFunding.accounts.find((a) => a.source === p.source)?.name} · {fmt(p.amount)}{' '}
+                        {p.currency} · {qar(p.value_qar)} · {p.reference}{' '}
+                        {p.status === 'pending'
+                          ? t('Pending', 'معلق')
+                          : p.status === 'cleared'
+                            ? t('Cleared', 'مؤكد')
+                            : t('Cancelled', 'ملغى')}
+                      </span>
+                      {d.reversed_at && p.status === 'cleared' && !p.is_fee && (
+                        <span>{t('Refunded', 'مستردة')}</span>
+                      )}
+                      {p.status === 'pending' && (
+                        <div className="flex gap-2">
+                          {['clear', 'cancel'].map((action) => (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              key={action}
+                              disabled={blocked}
+                              onClick={() =>
+                                void save({ action, dealId: d.id, version: d.version, payment: p.id })
+                              }
+                            >
+                              {action === 'clear'
+                                ? t('Confirm cleared', 'تأكيد التحويل')
+                                : t('Void pending', 'إلغاء المعلّق')}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {!d.reversed_at && (
+                    <div className="flex flex-wrap gap-2">
+                      {due - pendingTotal > 0.005 && (
                         <Button
                           size="sm"
                           variant="outline"
-                          key={action}
                           disabled={blocked}
-                          onClick={() =>
-                            void save({ action, dealId: d.id, version: d.version, payment: p.id })
-                          }
+                          onClick={() => begin({ action: 'pay', deal: d })}
                         >
-                          {action === 'clear'
-                            ? t('Confirm cleared', 'تأكيد التحويل')
-                            : t('Void pending', 'إلغاء المعلّق')}
+                          {t('Add payment', 'إضافة دفعة')}
                         </Button>
-                      ))}
+                      )}
+                      {!d.delivered_at && (
+                        <Button
+                          size="sm"
+                          disabled={blocked || shipping || (!buy && due > 0 && !d.credit_terms)}
+                          onClick={() => begin({ action: 'deliver', deal: d })}
+                        >
+                          {shipping
+                            ? t('In transit', 'قيد الشحن')
+                            : buy
+                              ? t('Receive watch', 'استلام الساعة')
+                              : t('Hand over', 'تسليم')}
+                        </Button>
+                      )}
+                      {!d.delivered_at && !d.failed_at && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={blocked}
+                          onClick={() => begin({ action: 'fail', deal: d })}
+                        >
+                          {t('Handover failed', 'تعذر التسليم')}
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={blocked}
+                        onClick={() => begin({ action: 'return', deal: d })}
+                      >
+                        {d.exchange_mode === 'swap'
+                          ? t('Reverse swap', 'عكس المبادلة')
+                          : d.delivered_at
+                            ? t('Return', 'إرجاع')
+                            : t('Cancel deal', 'إلغاء الصفقة')}
+                      </Button>
                     </div>
                   )}
-                </div>
-              ))}
-              {!d.reversed_at && (
-                <div className="flex flex-wrap gap-2">
-                  {due - pendingTotal > 0.005 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={blocked}
-                      onClick={() => begin({ action: 'pay', deal: d })}
-                    >
-                      {t('Add payment', 'إضافة دفعة')}
-                    </Button>
-                  )}
-                  {!d.delivered_at && (
-                    <Button
-                      size="sm"
-                      disabled={blocked || shipping || (!buy && due > 0 && !d.credit_terms)}
-                      onClick={() => begin({ action: 'deliver', deal: d })}
-                    >
-                      {shipping
-                        ? t('In transit', 'قيد الشحن')
-                        : buy
-                          ? t('Receive watch', 'استلام الساعة')
-                          : t('Hand over', 'تسليم')}
-                    </Button>
-                  )}
-                  {!d.delivered_at && !d.failed_at && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={blocked}
-                      onClick={() => begin({ action: 'fail', deal: d })}
-                    >
-                      {t('Handover failed', 'تعذر التسليم')}
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={blocked}
-                    onClick={() => begin({ action: 'return', deal: d })}
-                  >
-                    {d.exchange_mode === 'swap'
-                      ? t('Reverse swap', 'عكس المبادلة')
-                      : d.delivered_at
-                        ? t('Return', 'إرجاع')
-                        : t('Cancel deal', 'إلغاء الصفقة')}
-                  </Button>
-                </div>
-              )}
-            </article>
-          );
-        })}
-        {!orders && !search && visible.length > 2 && (
-          <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>
-            {showAll ? t('Show less', 'عرض أقل') : t('Show all purchases', 'عرض جميع المشتريات')}
-          </button>
-        )}
+                </article>
+              );
+            })}
+            {!orders && !search && visible.length > 2 && (
+              <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>
+                {showAll ? t('Show less', 'عرض أقل') : t('Show all purchases', 'عرض جميع المشتريات')}
+              </button>
+            )}
+          </>
+        )}{' '}
       </div>
     </section>
   );

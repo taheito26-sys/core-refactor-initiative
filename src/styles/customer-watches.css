@@ -596,3 +596,134 @@
   border-radius: 10px;
   font-size: 13px;
 }
+
+.watch-body > .co-main {
+  order: -2;
+}
+.watch-body > .wf-start {
+  order: -1;
+  border-top: 4px solid var(--th-ad);
+}
+.wf-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wf-steps span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--watch-muted);
+  border-top: 4px solid var(--watch-line);
+  padding-block: 7px 2px;
+  text-align: center;
+}
+.wf-steps [data-done='true'] {
+  color: var(--th-ad);
+  border-color: var(--th-ad);
+}
+.wf-open,
+.wf-summary,
+.wf-methods,
+.wf-delivery:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.wf-open p,
+.wf-form p,
+.wf-start > p,
+.wf-notice {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--watch-muted);
+}
+.wf-summary,
+.wf-notice,
+.wf-form [aria-live] {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--th-all) !important;
+  overflow-wrap: anywhere;
+}
+.wf-summary bdi,
+.wf-methods bdi {
+  font-weight: 800;
+  color: var(--th-ad);
+}
+.wf-summary .wd-line + .wd-line {
+  padding-top: 9px;
+  border-top: 1px solid var(--watch-line);
+}
+.wf-open label,
+.wf-delivery label:has(input[type='checkbox']) {
+  padding: 12px;
+  border: 1px solid var(--watch-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.wf-open input,
+.wf-form input[type='checkbox'] {
+  height: 19px;
+  width: 19px;
+  flex-shrink: 0;
+  accent-color: var(--th-ad);
+}
+.wf-primary,
+.watch-body .wf-form button.inline-flex,
+.watch-body .wf-open button.inline-flex {
+  min-height: 46px;
+  font-weight: 800;
+  border-radius: 13px;
+}
+.wf-primary {
+  background: var(--th-ad);
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.wf-notice a {
+  display: block;
+  font-weight: 800;
+  color: var(--th-ad);
+  text-decoration: underline;
+}
+.wf-methods button {
+  border: 1px solid var(--watch-line);
+  border-radius: 13px;
+  padding: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  text-align: start;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.wf-methods small {
+  display: block;
+  color: var(--watch-muted);
+}
+.wf-methods button:hover {
+  border-color: var(--th-ad);
+}
+#wf-title {
+  scroll-margin-top: 16px;
+}
+.wf-form h4 {
+  font-weight: 800;
+  font-size: 16px;
+}
+.wf-form [role='alert'] {
+  color: var(--th-bad);
+}
+.watch-body:has(.wf-edit:not([hidden])) .wf-inventory,
+.watch-funds:has(.wf-edit:not([hidden])) > details,
+.watch-body:has(.wf-start) > .wd-actions {
+  display: none;
+}
+.wd-actions a:only-child {
+  grid-column: 1/-1;
+}
+.watch-body:has(#watch-locations[open]:first-child) .wf-inventory {
+  display: none;
+}
