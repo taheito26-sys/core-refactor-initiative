@@ -92,7 +92,7 @@ export function CustomerLayout() {
 
   const sidebar = (
     <aside
-      aria-label={isRTL ? 'Ø§Ù„Ù‚Ø§Ø¦Ù…Ø© Ø§Ù„Ø¬Ø§Ù†Ø¨ÙŠØ©' : 'Sidebar'}
+      aria-label={isRTL ? 'القائمة الجانبية' : 'Sidebar'}
       className="flex h-full w-60 shrink-0 flex-col border-r border-border/50 bg-background"
       style={isMobile ? {
         paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
@@ -102,14 +102,14 @@ export function CustomerLayout() {
       } : undefined}
     >
       <div className="flex items-center justify-between px-4 py-4">
-        <span className="text-sm font-black uppercase tracking-widest">{isRTL ? 'Ø±ØµÙŠØ¯' : 'Raseed'}</span>
-        {isMobile && <button aria-label={isRTL ? 'Ø¥ØºÙ„Ø§Ù‚ Ø§Ù„Ù‚Ø§Ø¦Ù…Ø©' : 'Close menu'} onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
+        <span className="text-sm font-black uppercase tracking-widest">{isRTL ? 'رصيد' : 'Raseed'}</span>
+        {isMobile && <button aria-label={isRTL ? 'إغلاق القائمة' : 'Close menu'} onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
       </div>
       <div className="mx-3 mb-3 rounded-xl bg-muted/60 px-3 py-2.5">
-        <p className="text-sm font-semibold truncate">{displayName ?? 'â€”'}</p>
+        <p className="text-sm font-semibold truncate">{displayName ?? '—'}</p>
         <p className="text-xs text-muted-foreground">{customerProfile?.country ?? ''}</p>
       </div>
-      <nav aria-label={isRTL ? 'Ø§Ù„ØªÙ†Ù‚Ù„ Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ' : 'Main navigation'} className="flex-1 space-y-0.5 px-2">
+      <nav aria-label={isRTL ? 'التنقل الرئيسي' : 'Main navigation'} className="flex-1 space-y-0.5 px-2">
         {allNav.map(item => (
           <button key={item.path} aria-current={isActive(item.path) ? 'page' : undefined} onClick={() => go(item.path)} className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors', isActive(item.path) ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground')}>
             <item.icon className="h-4 w-4 shrink-0" />
@@ -129,7 +129,7 @@ export function CustomerLayout() {
           ))}
         </div>
         <button onClick={() => logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors">
-          <LogOut className="h-4 w-4" /><span>{isRTL ? 'ØªØ³Ø¬ÙŠÙ„ Ø®Ø±ÙˆØ¬' : 'Sign out'}</span>
+          <LogOut className="h-4 w-4" /><span>{isRTL ? 'تسجيل خروج' : 'Sign out'}</span>
         </button>
       </div>
     </aside>
@@ -152,7 +152,7 @@ export function CustomerLayout() {
             paddingRight: 'max(12px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))',
           } : undefined}
         >
-          {isMobile && <button aria-label={isRTL ? 'ÙØªØ­ Ø§Ù„Ù‚Ø§Ø¦Ù…Ø©' : 'Open menu'} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><Menu className="h-4 w-4" /></button>}
+          {isMobile && <button aria-label={isRTL ? 'فتح القائمة' : 'Open menu'} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><Menu className="h-4 w-4" /></button>}
           <span className="text-sm font-semibold truncate">{displayName ?? 'Customer'}</span>
           <div className="flex-1" />
           <LiveClock isRTL={isRTL} />
@@ -181,7 +181,7 @@ export function CustomerLayout() {
           ) : ownsShell ? (
             <Outlet context={{ openMenu: isMobile ? () => setDrawerOpen(true) : undefined }} />
           ) : (
-            // No max-width below the lg breakpoint â€” a wide phone or tablet
+            // No max-width below the lg breakpoint — a wide phone or tablet
             // viewport (well under 1024px but still bigger than a typical
             // phone) was hitting max-w-2xl and leaving dead space on both
             // sides instead of filling the screen. Full width up to lg,
@@ -190,7 +190,7 @@ export function CustomerLayout() {
           )}
         </main>
 
-        {/* Mobile bottom nav â€” 4 primary items + More. `fixed` (not just
+        {/* Mobile bottom nav — 4 primary items + More. `fixed` (not just
             relying on the flex/h-dvh column above to clip exactly right)
             is deliberate: some mobile browsers under-report `dvh` or don't
             settle the flex column's height before first paint, and
@@ -203,7 +203,7 @@ export function CustomerLayout() {
         )}
         {isMobile && !ownsShell && (
           <nav
-            aria-label={isRTL ? 'Ø§Ù„ØªÙ†Ù‚Ù„ Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ' : 'Main navigation'}
+            aria-label={isRTL ? 'التنقل الرئيسي' : 'Main navigation'}
             className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-stretch border-t border-border/50 bg-background/95 backdrop-blur"
             style={{
               height: 'calc(3.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))',
@@ -230,7 +230,7 @@ export function CustomerLayout() {
               <span className="relative">
                 <Menu className="h-[18px] w-[18px]" />
               </span>
-              <span>{isRTL ? 'Ø§Ù„Ù…Ø²ÙŠØ¯' : 'More'}</span>
+              <span>{isRTL ? 'المزيد' : 'More'}</span>
             </button>
           </nav>
         )}
