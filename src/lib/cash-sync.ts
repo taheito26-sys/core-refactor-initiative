@@ -175,7 +175,7 @@ export function decodeNoteWithBreakdown(
   };
 }
 
-function entryToRow(e: CashLedgerEntry, userId: string) {
+export function entryToRow(e: CashLedgerEntry, userId: string) {
   // A type the database already accepts keeps its own name; only genuinely
   // unknown values fall back to the legacy generic mapping.
   const mappedType = DB_ALLOWED_LEDGER_TYPES.has(e.type) ? e.type : (LEGACY_LEDGER_TYPE_MAP[e.type] ?? e.type);

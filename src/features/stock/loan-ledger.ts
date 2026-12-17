@@ -295,12 +295,12 @@ export interface MonthGroup {
 
 /** One bank-statement-style ledger per merchant, oldest line first, with a running balance. */
 export function buildMerchantStatements(transfers: UsdtTransfer[] | undefined): MerchantStatement[] {
-  const byKey = new Map<string, UsdtTransfer[]>();
+  const byKey = new Map<string, (UsdtTransfer & { kind: UsdtTransferKind })[]>();
   for (const t of transfers || []) {
-    if (!isTransferActive(t) || t.hiddenFromLoans || isMerchantTransfer(t)) continue;
+    if (!isTransferActive(t) || t.kind === 'watch_in' || t.kind === 'watch_out' || t.hiddenFromLoans || isMerchantTransfer(t)) continue;
     const key = transferCounterpartyKey(t);
     const list = byKey.get(key) || [];
-    list.push(t);
+    list.push({ ...t, kind: t.kind });
     byKey.set(key, list);
   }
   const out: MerchantStatement[] = [];
@@ -310,6 +310,7 @@ export function buildMerchantStatements(transfers: UsdtTransfer[] | undefined): 
     // Borrowed amounts still waiting for a repayment, oldest first.
     const unpaid: { id: string; left: number }[] = [];
     const lines: StatementLine[] = list.map(t => {
+
       const qty = Number(t.amountUSDT);
       if (t.kind === 'borrow_in') {
         net += qty;

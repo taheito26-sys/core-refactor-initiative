@@ -2111,6 +2111,7 @@ const translations = {
   linkToMerchantDeal: { en: '🤝 Link to partner agreement', ar: '🤝 ربط باتفاقية شريك' },
 
   // ── Merchants & Network ──
+  luxuryWatches: { en: 'Luxury Watches', ar: 'الساعات الفاخرة' },
   theMerchants: { en: 'The Merchants', ar: 'التجار' },
   merchantOrchestratorDesc: { en: 'Relationship & agreement orchestration hub', ar: 'مركز تنسيق العلاقات والاتفاقيات' },
   templates: { en: 'Templates', ar: 'القوالب' },

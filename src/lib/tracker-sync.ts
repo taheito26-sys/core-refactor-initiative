@@ -5,9 +5,9 @@ import { assertSavedOrderBuyers, hasSavedOrderBuyer } from '@/features/orders/ut
 import { supabase } from '@/integrations/supabase/client';
 import { findTrackerStorageKey, getTrackerWriteGeneration, isTrackerDataCleared, isTrackerClearInProgress,
   syncTrackerWriteGenerationToAtLeast, bumpTrackerWriteGeneration, liftTrackerClearBarrier, clearTrackerClearGuard } from './tracker-backup';
-import { clearCashStateFromCloud, saveCashToCloud, resetCashSyncSession } from './cash-sync';
+import { entryToRow, clearCashStateFromCloud, saveCashToCloud, resetCashSyncSession } from './cash-sync';
 import { hasMeaningfulTrackerData } from './tracker-backup';
-import { mergeLoansByRecency, mergeBatchesByRecency, withoutDeletedRepayments, type TrackerState } from './tracker-helpers';
+import { computeFIFO, totalStock, mergeLoansByRecency, mergeBatchesByRecency, withoutDeletedRepayments, type TrackerState } from './tracker-helpers';
 import { mergeTransfersByRecency } from './usdt-transfers';
 import { mergeDeletedMerchantNoteIds, mergeMerchantNotesByRecency, withoutDeletedMerchantNotes } from './merchant-notes';
 import { assertNoNewDuplicateBatches } from '@/features/stock/lib/batch-identity';
@@ -374,7 +374,7 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
   const { data: latestRow, error: readError } = await supabase
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .from('tracker_snapshots' as any)
-    .select('state, write_generation, is_cleared')
+    .select('state, updated_at, write_generation, is_cleared')
     .eq('user_id', user.id)
     .maybeSingle();
   if (readError) throw new Error(`Tracker read failed: ${readError.message}`);
@@ -481,16 +481,29 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
 
   assertSavedOrderBuyers({ customers: latestState?.customers ?? [], trades: latestState?.trades ?? [] }, merged);
   const json = stateToJson(merged);
-  if (!json || (!options.replaceExisting && json === _lastSavedJson)) return;
+  if (!json || (latestState?.watchFundingCursor == null && !options.replaceExisting && json === _lastSavedJson)) return;
 
   assertCurrent();
-  const { data: accepted, error } = await supabase.rpc('save_tracker_snapshot_if_newer', {
-    _user_id: user.id,
-    _state: merged as unknown as import('@/integrations/supabase/types').Json,
-    _updated_at: new Date().toISOString(),
-    _write_generation: generation,
-    _is_cleared: !!options.preserveDataCleared,
-  });
+  const funded = latestState?.watchFundingCursor != null;
+  if (funded && (options.replaceExisting || state.watchFundingCursor !== latestState.watchFundingCursor)) {
+    throw new Error('Funding changed. Reload the latest balances before saving.');
+  }
+  // The pilot uses a compare-and-set snapshot with the same FIFO calculation
+  // as Stock. Legacy clients cannot bypass this check on enrolled books.
+  const { data: accepted, error } = funded
+    ? await supabase.rpc('save_funded_tracker' as never, {
+        _cash: (state.cashLedger ?? []).map(entry => entryToRow(entry, user.id)),
+        _state: merged, _expected_generation: serverGeneration, _write_generation: generation,
+        _expected_updated_at: (latestRow as unknown as TrackerSnapshotRow).updated_at,
+        _fifo: totalStock(computeFIFO(merged.batches, merged.trades, merged.usdtTransfers)),
+      } as never)
+    : await supabase.rpc('save_tracker_snapshot_if_newer', {
+        _user_id: user.id,
+        _state: merged as unknown as import('@/integrations/supabase/types').Json,
+        _updated_at: new Date().toISOString(),
+        _write_generation: generation,
+        _is_cleared: !!options.preserveDataCleared,
+      });
   if (!error && accepted !== true) throw new Error('Tracker changed on another device. Reload before saving.');
   assertCurrent();
   if (!error && options.preserveDataCleared) await clearCashStateFromCloud(user.id);
@@ -539,6 +552,8 @@ export function saveTrackerState(state: TrackerState): void {
   if (writesBlocked()) return;
   const generation = getTrackerWriteGeneration();
   persistToLocal(state);
+  // Passive refreshes must never re-post cached cash or trigger a sync loop.
+  if (state.watchFundingCursor != null) return;
 
   if (_saveTimer) clearTimeout(_saveTimer);
   _cancelQueuedSave?.();

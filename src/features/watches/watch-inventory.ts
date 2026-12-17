@@ -69,13 +69,13 @@ export type SharedWatchDocument = Omit<WatchDocument, 'created_at'> & {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-export async function listWatchInventory(): Promise<{ items: WatchItem[]; locations: WatchLocation[]; events: WatchCustodyEvent[]; documents: WatchDocument[]; shares: WatchDocumentShare[] }> {
+export async function listWatchInventory(merchantId: string): Promise<{ items: WatchItem[]; locations: WatchLocation[]; events: WatchCustodyEvent[]; documents: WatchDocument[]; shares: WatchDocumentShare[] }> {
   const [items, locations, events, documents, shares] = await Promise.all([
-    db.from('watch_items').select('*').order('created_at', { ascending: false }),
-    db.from('watch_locations').select('*').eq('active', true).order('city').order('name'),
-    db.from('watch_custody_events').select('*').order('occurred_at', { ascending: false }),
-    db.from('watch_documents').select('*').order('created_at', { ascending: false }),
-    db.from('watch_document_shares').select('*').order('created_at', { ascending: false }),
+    db.from('watch_items').select('*').eq('merchant_id', merchantId).order('created_at', { ascending: false }),
+    db.from('watch_locations').select('*').eq('merchant_id', merchantId).eq('active', true).order('city').order('name'),
+    db.from('watch_custody_events').select('*').eq('merchant_id', merchantId).order('occurred_at', { ascending: false }),
+    db.from('watch_documents').select('*').eq('merchant_id', merchantId).order('created_at', { ascending: false }),
+    db.from('watch_document_shares').select('*').eq('merchant_id', merchantId).order('created_at', { ascending: false }),
   ]);
   if (items.error) throw items.error;
   if (locations.error) throw locations.error;

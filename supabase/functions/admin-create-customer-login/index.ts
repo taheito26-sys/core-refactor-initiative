@@ -50,13 +50,16 @@ Deno.serve(async (req) => {
 
     const { data: merchantProfile, error: merchantError } = await supabase
       .from("merchant_profiles")
-      .select("merchant_id, display_name")
+      .select("merchant_id, display_name, status")
       .eq("user_id", merchantAuthId)
       .maybeSingle();
     if (merchantError) throw merchantError;
     if (!merchantProfile) return json({ error: "Only merchants can create customer logins" }, 403);
 
     const body = await req.json().catch(() => ({}));
+    const portalType = body.portalType ?? "usdt";
+    if (portalType !== "usdt" && portalType !== "watches") return json({error:"Invalid portal type"},400);
+    const watches = portalType === "watches";
     const rawUsername = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
@@ -74,6 +77,13 @@ Deno.serve(async (req) => {
     if (password.length < 8) return json({ error: "Password must be at least 8 characters" }, 400);
     if (!displayName) return json({ error: "Display name is required" }, 400);
 
+    if (watches) {
+      if (!merchantCustomerId || merchantProfile.status !== "active") return json({error:"Active merchant and linked customer required"},403);
+      const {data: owner,error: ownerError}=await supabase.from("profiles").select("status, role").eq("user_id",merchantAuthId).single();
+      if(ownerError || owner.status!=="approved" || owner.role==="driver") return json({error:"Approved merchant required"},403);
+      const {count,error: memberError}=await supabase.from("merchant_profiles").select("user_id",{count:"exact",head:true}).eq("merchant_id",merchantProfile.merchant_id);
+      if(memberError || count!==1) return json({error:"Watch access requires a single merchant operator"},409);
+    }
     if (merchantCustomerId) {
       const { data: alreadyLinked } = await supabase
         .from("customer_merchant_connections")
@@ -134,7 +144,7 @@ Deno.serve(async (req) => {
         .upsert(connection, { onConflict: "customer_user_id,merchant_id" });
       // Database not migrated yet (no merchant_customer_id column): keep the
       // login working; the client still stores the link on its own record.
-      if (connectionError && /merchant_customer_id|portal_username/.test(connectionError.message)) {
+      if (!watches && connectionError && /merchant_customer_id|portal_username/.test(connectionError.message)) {
         delete connection.merchant_customer_id;
         delete connection.portal_username;
         ({ error: connectionError } = await supabase
@@ -142,11 +152,23 @@ Deno.serve(async (req) => {
           .upsert(connection, { onConflict: "customer_user_id,merchant_id" }));
       }
       if (connectionError) throw connectionError;
+      if (watches) {
+        const {data: link,error: linkError}=await supabase.from("customer_merchant_connections")
+          .select("id").eq("customer_user_id",newUserId).eq("merchant_id",merchantProfile.merchant_id)
+          .eq("merchant_customer_id",merchantCustomerId).eq("status","active").single();
+        if(linkError) throw linkError;
+        const {error: grantError}=await supabase.from("watch_portal_logins").insert({
+          customer_user_id:newUserId, connection_id:link.id, owner_id:merchantAuthId,
+          merchant_id:merchantProfile.merchant_id, customer_key:merchantCustomerId,
+        });
+        if(grantError) throw new Error(grantError.code==="23505"?"This merchant already has a Luxury Watches login":"Could not authorize Luxury Watches login");
+      }
     } catch (setupError) {
       // Without this the auth user survives a failed setup, and every retry
       // with the same username is rejected as "already taken". profiles
       // cascades with the auth user; customer_profiles has no FK, so it goes
       // explicitly.
+      await supabase.from("customer_merchant_connections").delete().eq("customer_user_id",newUserId).eq("merchant_id",merchantProfile.merchant_id);
       await supabase.from("customer_profiles").delete().eq("user_id", newUserId);
       await supabase.auth.admin.deleteUser(newUserId).catch((cleanupError: unknown) => {
         console.error("admin-create-customer-login cleanup failed:", cleanupError);
@@ -154,7 +176,7 @@ Deno.serve(async (req) => {
       throw setupError;
     }
 
-    return json({ userId: newUserId, username: rawUsername, displayName, customerId: merchantCustomerId });
+    return json({ userId: newUserId, username: rawUsername, portalType, displayName, customerId: merchantCustomerId });
   } catch (err) {
     console.error("admin-create-customer-login error:", err);
     return json({ error: "Server error" }, 500);

@@ -1,3 +1,10 @@
+import { Link } from 'react-router-dom';
+import { WatchFunds } from './WatchFunds';
+import { useWatchAccess } from './useWatchAccess';
+import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
+import { useAuth } from '@/features/auth/auth-context';
+import { Truck, Boxes } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, FileText, MapPin, Plus, RefreshCw, Watch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,26 +32,204 @@ import {
   type WatchShareRecipient,
 } from './watch-inventory';
 
-const today = new Date().toISOString().slice(0, 10);
-
-function WatchDocumentSharing({ document, shares, recipients, onUpdated }: { document: WatchDocument; shares: WatchDocumentShare[]; recipients: WatchShareRecipient[]; onUpdated: () => Promise<void> }) {
-  const { toast } = useToast();
-  const [recipient, setRecipient] = useState('');
-  const activeShares = shares.filter(share => share.document_id === document.id && !share.revoked_at);
-  const share = async () => {
-    if (!recipient) return;
-    try { await grantWatchDocumentShare(document.id, recipient); setRecipient(''); await onUpdated(); toast({ title: 'Document shared' }); }
-    catch (cause) { toast({ title: 'Could not share document', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' }); }
-  };
-  const revoke = async (id: string) => {
-    try { await revokeWatchDocumentShare(id); await onUpdated(); toast({ title: 'Access revoked' }); }
-    catch (cause) { toast({ title: 'Could not revoke access', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' }); }
-  };
-  return <div className="mt-2 border-t pt-2"><div className="flex flex-col gap-2 sm:flex-row"><Select value={recipient} onValueChange={setRecipient}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Share with associated customer" /></SelectTrigger><SelectContent>{recipients.map(customer => <SelectItem key={customer.customer_user_id} value={customer.customer_user_id}>{customer.display_name}{customer.country ? ` · ${customer.country}` : ''}</SelectItem>)}</SelectContent></Select><Button type="button" variant="outline" className="h-8" disabled={!recipient} onClick={() => void share()}>Share</Button></div>{activeShares.length > 0 && <div className="mt-2 space-y-1 text-xs text-muted-foreground">{activeShares.map(item => <div key={item.id} className="flex items-center justify-between"><span>Shared with {recipients.find(customer => customer.customer_user_id === item.customer_user_id)?.display_name || 'customer'}</span><button type="button" className="text-destructive" onClick={() => void revoke(item.id)}>Revoke</button></div>)}</div>}</div>;
+const inventoryArabic: Record<string, string> = {
+  'Share with associated customer': 'المشاركة مع عميل مرتبط',
+  Documents: 'المستندات',
+  Share: 'مشاركة',
+  'Choose file': 'اختر ملفاً',
+  'Shared with ': 'تمت المشاركة مع',
+  Revoke: 'إلغاء الوصول',
+  'Authentication & appraisal documents (': 'شهادات الأصالة والتقييم (',
+  'Authentication certificate': 'شهادة أصالة',
+  Appraisal: 'تقييم',
+  'Document title': 'عنوان المستند',
+  'Issuer / appraiser': 'الجهة المصدرة أو المقيّم',
+  'Notes (optional)': 'ملاحظات اختيارية',
+  Open: 'فتح',
+  Refresh: 'تحديث',
+  'Loading inventory…': 'تحميل المخزون…',
+  'Provenance: ': 'المصدر',
+  'Move to location': 'النقل إلى موقع',
+  Move: 'نقل',
+  'Custody history (': 'سجل العهدة (',
+  'Register watch': 'تسجيل ساعة',
+  Brand: 'العلامة التجارية',
+  Model: 'الموديل',
+  Reference: 'الرقم المرجعي',
+  'Serial number': 'الرقم التسلسلي',
+  Category: 'الفئة',
+  Condition: 'الحالة',
+  'Acquisition date': 'تاريخ الاقتناء',
+  'Initial location': 'الموقع الأول',
+  'Select custody location': 'اختر موقع العهدة',
+  'Provenance source': 'مصدر الساعة',
+  'Authorised dealer, auction, client': 'وكيل معتمد، مزاد، عميل',
+  'Provenance notes': 'ملاحظات المصدر',
+  'Box, papers, service history': 'الصندوق والأوراق وسجل الصيانة',
+  Notes: 'ملاحظات',
+  'Condition or provenance notes': 'ملاحظات الحالة أو المصدر',
+  'Save watch': 'حفظ الساعة',
+  'Custody locations': 'مواقع العهدة',
+  Name: 'الاسم',
+  'Dubai showroom': 'معرض دبي',
+  City: 'المدينة',
+  Dubai: 'دبي',
+  Country: 'البلد',
+  UAE: 'الإمارات',
+  Type: 'النوع',
+  'Add location': 'إضافة موقع',
+  'No watches registered yet.': 'لم تُسجّل أي ساعة بعد.',
+  'No watches at this location.': 'لا توجد ساعات في هذا الموقع.',
+  'No reference': 'بلا مرجع',
+  'Not recorded': 'غير مسجل',
+  'No custody location': 'بلا موقع عهدة',
+  'Upload document': 'رفع المستند',
+  'Uploading…': 'جارٍ الرفع…',
+  Authentication: 'الأصالة',
+  'Document shared': 'تمت مشاركة المستند',
+  'Could not share document': 'تعذرت المشاركة',
+  'Please try again': 'حاول مرة أخرى',
+  'Access revoked': 'تم إلغاء الوصول',
+  'Could not revoke access': 'تعذر إلغاء الوصول',
+  'Document uploaded': 'تم رفع المستند',
+  'The private watch document was saved.': 'تم حفظ المستند الخاص بالساعة.',
+  'Could not upload document': 'تعذر رفع المستند',
+  'Could not open document': 'تعذر فتح المستند',
+  'Location added': 'تمت إضافة الموقع',
+  'It is now available for watch custody.': 'يمكن استخدامه لحفظ الساعات.',
+  'Could not add location': 'تعذرت إضافة الموقع',
+  'Watch registered': 'تم تسجيل الساعة',
+  'The item and its initial custody event were saved.': 'تم حفظ الساعة وعهدتها الأولى.',
+  'Could not register watch': 'تعذر تسجيل الساعة',
+  'Custody updated': 'تم تحديث العهدة',
+  'Could not update custody': 'تعذر تحديث العهدة',
+  new: 'جديدة',
+  pre_owned: 'مستعملة',
+  mint: 'كالجديدة',
+  excellent: 'ممتازة',
+  very_good: 'جيدة جداً',
+  good: 'جيدة',
+  fair: 'مقبولة',
+  unknown: 'غير معروفة',
+  store: 'متجر',
+  vault: 'خزنة',
+  supplier: 'مورد',
+  courier: 'شركة شحن',
+  customer: 'عميل',
+  other: 'أخرى',
+  registered: 'تسجيل',
+  transfer: 'نقل',
+  returned: 'إرجاع',
+  delivered: 'تسليم',
+  received: 'استلام',
+};
+function useInventoryText() {
+  const ar = useT().isRTL;
+  return (text: string) => (ar ? (inventoryArabic[text] ?? text) : text);
 }
 
-function WatchDocuments({ watchId, documents, onUploaded }: { watchId: string; documents: WatchDocument[]; onUploaded: () => Promise<void> }) {
+const today = new Date().toISOString().slice(0, 10);
+
+function WatchDocumentSharing({
+  document,
+  shares,
+  recipients,
+  onUpdated,
+}: {
+  document: WatchDocument;
+  shares: WatchDocumentShare[];
+  recipients: WatchShareRecipient[];
+  onUpdated: () => Promise<void>;
+}) {
   const { toast } = useToast();
+  const tr = useInventoryText();
+  const [recipient, setRecipient] = useState('');
+  const activeShares = shares.filter((share) => share.document_id === document.id && !share.revoked_at);
+  const share = async () => {
+    if (!recipient) return;
+    try {
+      await grantWatchDocumentShare(document.id, recipient);
+      setRecipient('');
+      await onUpdated();
+      toast({ title: tr('Document shared') });
+    } catch (cause) {
+      toast({
+        title: tr('Could not share document'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    }
+  };
+  const revoke = async (id: string) => {
+    try {
+      await revokeWatchDocumentShare(id);
+      await onUpdated();
+      toast({ title: tr('Access revoked') });
+    } catch (cause) {
+      toast({
+        title: tr('Could not revoke access'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    }
+  };
+  return (
+    <div className="mt-2 border-t pt-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Select value={recipient} onValueChange={setRecipient}>
+          <SelectTrigger className="h-8 text-xs">
+            <SelectValue placeholder={tr('Share with associated customer')} />
+          </SelectTrigger>
+          <SelectContent>
+            {recipients.map((customer) => (
+              <SelectItem key={customer.customer_user_id} value={customer.customer_user_id}>
+                {customer.display_name}
+                {customer.country ? ` · ${customer.country}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-8"
+          disabled={!recipient}
+          onClick={() => void share()}
+        >
+          {tr('Share')}
+        </Button>
+      </div>
+      {activeShares.length > 0 && (
+        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+          {activeShares.map((item) => (
+            <div key={item.id} className="flex items-center justify-between">
+              <span>
+                {tr('Shared with ')}{' '}
+                {recipients.find((customer) => customer.customer_user_id === item.customer_user_id)
+                  ?.display_name || 'customer'}
+              </span>
+              <button type="button" className="text-destructive" onClick={() => void revoke(item.id)}>
+                {tr('Revoke')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WatchDocuments({
+  watchId,
+  documents,
+  onUploaded,
+}: {
+  watchId: string;
+  documents: WatchDocument[];
+  onUploaded: () => Promise<void>;
+}) {
+  const { toast } = useToast();
+  const tr = useInventoryText();
   const [type, setType] = useState<WatchDocument['document_type']>('authentication_certificate');
   const [title, setTitle] = useState('');
   const [issuer, setIssuer] = useState('');
@@ -57,22 +242,150 @@ function WatchDocuments({ watchId, documents, onUploaded }: { watchId: string; d
     setUploading(true);
     try {
       await uploadWatchDocument({ watchId, documentType: type, title, issuer, issuedOn, file, notes });
-      setTitle(''); setIssuer(''); setIssuedOn(''); setNotes(''); setFile(null);
-      toast({ title: 'Document uploaded', description: 'The private watch document was saved.' });
+      setTitle('');
+      setIssuer('');
+      setIssuedOn('');
+      setNotes('');
+      setFile(null);
+      toast({ title: tr('Document uploaded'), description: tr('The private watch document was saved.') });
       await onUploaded();
     } catch (cause) {
-      toast({ title: 'Could not upload document', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' });
-    } finally { setUploading(false); }
+      toast({
+        title: tr('Could not upload document'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    } finally {
+      setUploading(false);
+    }
   };
   const openDocument = async (document: WatchDocument) => {
-    try { window.open(await createWatchDocumentDownloadUrl(document.file_path), '_blank', 'noopener,noreferrer'); }
-    catch (cause) { toast({ title: 'Could not open document', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' }); }
+    try {
+      window.open(await createWatchDocumentDownloadUrl(document.file_path), '_blank', 'noopener,noreferrer');
+    } catch (cause) {
+      toast({
+        title: tr('Could not open document'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    }
   };
-  return <div className="mt-3 border-t pt-3"><div className="mb-2 flex items-center gap-2 text-xs font-semibold"><FileText className="h-3.5 w-3.5 text-primary" />Authentication & appraisal documents ({documents.length})</div><div className="grid gap-2 rounded-lg bg-muted/30 p-3 sm:grid-cols-2"><Select value={type} onValueChange={value => setType(value as WatchDocument['document_type'])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="authentication_certificate">Authentication certificate</SelectItem><SelectItem value="appraisal">Appraisal</SelectItem></SelectContent></Select><Input value={title} onChange={event => setTitle(event.target.value)} placeholder="Document title" /><Input value={issuer} onChange={event => setIssuer(event.target.value)} placeholder="Issuer / appraiser" /><Input type="date" value={issuedOn} onChange={event => setIssuedOn(event.target.value)} /><Input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={event => setFile(event.target.files?.[0] || null)} /><Input value={notes} onChange={event => setNotes(event.target.value)} placeholder="Notes (optional)" /><Button type="button" variant="secondary" disabled={uploading || !file || !title.trim()} onClick={() => void upload()}><Plus className="mr-2 h-4 w-4" />{uploading ? 'Uploading…' : 'Upload document'}</Button></div>{documents.length > 0 && <div className="mt-2 space-y-1">{documents.map(document => <button type="button" key={document.id} onClick={() => void openDocument(document)} className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-xs hover:bg-muted"><span><span className="font-semibold">{document.title}</span><span className="ml-2 text-muted-foreground">{document.document_type === 'appraisal' ? 'Appraisal' : 'Authentication'}{document.issuer ? ` · ${document.issuer}` : ''}</span></span><span className="text-primary">Open</span></button>)}</div>}</div>;
+  return (
+    <div className="mt-3 border-t pt-3">
+      <div className="mb-2 flex items-center gap-2 text-xs font-semibold">
+        <FileText className="h-3.5 w-3.5 text-primary" />
+        {tr('Authentication & appraisal documents (')}
+        {documents.length})
+      </div>
+      <div className="grid gap-2 rounded-lg bg-muted/30 p-3 sm:grid-cols-2">
+        <Select value={type} onValueChange={(value) => setType(value as WatchDocument['document_type'])}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="authentication_certificate">{tr('Authentication certificate')}</SelectItem>
+            <SelectItem value="appraisal">{tr('Appraisal')}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder={tr('Document title')}
+        />
+        <Input
+          value={issuer}
+          onChange={(event) => setIssuer(event.target.value)}
+          placeholder={tr('Issuer / appraiser')}
+        />
+        <Input type="date" value={issuedOn} onChange={(event) => setIssuedOn(event.target.value)} />
+        <label className="flex min-w-0 cursor-pointer flex-wrap items-center gap-2 rounded-md border p-2 text-sm focus-within:ring-2">
+          <span>{tr('Choose file')}</span>
+          <span className="min-w-0 break-all">{file?.name}</span>
+          <input
+            className="sr-only"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              event.target.value = '';
+            }}
+          />
+        </label>
+        <Input
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          placeholder={tr('Notes (optional)')}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={uploading || !file || !title.trim()}
+          onClick={() => void upload()}
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {uploading ? tr('Uploading…') : tr('Upload document')}
+        </Button>
+      </div>
+      {documents.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {documents.map((document) => (
+            <button
+              type="button"
+              key={document.id}
+              onClick={() => void openDocument(document)}
+              className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-xs hover:bg-muted"
+            >
+              <span>
+                <span className="font-semibold">{document.title}</span>
+                <span className="ml-2 text-muted-foreground">
+                  {document.document_type === 'appraisal' ? tr('Appraisal') : tr('Authentication')}
+                  {document.issuer ? ` · ${document.issuer}` : ''}
+                </span>
+              </span>
+              <span className="text-primary">{tr('Open')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
-export default function WatchInventoryPage() {
+export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 'controls'>) {
+  const { merchantId, checking, failed, retry } = useWatchAccess();
+  const ar = useT().isRTL;
+  if (checking) return <p role="status">{ar ? 'جارٍ التحقق…' : 'Checking watch access…'}</p>;
+  if (!merchantId)
+    return (
+      <div className="space-y-3 p-5">
+        <p role="alert">
+          {failed
+            ? ar
+              ? 'تعذر التحقق من الصلاحيات'
+              : 'Could not verify watch permissions.'
+            : ar
+              ? 'لا تملك صلاحية إدارة الساعات'
+              : 'Watch management is unavailable for this account.'}
+        </p>
+        {failed && <Button onClick={() => void retry()}>{ar ? 'إعادة المحاولة' : 'Retry'}</Button>}
+        <Link className="block underline" to="/c/home">
+          {ar ? 'العودة' : 'Back to dashboard'}
+        </Link>
+      </div>
+    );
+  return <DealerInventory controls={controls} key={merchantId} merchantId={merchantId} />;
+}
+
+function DealerInventory({
+  merchantId,
+  controls,
+}: { merchantId: string } & Pick<WatchPortalProps, 'controls'>) {
+  const ar = useT().isRTL;
+  const { customerProfile } = useAuth();
+  const [tab, setTab] = useState<'stock' | 'trade' | 'ship'>('stock');
+  const [site, setSite] = useState('all');
   const { toast } = useToast();
+  const tr = useInventoryText();
   const [items, setItems] = useState<WatchItem[]>([]);
   const [locations, setLocations] = useState<WatchLocation[]>([]);
   const [events, setEvents] = useState<WatchCustodyEvent[]>([]);
@@ -82,15 +395,35 @@ export default function WatchInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [watchForm, setWatchForm] = useState({ brand: '', model: '', reference: '', serialNumber: '', category: 'pre_owned' as 'new' | 'pre_owned' | 'mint', condition: 'unknown', acquisitionDate: today, locationId: '', provenanceSource: '', provenanceNotes: '', notes: '' });
-  const [locationForm, setLocationForm] = useState({ name: '', city: '', country: '', locationType: 'store' });
+  const [watchForm, setWatchForm] = useState({
+    brand: '',
+    model: '',
+    reference: '',
+    serialNumber: '',
+    category: 'pre_owned' as 'new' | 'pre_owned' | 'mint',
+    condition: 'unknown',
+    acquisitionDate: today,
+    locationId: '',
+    provenanceSource: '',
+    provenanceNotes: '',
+    notes: '',
+  });
+  const [locationForm, setLocationForm] = useState({
+    name: '',
+    city: '',
+    country: '',
+    locationType: 'store',
+  });
   const [transferLocation, setTransferLocation] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [result, shareRecipients] = await Promise.all([listWatchInventory(), listWatchShareRecipients()]);
+      const [result, shareRecipients] = await Promise.all([
+        listWatchInventory(merchantId),
+        listWatchShareRecipients(),
+      ]);
       setItems(result.items);
       setLocations(result.locations);
       setEvents(result.events);
@@ -102,11 +435,25 @@ export default function WatchInventoryPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [merchantId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const locationById = useMemo(() => new Map(locations.map(location => [location.id, location])), [locations]);
+  const locationById = useMemo(
+    () => new Map(locations.map((location) => [location.id, location])),
+    [locations],
+  );
+
+  const inventory = items.filter((item) => item.status !== 'sold' && item.status !== 'archived');
+  const sold = items.filter((item) => item.status === 'sold');
+  const displayed =
+    site === 'sold'
+      ? sold
+      : inventory.filter((item) => site === 'all' || (item.current_location_id ?? 'none') === site);
+  const countAt = (id: string) =>
+    inventory.filter((item) => (item.current_location_id ?? 'none') === id).length;
 
   const submitLocation = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -115,11 +462,17 @@ export default function WatchInventoryPage() {
     try {
       await createWatchLocation(locationForm);
       setLocationForm({ name: '', city: '', country: '', locationType: 'store' });
-      toast({ title: 'Location added', description: 'It is now available for watch custody.' });
+      toast({ title: tr('Location added'), description: tr('It is now available for watch custody.') });
       await load();
     } catch (cause) {
-      toast({ title: 'Could not add location', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' });
-    } finally { setSaving(false); }
+      toast({
+        title: tr('Could not add location'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const submitWatch = async (event: React.FormEvent) => {
@@ -128,12 +481,33 @@ export default function WatchInventoryPage() {
     setSaving(true);
     try {
       await createWatchItem(watchForm);
-      setWatchForm({ brand: '', model: '', reference: '', serialNumber: '', category: 'pre_owned', condition: 'unknown', acquisitionDate: today, locationId: '', provenanceSource: '', provenanceNotes: '', notes: '' });
-      toast({ title: 'Watch registered', description: 'The item and its initial custody event were saved.' });
+      setWatchForm({
+        brand: '',
+        model: '',
+        reference: '',
+        serialNumber: '',
+        category: 'pre_owned',
+        condition: 'unknown',
+        acquisitionDate: today,
+        locationId: '',
+        provenanceSource: '',
+        provenanceNotes: '',
+        notes: '',
+      });
+      toast({
+        title: tr('Watch registered'),
+        description: tr('The item and its initial custody event were saved.'),
+      });
       await load();
     } catch (cause) {
-      toast({ title: 'Could not register watch', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' });
-    } finally { setSaving(false); }
+      toast({
+        title: tr('Could not register watch'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const moveWatch = async (item: WatchItem) => {
@@ -142,69 +516,461 @@ export default function WatchInventoryPage() {
     setSaving(true);
     try {
       await transferWatchCustody(item.id, locationId);
-      setTransferLocation(current => ({ ...current, [item.id]: '' }));
-      toast({ title: 'Custody updated', description: `${item.brand} ${item.model} was moved.` });
+      setTransferLocation((current) => ({ ...current, [item.id]: '' }));
+      toast({
+        title: tr('Custody updated'),
+        description: ar ? `تم نقل ${item.brand} ${item.model}` : `${item.brand} ${item.model} was moved.`,
+      });
       await load();
     } catch (cause) {
-      toast({ title: 'Could not update custody', description: cause instanceof Error ? cause.message : 'Please try again', variant: 'destructive' });
-    } finally { setSaving(false); }
+      toast({
+        title: tr('Could not update custody'),
+        description: cause instanceof Error ? cause.message : tr('Please try again'),
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <main className="min-h-full bg-muted/20 p-4 md:p-6">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Luxury Watches</p>
-            <h1 className="text-2xl font-black tracking-tight">Inventory & custody</h1>
-            <p className="text-sm text-muted-foreground">Register individual watches and keep every location movement auditable.</p>
+    <WatchPortal
+      controls={controls}
+      name={customerProfile?.display_name || merchantId}
+      title={ar ? 'الساعات الفاخرة' : 'Luxury Watches'}
+      subtitle={(ar ? 'التاجر المرتبط · ' : 'Linked merchant · ') + merchantId}
+      count={loading || error ? undefined : inventory.length}
+      countLabel={ar ? 'في المخزون' : 'In inventory'}
+    >
+      <WatchTabs<typeof tab>
+        label={ar ? 'تجارة الساعات' : 'Watch business'}
+        active={tab}
+        change={setTab}
+        tabs={[
+          ['stock', ar ? 'المخزون' : 'Inventory', Boxes],
+          ['trade', ar ? 'الصفقات' : 'Trading', ArrowRightLeft],
+          ['ship', ar ? 'الشحن' : 'Shipping', Truck],
+        ]}
+      />
+      <WatchFunds tab={tab} merchantId={merchantId} items={items} locations={locations} reload={load} />
+      <div hidden={tab !== 'stock'} className="space-y-3">
+        {!loading && !error && (
+          <section className="ch-card watch-panel">
+            <div className="co-mtop">
+              <h2 className="font-semibold">{ar ? 'الساعات حسب الموقع' : 'Watches by location'}</h2>
+              <button
+                type="button"
+                className="watch-refresh"
+                disabled={loading}
+                onClick={() => void load()}
+                aria-label={tr('Refresh')}
+              >
+                <RefreshCw size={16} />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'all', label: ar ? 'الكل' : 'All', count: inventory.length },
+                ...locations.map((l) => ({
+                  id: l.id,
+                  label: [l.city, l.name, l.country].filter(Boolean).join(' · '),
+                  count: countAt(l.id),
+                })),
+                ...(sold.length ? [{ id: 'sold', label: ar ? 'المباعة' : 'Sold', count: sold.length }] : []),
+                { id: 'none', label: ar ? 'بدون موقع' : 'Unassigned', count: countAt('none') },
+              ].map(({ id, label, count }) => (
+                <Button
+                  key={id}
+                  size="sm"
+                  variant={site === id ? 'default' : 'outline'}
+                  aria-pressed={site === id}
+                  className="h-auto max-w-full whitespace-normal py-2"
+                  onClick={() => setSite(id)}
+                >
+                  {label} · {count}
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
+        {error && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            {error}
           </div>
-          <Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
-        </header>
+        )}
 
-        {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-
-        <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Watch className="h-4 w-4 text-primary" />Register watch</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={submitWatch} className="grid gap-4 sm:grid-cols-2">
-                <div><Label htmlFor="watch-brand">Brand</Label><Input id="watch-brand" value={watchForm.brand} onChange={e => setWatchForm({ ...watchForm, brand: e.target.value })} placeholder="Rolex" required /></div>
-                <div><Label htmlFor="watch-model">Model</Label><Input id="watch-model" value={watchForm.model} onChange={e => setWatchForm({ ...watchForm, model: e.target.value })} placeholder="Daytona" required /></div>
-                <div><Label htmlFor="watch-reference">Reference</Label><Input id="watch-reference" value={watchForm.reference} onChange={e => setWatchForm({ ...watchForm, reference: e.target.value })} placeholder="126500LN" /></div>
-                <div><Label htmlFor="watch-serial">Serial number</Label><Input id="watch-serial" value={watchForm.serialNumber} onChange={e => setWatchForm({ ...watchForm, serialNumber: e.target.value })} /></div>
-                <div><Label>Category</Label><Select value={watchForm.category} onValueChange={category => setWatchForm({ ...watchForm, category: category as 'new' | 'pre_owned' | 'mint' })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['new', 'pre_owned', 'mint'].map(value => <SelectItem key={value} value={value}>{value === 'pre_owned' ? 'Pre-owned' : value[0].toUpperCase() + value.slice(1)}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label>Condition</Label><Select value={watchForm.condition} onValueChange={condition => setWatchForm({ ...watchForm, condition })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['new', 'excellent', 'very_good', 'good', 'fair', 'unknown'].map(value => <SelectItem key={value} value={value}>{value.replace('_', ' ')}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label htmlFor="watch-date">Acquisition date</Label><Input id="watch-date" type="date" value={watchForm.acquisitionDate} onChange={e => setWatchForm({ ...watchForm, acquisitionDate: e.target.value })} required /></div>
-                <div className="sm:col-span-2"><Label>Initial location</Label><Select value={watchForm.locationId} onValueChange={locationId => setWatchForm({ ...watchForm, locationId })}><SelectTrigger><SelectValue placeholder="Select custody location" /></SelectTrigger><SelectContent>{locations.map(location => <SelectItem key={location.id} value={location.id}>{location.name} · {location.city}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label htmlFor="watch-provenance-source">Provenance source</Label><Input id="watch-provenance-source" value={watchForm.provenanceSource} onChange={e => setWatchForm({ ...watchForm, provenanceSource: e.target.value })} placeholder="Authorised dealer, auction, client" /></div>
-                <div><Label htmlFor="watch-provenance-notes">Provenance notes</Label><Input id="watch-provenance-notes" value={watchForm.provenanceNotes} onChange={e => setWatchForm({ ...watchForm, provenanceNotes: e.target.value })} placeholder="Box, papers, service history" /></div>
-                <div className="sm:col-span-2"><Label htmlFor="watch-notes">Notes</Label><Textarea id="watch-notes" value={watchForm.notes} onChange={e => setWatchForm({ ...watchForm, notes: e.target.value })} placeholder="Condition or provenance notes" /></div>
-                <Button type="submit" disabled={saving}><Plus className="mr-2 h-4 w-4" />Save watch</Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />Custody locations</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={submitLocation} className="grid gap-4 sm:grid-cols-2">
-                <div><Label htmlFor="location-name">Name</Label><Input id="location-name" value={locationForm.name} onChange={e => setLocationForm({ ...locationForm, name: e.target.value })} placeholder="Dubai showroom" required /></div>
-                <div><Label htmlFor="location-city">City</Label><Input id="location-city" value={locationForm.city} onChange={e => setLocationForm({ ...locationForm, city: e.target.value })} placeholder="Dubai" required /></div>
-                <div><Label htmlFor="location-country">Country</Label><Input id="location-country" value={locationForm.country} onChange={e => setLocationForm({ ...locationForm, country: e.target.value })} placeholder="UAE" /></div>
-                <div><Label>Type</Label><Select value={locationForm.locationType} onValueChange={locationType => setLocationForm({ ...locationForm, locationType })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['store', 'vault', 'supplier', 'courier', 'customer', 'other'].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
-                <Button type="submit" disabled={saving}><Plus className="mr-2 h-4 w-4" />Add location</Button>
-              </form>
-              <div className="mt-5 grid gap-2 sm:grid-cols-2">{locations.map(location => <div key={location.id} className="rounded-lg border bg-background p-3"><div className="font-semibold">{location.name}</div><div className="text-xs text-muted-foreground">{location.city}{location.country ? `, ${location.country}` : ''} · {location.location_type}</div></div>)}</div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader><CardTitle>Current inventory <span className="text-sm font-normal text-muted-foreground">{items.length} item{items.length === 1 ? '' : 's'}</span></CardTitle></CardHeader>
-          <CardContent>{loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading inventory…</p> : items.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No watches registered yet. Add a watch above to create its first custody record.</div> : <div className="grid gap-3">{items.map(item => { const location = item.current_location_id ? locationById.get(item.current_location_id) : null; const history = events.filter(event => event.watch_id === item.id); const itemDocuments = documents.filter(document => document.watch_id === item.id); return <div key={item.id} className="rounded-xl border bg-background p-4"><div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><div className="font-bold">{item.brand} {item.model}</div><div className="text-xs text-muted-foreground">{item.category === 'pre_owned' ? 'Pre-owned' : item.category[0].toUpperCase() + item.category.slice(1)} · {item.reference || 'No reference'}{item.serial_number ? ` · S/N ${item.serial_number}` : ''} · {item.condition.replace('_', ' ')}</div><div className="mt-1 text-xs text-muted-foreground">Provenance: {item.provenance_source || 'Not recorded'}{item.provenance_notes ? ` · ${item.provenance_notes}` : ''}</div><div className="mt-1 flex items-center gap-1 text-xs"><MapPin className="h-3 w-3 text-primary" />{location ? `${location.name} · ${location.city}` : 'No custody location'}</div></div><div className="flex flex-col gap-2 sm:flex-row"><Select value={transferLocation[item.id] || ''} onValueChange={value => setTransferLocation(current => ({ ...current, [item.id]: value }))}><SelectTrigger className="w-full sm:w-[220px]"><SelectValue placeholder="Move to location" /></SelectTrigger><SelectContent>{locations.filter(candidate => candidate.id !== item.current_location_id).map(candidate => <SelectItem key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.city}</SelectItem>)}</SelectContent></Select><Button variant="outline" disabled={saving || !transferLocation[item.id]} onClick={() => void moveWatch(item)}><ArrowRightLeft className="mr-2 h-4 w-4" />Move</Button></div></div><details className="mt-3 border-t pt-3"><summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Custody history ({history.length})</summary><div className="mt-2 space-y-2">{history.map(event => <div key={event.id} className="flex items-start justify-between gap-4 text-xs"><div><span className="font-semibold capitalize">{event.event_type}</span>{event.to_location_id ? ` · ${locationById.get(event.to_location_id)?.name || 'Location'}` : ''}{event.note ? ` · ${event.note}` : ''}</div><time className="shrink-0 text-muted-foreground">{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div></details><WatchDocuments watchId={item.id} documents={itemDocuments} onUploaded={load} /><div className="mt-2 space-y-2">{itemDocuments.map(document => <WatchDocumentSharing key={document.id} document={document} shares={shares} recipients={recipients} onUpdated={load} />)}</div></div>; })}</div>}</CardContent>
+        <Card className="ch-card watch-card">
+          <CardHeader>
+            <CardTitle>
+              {site === 'sold'
+                ? ar
+                  ? 'الساعات المباعة'
+                  : 'Sold watches'
+                : ar
+                  ? 'المخزون الحالي'
+                  : 'Current inventory'}{' '}
+              <span className="text-sm font-normal text-muted-foreground">
+                {displayed.length} {ar ? 'ساعة' : displayed.length === 1 ? 'item' : 'items'}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">{tr('Loading inventory…')}</p>
+            ) : displayed.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                {site === 'all' ? tr('No watches registered yet.') : tr('No watches at this location.')}
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {displayed.map((item) => {
+                  const location = item.current_location_id
+                    ? locationById.get(item.current_location_id)
+                    : null;
+                  const history = events.filter((event) => event.watch_id === item.id);
+                  const itemDocuments = documents.filter((document) => document.watch_id === item.id);
+                  return (
+                    <div key={item.id} className="rounded-xl border bg-background p-4">
+                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                        <div>
+                          <div className="watch-name font-bold">
+                            <span className="cs-av">
+                              <Watch size={20} />
+                            </span>
+                            <bdi>
+                              {item.brand} {item.model}
+                            </bdi>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {ar
+                              ? tr(item.category)
+                              : item.category === 'pre_owned'
+                                ? 'Pre-owned'
+                                : item.category[0].toUpperCase() + item.category.slice(1)}{' '}
+                            · {item.reference || tr('No reference')}
+                            {item.serial_number ? ` · S/N ${item.serial_number}` : ''} ·{' '}
+                            {ar ? tr(item.condition) : item.condition.replace('_', ' ')}
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {tr('Provenance: ')} {item.provenance_source || tr('Not recorded')}
+                            {item.provenance_notes ? ` · ${item.provenance_notes}` : ''}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1 text-xs">
+                            <MapPin className="h-3 w-3 text-primary" />
+                            {location ? `${location.name} · ${location.city}` : tr('No custody location')}
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          {item.status === 'sold' ? (
+                            <span>{ar ? 'تم التسليم' : 'Delivered'}</span>
+                          ) : item.status === 'in_transit' ? (
+                            <span>
+                              {ar ? 'قيد الشحن أو بانتظار الاستلام' : 'In transit or awaiting receipt'}
+                            </span>
+                          ) : (
+                            <>
+                              <Select
+                                value={transferLocation[item.id] || ''}
+                                onValueChange={(value) =>
+                                  setTransferLocation((current) => ({ ...current, [item.id]: value }))
+                                }
+                              >
+                                <SelectTrigger className="w-full sm:w-[220px]">
+                                  <SelectValue placeholder={tr('Move to location')} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {locations
+                                    .filter((candidate) => candidate.id !== item.current_location_id)
+                                    .map((candidate) => (
+                                      <SelectItem key={candidate.id} value={candidate.id}>
+                                        {candidate.name} · {candidate.city}
+                                      </SelectItem>
+                                    ))}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                variant="outline"
+                                disabled={saving || !transferLocation[item.id]}
+                                onClick={() => void moveWatch(item)}
+                              >
+                                <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                {tr('Move')}
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <details className="mt-3 border-t pt-3">
+                        <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+                          {tr('Custody history (')}
+                          {history.length})
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                          {history.map((event) => (
+                            <div key={event.id} className="flex items-start justify-between gap-4 text-xs">
+                              <div>
+                                <span className="font-semibold capitalize">{tr(event.event_type)}</span>
+                                {event.to_location_id
+                                  ? ` · ${locationById.get(event.to_location_id)?.name || 'Location'}`
+                                  : ''}
+                                {event.note ? ` · ${event.note}` : ''}
+                              </div>
+                              <time className="shrink-0 text-muted-foreground">
+                                {new Date(event.occurred_at).toLocaleString()}
+                              </time>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                      <details className="watch-files">
+                        <summary>{tr('Documents')}</summary>
+                        <WatchDocuments watchId={item.id} documents={itemDocuments} onUploaded={load} />
+                        <div className="mt-2 space-y-2">
+                          {itemDocuments.map((document) => (
+                            <WatchDocumentSharing
+                              key={document.id}
+                              document={document}
+                              shares={shares}
+                              recipients={recipients}
+                              onUpdated={load}
+                            />
+                          ))}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
         </Card>
+
+        <div className="grid min-w-0 gap-3">
+          <details className="ch-card watch-panel">
+            <summary>
+              <Watch size={18} />
+              {tr('Register watch')}
+              <Plus size={17} />
+            </summary>
+            <div>
+              <form onSubmit={submitWatch} className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="watch-brand">{tr('Brand')}</Label>
+                  <Input
+                    id="watch-brand"
+                    value={watchForm.brand}
+                    onChange={(e) => setWatchForm({ ...watchForm, brand: e.target.value })}
+                    placeholder="Rolex"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="watch-model">{tr('Model')}</Label>
+                  <Input
+                    id="watch-model"
+                    value={watchForm.model}
+                    onChange={(e) => setWatchForm({ ...watchForm, model: e.target.value })}
+                    placeholder="Daytona"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="watch-reference">{tr('Reference')}</Label>
+                  <Input
+                    id="watch-reference"
+                    value={watchForm.reference}
+                    onChange={(e) => setWatchForm({ ...watchForm, reference: e.target.value })}
+                    placeholder="126500LN"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="watch-serial">{tr('Serial number')}</Label>
+                  <Input
+                    id="watch-serial"
+                    value={watchForm.serialNumber}
+                    onChange={(e) => setWatchForm({ ...watchForm, serialNumber: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>{tr('Category')}</Label>
+                  <Select
+                    value={watchForm.category}
+                    onValueChange={(category) =>
+                      setWatchForm({ ...watchForm, category: category as 'new' | 'pre_owned' | 'mint' })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {['new', 'pre_owned', 'mint'].map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {ar
+                            ? tr(value)
+                            : value === 'pre_owned'
+                              ? 'Pre-owned'
+                              : value[0].toUpperCase() + value.slice(1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>{tr('Condition')}</Label>
+                  <Select
+                    value={watchForm.condition}
+                    onValueChange={(condition) => setWatchForm({ ...watchForm, condition })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {['new', 'excellent', 'very_good', 'good', 'fair', 'unknown'].map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {ar ? tr(value) : value.replace('_', ' ')}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="watch-date">{tr('Acquisition date')}</Label>
+                  <Input
+                    id="watch-date"
+                    type="date"
+                    value={watchForm.acquisitionDate}
+                    onChange={(e) => setWatchForm({ ...watchForm, acquisitionDate: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>{tr('Initial location')}</Label>
+                  <Select
+                    value={watchForm.locationId}
+                    onValueChange={(locationId) => setWatchForm({ ...watchForm, locationId })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={tr('Select custody location')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {locations.map((location) => (
+                        <SelectItem key={location.id} value={location.id}>
+                          {location.name} · {location.city}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="watch-provenance-source">{tr('Provenance source')}</Label>
+                  <Input
+                    id="watch-provenance-source"
+                    value={watchForm.provenanceSource}
+                    onChange={(e) => setWatchForm({ ...watchForm, provenanceSource: e.target.value })}
+                    placeholder={tr('Authorised dealer, auction, client')}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="watch-provenance-notes">{tr('Provenance notes')}</Label>
+                  <Input
+                    id="watch-provenance-notes"
+                    value={watchForm.provenanceNotes}
+                    onChange={(e) => setWatchForm({ ...watchForm, provenanceNotes: e.target.value })}
+                    placeholder={tr('Box, papers, service history')}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label htmlFor="watch-notes">{tr('Notes')}</Label>
+                  <Textarea
+                    id="watch-notes"
+                    value={watchForm.notes}
+                    onChange={(e) => setWatchForm({ ...watchForm, notes: e.target.value })}
+                    placeholder={tr('Condition or provenance notes')}
+                  />
+                </div>
+                <Button type="submit" disabled={saving}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {tr('Save watch')}
+                </Button>
+              </form>
+            </div>
+          </details>
+
+          <details className="ch-card watch-panel">
+            <summary>
+              <MapPin size={18} />
+              {tr('Custody locations')}
+              <Plus size={17} />
+            </summary>
+            <div>
+              <form onSubmit={submitLocation} className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="location-name">{tr('Name')}</Label>
+                  <Input
+                    id="location-name"
+                    value={locationForm.name}
+                    onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
+                    placeholder={tr('Dubai showroom')}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="location-city">{tr('City')}</Label>
+                  <Input
+                    id="location-city"
+                    value={locationForm.city}
+                    onChange={(e) => setLocationForm({ ...locationForm, city: e.target.value })}
+                    placeholder={tr('Dubai')}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="location-country">{tr('Country')}</Label>
+                  <Input
+                    id="location-country"
+                    value={locationForm.country}
+                    onChange={(e) => setLocationForm({ ...locationForm, country: e.target.value })}
+                    placeholder={tr('UAE')}
+                  />
+                </div>
+                <div>
+                  <Label>{tr('Type')}</Label>
+                  <Select
+                    value={locationForm.locationType}
+                    onValueChange={(locationType) => setLocationForm({ ...locationForm, locationType })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {['store', 'vault', 'supplier', 'courier', 'customer', 'other'].map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {tr(value)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" disabled={saving}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {tr('Add location')}
+                </Button>
+              </form>
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                {locations.map((location) => (
+                  <div key={location.id} className="rounded-lg border bg-background p-3">
+                    <div className="font-semibold">{location.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {location.city}
+                      {location.country ? `, ${location.country}` : ''} · {tr(location.location_type)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
-    </main>
+    </WatchPortal>
   );
 }

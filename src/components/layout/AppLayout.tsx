@@ -1,3 +1,5 @@
+import { TradingReservations } from '@/features/watches/WatchReservations';
+
 import { Outlet, useLocation } from 'react-router-dom';
 import { useLayoutEffect, useState } from 'react';
 import { AppSidebar, MobileBottomNav } from './AppSidebar';
@@ -80,6 +82,8 @@ export function AppLayout() {
           <div className="app-content-scroll flex-1 min-h-0 overflow-y-auto">
             <div className="app-page-shell">
               <div className="app-page-content">
+                {['/trading/stock', '/trading/cash', '/trading/orders'].includes(location.pathname) && <TradingReservations />}
+
                 <Outlet />
               </div>
             </div>

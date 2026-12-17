@@ -1,4 +1,5 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {useWatchAccess} from '@/features/watches/useWatchAccess';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ZoomControls } from '@/components/shared/ZoomControls';
 import { Home, ShoppingCart, Wallet, MessageCircle, Menu, X, Settings, Store, Bell, LogOut, Truck, Watch, type LucideIcon } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -30,7 +31,7 @@ const PRIMARY_NAV = [
 
 const DRAWER_NAV = [
   { path: '/c/merchants',     icon: Store,      en: 'Merchants',     ar: 'التجار' },
-  { path: '/c/watches',       icon: Watch,      en: 'Watches',       ar: 'الساعات' },
+
   { path: '/c/settings',      icon: Settings,   en: 'Settings',      ar: 'الإعدادات' },
 ] as const;
 
@@ -70,16 +71,23 @@ export function CustomerLayout() {
   const isWalletPhone = isMobile && (location.pathname === '/c/wallet' || location.pathname === '/c/wallet/');
   // Shipments draws the same header on a phone, with its own tab lit in the bottom bar.
   const isShipmentsPhone = isMobile && (location.pathname === '/c/shipments' || location.pathname === '/c/shipments/');
-  const ownsShell = isHomeRoute || isOrdersPhone || isWalletPhone || isShipmentsPhone;
+  const isWatchesPhone = isMobile && /^\/c\/watches\/?$/.test(location.pathname);
+  const ownsShell = isWatchesPhone || isHomeRoute || isOrdersPhone || isWalletPhone || isShipmentsPhone;
   const chatUnread = useChatStore(s => Object.values(s.unreadCounts).reduce((sum, n) => sum + (n || 0), 0));
   const displayName = resolveCustomerDisplayName(customerProfile, lang);
 
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   // Merchants, Settings and any other drawer-only page belong to More.
-  const moreActive = !PRIMARY_NAV.some(item => isActive(item.path));
+  const watchAccess=useWatchAccess();
+  const watches=!!watchAccess.merchantId;
+  const primary=watches?[{path:'/c/watches',icon:Watch,en:'Luxury Watches',ar:'الساعات الفاخرة'},...PRIMARY_NAV.filter(item=>['/c/notifications','/c/chat'].includes(item.path))]:PRIMARY_NAV;
+  const moreActive = !primary.some(item => isActive(item.path));
   const go = (path: string) => { navigate(path); setDrawerOpen(false); };
 
-  const allNav = [...PRIMARY_NAV, ...DRAWER_NAV];
+  const allNav = [...primary, ...DRAWER_NAV.filter(item=>!watches||item.path==='/c/settings')];
+  const landing=isHomeRoute||location.pathname==='/c/dashboard';
+  if(watchAccess.checking&&landing)return <p role="status">{isRTL?'جارٍ التحميل…':'Loading…'}</p>;
+  if(watches&&(landing||/^\/c\/(orders|wallet|shipments|merchants)(\/|$)/.test(location.pathname)))return <Navigate to="/c/watches" replace/>;
 
   const sidebar = (
     <aside
@@ -190,7 +198,7 @@ export function CustomerLayout() {
             to reach it instead of it always being visible. `main`'s
             bottom padding above keeps content from sitting underneath it. */}
         {isMobile && ownsShell && (
-          <CustomerHomeNav lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={go} onMore={() => setDrawerOpen(true)} activeKey={isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
+          <CustomerHomeNav lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={go} onMore={() => setDrawerOpen(true)} activeKey={isWatchesPhone ? 'watches' : isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
         )}
         {isMobile && !ownsShell && (
           <nav
@@ -203,7 +211,7 @@ export function CustomerLayout() {
               paddingRight: 'var(--safe-area-inset-right, env(safe-area-inset-right, 0px))',
             }}
           >
-            {PRIMARY_NAV.map(item => {
+            {primary.map(item => {
               const active = isActive(item.path);
               return (
                 <button key={item.path} aria-current={active ? 'page' : undefined} onClick={() => go(item.path)} className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold transition-colors', active ? 'text-primary' : 'text-muted-foreground')}>

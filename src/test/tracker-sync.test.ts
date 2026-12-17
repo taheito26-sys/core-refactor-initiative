@@ -84,6 +84,20 @@ describe('saveTrackerStateNow', () => {
     snapshotInMock.mockResolvedValue({ data: [], error: null });
   });
 
+  it('routes funded stock through the guarded snapshot RPC and rejects older projections', async () => {
+    const { state } = (await import('@/lib/tracker-state')).createEmptyState();
+    const funded = { ...state, watchFundingCursor: 0 };
+    const row = { state: funded, updated_at: '2026-12-17T10:00:00Z', write_generation: 0 };
+    maybeSingleMock.mockResolvedValue({ data: row, error: null });
+    await expect(saveTrackerStateNow(state)).rejects.toThrow('Funding changed');
+    expect(rpcMock).not.toHaveBeenCalled();
+    await saveTrackerStateNow(funded);
+    expect(rpcMock).toHaveBeenCalledWith('save_funded_tracker', expect.objectContaining({
+      _expected_updated_at: row.updated_at, _expected_generation: 0, _fifo: 0, _cash: [],
+    }));
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+
   it('overwrites the cloud snapshot when replaceExisting is enabled', async () => {
     const emptyState: TrackerState = {
       batches: [],
@@ -103,7 +117,7 @@ describe('saveTrackerStateNow', () => {
 
     await saveTrackerStateNow(emptyState, { replaceExisting: true });
 
-    expect(selectMock).toHaveBeenCalledWith('state, write_generation, is_cleared');
+    expect(selectMock).toHaveBeenCalledWith('state, updated_at, write_generation, is_cleared');
     expect(deleteMock).toHaveBeenCalledTimes(2);
     expect(deleteEqMock).toHaveBeenCalledWith('user_id', 'user-1');
     expect(rpcMock).toHaveBeenCalledWith(

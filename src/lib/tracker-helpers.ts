@@ -929,6 +929,8 @@ export interface TrackerState {
    * stock through FIFO but carry no revenue or profit. Voided rather than
    * removed, and merged by `updatedAt` (see mergeTransfersByRecency).
    */
+  /** Present only on a reconciled funding pilot. Incremented with each server USDT projection. */
+  watchFundingCursor?: number;
   usdtTransfers?: UsdtTransfer[];
   /** Merchant notebook: one month note per month and one day note per day. */
   merchantNotes?: MerchantNote[];

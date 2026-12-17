@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { assertSavedOrderBuyers } from '@/features/orders/utils/order-buyer';
 // React hook that provides tracker state with cross-device cloud sync
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -93,6 +94,69 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   }, []);
 
 
+  /**
+   * Commit-first variant: writes to the DB synchronously (tracker_snapshots
+   * + cash tables) and only updates React/localStorage state AFTER the
+   * server acknowledges. Throws on failure so the caller can abort its
+   * success toast and surface the error instead.
+   *
+   * Use this for merchant-facing mutations (add stock, add cash, record
+   * trade) where "done" must mean "durable on the server," not "saved
+   * locally and maybe uploaded later."
+   */
+  const applyStateAndCommit = useCallback(async (next: TrackerState, selection: { restoreBuyerIds?: string[] } = {}): Promise<void> => {
+    if (selection.restoreBuyerIds?.length) {
+      next = { ...next, deletedCustomerIds: (next.deletedCustomerIds ?? []).filter(id => !selection.restoreBuyerIds!.includes(id)) };
+    }
+    assertSavedOrderBuyers(stateRef.current, next);
+    if (adminMode || options.preloadedState) {
+      setState(next);
+      stateRef.current = next;
+      setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
+      return;
+    }
+    if (stateRef.current.watchFundingCursor != null) {
+      if (activeTrackerCommits.current || !cloudLoaded || navigator.onLine === false) {
+        throw new Error('Wait for Tracker to sync before changing shared funds.');
+      }
+      const ids = new Set(next.cashLedger?.map(e => e.id));
+      if (stateRef.current.cashLedger?.some(e => !ids.has(e.id))) {
+        throw new Error('Use an offsetting entry to correct enrolled cash movements.');
+      }
+    }
+    mutationRevision.current += 1;
+    const startingAfterClear = isTrackerDataCleared();
+    prepareTrackerWrite();
+    const prev = stateRef.current;
+
+    // Mark in-flight BEFORE either write starts — each write's own
+    // postgres_changes event can fire refreshFromCloud while the *other*
+    // write is still pending, and reading cloud in that window would pull
+    // a stale snapshot/ledger and revert what this commit is adding.
+    activeTrackerCommits.current += 1;
+    cashCommitInFlightUntilRef.current = Date.now() + 8000;
+    try {
+      // Write to DB FIRST — if this throws, React state is not mutated.
+      await saveTrackerStateNow(next, selection);
+      if (startingAfterClear && !await loadCashFromCloud()) throw new Error('Could not reload cash after clearing.');
+      // Reconcile (including empty, so deletes propagate) only for the
+      // cash-authoritative instance — see saveCashToCloud's `reconcile` doc.
+      const cashChanged = startingAfterClear || options.isCashAuthority
+        || JSON.stringify(prev.cashAccounts ?? []) !== JSON.stringify(next.cashAccounts ?? [])
+        || JSON.stringify(prev.cashLedger ?? []) !== JSON.stringify(next.cashLedger ?? []);
+      if (cashChanged) await saveCashToCloud(next.cashAccounts ?? [], next.cashLedger ?? [], options.isCashAuthority ?? false);
+    } finally {
+      activeTrackerCommits.current -= 1;
+      cashCommitInFlightUntilRef.current = 0;
+    }
+
+    // Server acknowledged — now update UI.
+    setState(next);
+    stateRef.current = next;
+    setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
+    triggerVaultBackup(diffTrackerReason(prev, next));
+  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite, cloudLoaded]);
+
   const applyState = useCallback((next: TrackerState) => {
     assertSavedOrderBuyers(stateRef.current, next);
     // In admin preloaded mode, don't persist
@@ -100,6 +164,11 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
       setState(next);
       stateRef.current = next;
       setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
+      return;
+    }
+    // In the pilot a separate cash debounce could beat the stock commit.
+    if (stateRef.current.watchFundingCursor != null) {
+      void applyStateAndCommit(next).catch(error => toast.error(error.message || 'Reload balances before saving.'));
       return;
     }
     mutationRevision.current += 1;
@@ -135,61 +204,7 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
         await saveCashToCloud(next.cashAccounts ?? [], next.cashLedger ?? [], options.isCashAuthority ?? false);
       })().catch(err => console.error('[useTrackerState] saveCashToCloud failed:', err));
     }, 500);
-  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite]);
-
-  /**
-   * Commit-first variant: writes to the DB synchronously (tracker_snapshots
-   * + cash tables) and only updates React/localStorage state AFTER the
-   * server acknowledges. Throws on failure so the caller can abort its
-   * success toast and surface the error instead.
-   *
-   * Use this for merchant-facing mutations (add stock, add cash, record
-   * trade) where "done" must mean "durable on the server," not "saved
-   * locally and maybe uploaded later."
-   */
-  const applyStateAndCommit = useCallback(async (next: TrackerState, selection: { restoreBuyerIds?: string[] } = {}): Promise<void> => {
-    if (selection.restoreBuyerIds?.length) {
-      next = { ...next, deletedCustomerIds: (next.deletedCustomerIds ?? []).filter(id => !selection.restoreBuyerIds!.includes(id)) };
-    }
-    assertSavedOrderBuyers(stateRef.current, next);
-    if (adminMode || options.preloadedState) {
-      setState(next);
-      stateRef.current = next;
-      setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
-      return;
-    }
-    mutationRevision.current += 1;
-    const startingAfterClear = isTrackerDataCleared();
-    prepareTrackerWrite();
-    const prev = stateRef.current;
-
-    // Mark in-flight BEFORE either write starts — each write's own
-    // postgres_changes event can fire refreshFromCloud while the *other*
-    // write is still pending, and reading cloud in that window would pull
-    // a stale snapshot/ledger and revert what this commit is adding.
-    activeTrackerCommits.current += 1;
-    cashCommitInFlightUntilRef.current = Date.now() + 8000;
-    try {
-      // Write to DB FIRST — if this throws, React state is not mutated.
-      await saveTrackerStateNow(next, selection);
-      if (startingAfterClear && !await loadCashFromCloud()) throw new Error('Could not reload cash after clearing.');
-      // Reconcile (including empty, so deletes propagate) only for the
-      // cash-authoritative instance — see saveCashToCloud's `reconcile` doc.
-      const cashChanged = startingAfterClear || options.isCashAuthority
-        || JSON.stringify(prev.cashAccounts ?? []) !== JSON.stringify(next.cashAccounts ?? [])
-        || JSON.stringify(prev.cashLedger ?? []) !== JSON.stringify(next.cashLedger ?? []);
-      if (cashChanged) await saveCashToCloud(next.cashAccounts ?? [], next.cashLedger ?? [], options.isCashAuthority ?? false);
-    } finally {
-      activeTrackerCommits.current -= 1;
-      cashCommitInFlightUntilRef.current = 0;
-    }
-
-    // Server acknowledged — now update UI.
-    setState(next);
-    stateRef.current = next;
-    setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
-    triggerVaultBackup(diffTrackerReason(prev, next));
-  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite]);
+  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite, applyStateAndCommit]);
 
   // Handle preloaded state (admin view)
   useEffect(() => {

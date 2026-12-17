@@ -121,10 +121,37 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
     applyState(next);
   };
 
+  const watchLoginKey = ['watch-login',userId,merchantProfile?.merchant_id];
+  const { data: watchLogin } = useQuery({
+    queryKey: watchLoginKey, enabled: !!userId && !!merchantProfile?.merchant_id,
+    gcTime: 0, retry: false,
+    queryFn: async () => {
+      const {data,error}=await supabase.rpc('my_watch_login' as never);
+      if(error) throw error;
+      return data as string|null;
+    },
+  });
+
   const invalidateConnections = () => {
+    qc.invalidateQueries({queryKey:watchLoginKey});
     qc.invalidateQueries({ queryKey: ['crm-connected-customers', merchantProfile?.merchant_id] });
     qc.invalidateQueries({ queryKey: ['merchant-connected-customers', merchantProfile?.merchant_id] });
   };
+
+  const revokeWatch = async () => {
+    if (!watchLogin || !window.confirm(t.lang==='ar'
+      ? 'إيقاف دخول الساعات والوصول إلى الأرصدة المشتركة؟ ستبقى العمليات السابقة محفوظة.'
+      : 'Disconnect the watch login and block access to shared funds? Existing transactions will be retained.')) return;
+    const {error}=await supabase.rpc('revoke_watch_login' as never,{linked_user:watchLogin} as never);
+    if(error){toast.error(t('customerDisconnectFailed'));return;}
+    invalidateConnections();
+    toast.success(t.lang==='ar'?'تم إيقاف دخول الساعات':'Watch login disconnected');
+  };
+  const watchAccessBadge = (row:CustomerRow) => watchLogin && watchLogin===row.linkedPortalUserId ? (
+    <button type="button" className="rowBtn" style={{color:'var(--brand)',whiteSpace:'normal'}} onClick={()=>void revokeWatch()}>
+      {t.lang==='ar'?'الساعات الفاخرة · قطع الاتصال':'Luxury Watches · Disconnect'}
+    </button>
+  ) : null;
 
   const [showCustModal, setShowCustModal] = useState(false);
   const [editingCust, setEditingCust] = useState<Customer | null>(null);
@@ -135,11 +162,13 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginConfirm, setLoginConfirm] = useState('');
+  const [portalType,setPortalType]=useState<'usdt'|'watches'>('usdt');
   const [loginError, setLoginError] = useState('');
   const [loginSaving, setLoginSaving] = useState(false);
 
   const openCreateLogin = (c: Customer) => {
     setLoginModalCust(c);
+    setPortalType('usdt');
     setLoginUsername('');
     setLoginPassword('');
     setLoginConfirm('');
@@ -167,7 +196,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
       const cust = loginModalCust;
       const { data, error } = await supabase.functions.invoke('admin-create-customer-login', {
         body: {
-          username, password: loginPassword,
+          username, password: loginPassword, portalType,
           displayName: cust.name, phone: cust.phone,
           customerId: cust.id,
         },
@@ -186,7 +215,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
           ...latest,
           customers: (latest.customers ?? []).map(c => (c.id === cust.id ? { ...c, portalUserId } : c)),
         });
-        await syncCustomerToPortal(cust, portalUserId);
+        if(portalType==='usdt') await syncCustomerToPortal(cust, portalUserId);
       }
       invalidateConnections();
     } catch (err) {
@@ -479,6 +508,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                       )}
                     </div>
                     <span className="mono" style={{ fontSize: 9, color: 'var(--muted)' }}>{shortRef('CUS', c.id)}</span>
+                    {watchAccessBadge(c)}
                     {c.portalUsername && <span className="mono" style={{ fontSize: 10, color: 'var(--brand)' }}>@{c.portalUsername}</span>}
                   </div>
                   <span className={`pill ${c.tier === 'A' ? 'good' : c.tier === 'B' ? 'warn' : ''}`}
@@ -514,7 +544,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                 {c.source === 'local' ? (
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button className="rowBtn" style={{ flex: 1, minHeight: 36 }} onClick={() => openEditCustomer(c)}>Edit</button>
-                    {c.linkedPortalUserId ? (
+                    {watchLogin && c.linkedPortalUserId===watchLogin ? null : c.linkedPortalUserId ? (
                       <button className="rowBtn" style={{ flex: 1, minHeight: 36, color: 'var(--brand)' }} disabled={syncingId === c.id} onClick={() => syncCustomerToPortal(c, c.linkedPortalUserId)}>
                         {syncingId === c.id ? '…' : t('customerSyncToPortal')}
                       </button>
@@ -556,7 +586,8 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                     <td style={{ fontWeight: 700 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span>{resolveCustomerName(c, t.lang)}</span>
-                        {c.portalUsername && <span className="mono" style={{ fontSize: 10, color: 'var(--brand)' }}>@{c.portalUsername}</span>}
+                        {watchAccessBadge(c)}
+                    {c.portalUsername && <span className="mono" style={{ fontSize: 10, color: 'var(--brand)' }}>@{c.portalUsername}</span>}
                         {c.linkedPortalUserId && (
                           <span className="pill good" style={{ fontSize: 10 }} title={t('customerPortalLinkedHint')}>Connected</span>
                         )}
@@ -587,7 +618,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                         {c.source === 'local' ? (
                           <>
                             <button className="rowBtn" onClick={() => openEditCustomer(c)}>Edit</button>
-                            {c.linkedPortalUserId ? (
+                            {watchLogin && c.linkedPortalUserId===watchLogin ? null : c.linkedPortalUserId ? (
                               <button className="rowBtn" style={{ color: 'var(--brand)' }} disabled={syncingId === c.id} onClick={() => syncCustomerToPortal(c, c.linkedPortalUserId)}>
                                 {syncingId === c.id ? '…' : t('customerSyncToPortal')}
                               </button>
@@ -710,6 +741,16 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
             The customer signs into the customer portal with this username and password — no email needed.
           </div>
+          <FormField label={t.lang==='ar'?'نوع بوابة العميل':'Customer portal type'}>
+            <select className="inputBox" style={{width:'100%',minHeight:40}} disabled={loginSaving} value={portalType}
+              onChange={e=>setPortalType(e.target.value==='watches'?'watches':'usdt')}>
+              <option value="usdt">{t.lang==='ar'?'عميل USDT عادي':'Standard USDT customer'}</option>
+              <option value="watches">{t.lang==='ar'?'الساعات الفاخرة':'Luxury Watches'}</option>
+            </select>
+          </FormField>
+          {portalType==='watches'&&<p role="note" style={{fontWeight:600}}>
+          {t.lang==='ar'?'أنشئ هذا الحساب لنفسك فقط. يسمح بإدارة الساعات واستخدام مخزون USDT والنقد والحسابات البنكية المرتبطة بنشاطك.':'Create this login only for yourself. It can manage watches and spend from your shared USDT stock, cash and bank accounts.'}
+          </p>}
           <FormField label="Username *">
             <input
               className="inputBox"

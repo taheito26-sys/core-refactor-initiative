@@ -73,7 +73,8 @@ export interface MerchantTransferMeta {
 export interface UsdtTransfer {
   id: string;
   ts: number;
-  kind: UsdtTransferKind;
+  kind: UsdtTransferKind | 'watch_in' | 'watch_out';
+  watchId?: string;
   amountUSDT: number;
   /** Counterparty merchant display name — also the matching key when no relationship is linked. */
   counterpartyName: string;
@@ -121,8 +122,12 @@ export interface UsdtTransfer {
   updatedAt?: number;
 }
 
+export function isWatchTransfer(t: Pick<UsdtTransfer, 'kind'>): t is UsdtTransfer & { kind: 'watch_in' | 'watch_out' } {
+  return t.kind === 'watch_in' || t.kind === 'watch_out';
+}
+
 export function isTransferIn(t: Pick<UsdtTransfer, 'kind'>): boolean {
-  return t.kind === 'borrow_in' || t.kind === 'lend_return';
+  return t.kind === 'watch_in' || t.kind === 'borrow_in' || t.kind === 'lend_return';
 }
 
 export function isTransferActive(t: UsdtTransfer | null | undefined): t is UsdtTransfer {
@@ -195,7 +200,7 @@ export function getUsdtTransferBalances(transfers: UsdtTransfer[] | undefined): 
   const map = new Map<string, UsdtTransferBalance>();
   for (const t of transfers || []) {
     if (!isTransferActive(t)) continue;
-    if (isMerchantTransfer(t)) continue;
+    if (isWatchTransfer(t) || isMerchantTransfer(t)) continue;
     const key = transferCounterpartyKey(t);
     const row = map.get(key) || {
       key,
@@ -257,6 +262,7 @@ export function latestBatchPrice(batches: Batch[]): number {
  * entered on it; returned USDT uses the purchase price nearest its date.
  */
 export function provisionalTransferPrice(t: UsdtTransfer, batches: Batch[]): number {
+  if (isWatchTransfer(t)) return Number(t.refPriceQAR);
   if (isMerchantTransfer(t)) return Number(t.merchantTransfer?.priceQAR) || 0;
   if (t.kind === 'borrow_in') {
     if (Number(t.refPriceQAR) > 0) return Number(t.refPriceQAR);
@@ -288,6 +294,10 @@ export function resolveTransferInPrices(
   const prices = new Map<string, number>();
   const groups = new Map<string, { ins: UsdtTransfer[]; outs: UsdtTransfer[] }>();
   for (const t of transfers) {
+    if (isWatchTransfer(t)) {
+      if (isTransferIn(t)) prices.set(t.id, provisional(t));
+      continue;
+    }
     if (isMerchantTransfer(t)) continue;
     const pair = t.kind === 'borrow_in' || t.kind === 'borrow_repay' ? 'borrow' : 'lend';
     const key = `${pair}|${transferCounterpartyKey(t)}`;

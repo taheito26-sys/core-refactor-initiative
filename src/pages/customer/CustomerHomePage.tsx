@@ -19,6 +19,7 @@ import { listSharedOrdersForActor, getCashAccountsForUser, type WorkflowOrder } 
 import { getLocalizedCurrencyName } from '@/lib/currency-locale';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { useNotifications } from '@/hooks/useNotifications';
+import {WatchPurchaseRecords} from '@/features/watches/WatchPurchaseRecords';
 import { CustomerHomeView } from '@/features/customer/home/CustomerHomeView';
 import { buildActivity } from '@/features/customer/home/home-model';
 import { useRateTrend } from '@/features/customer/home/useRateTrend';
@@ -425,7 +426,7 @@ export default function CustomerHomePage() {
         onToggleEmergencyInfo={() => setShowEmergencyInfo(v => !v)}
         onOpenStatement={() => setShowStatement(true)}
         onShareBalance={balanceData.accounts.length ? () => setShowBalanceShare(true) : undefined}
-        belowHero={belowHero}
+        belowHero={<>{belowHero}<WatchPurchaseRecords key={userId}/></>}
       />
 
       <LoanStatementSheet open={showStatement} onOpenChange={setShowStatement} lang={lang === 'ar' ? 'ar' : 'en'} statements={historyStatements} />

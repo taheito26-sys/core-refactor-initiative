@@ -104,6 +104,7 @@ export function buildStateFrom(
     deletedLoanIds: Array.isArray(stored?.deletedLoanIds) ? stored.deletedLoanIds : [],
     deletedBatchIds: Array.isArray(stored?.deletedBatchIds) ? stored.deletedBatchIds : [],
     deletedRepaymentIds: Array.isArray(stored?.deletedRepaymentIds) ? stored.deletedRepaymentIds : [],
+    ...(stored?.watchFundingCursor != null ? { watchFundingCursor: stored.watchFundingCursor } : {}),
     usdtTransfers: Array.isArray(stored?.usdtTransfers) ? stored.usdtTransfers : [],
     merchantNotes: Array.isArray(stored?.merchantNotes) ? stored.merchantNotes : [],
     deletedMerchantNoteIds: Array.isArray(stored?.deletedMerchantNoteIds) ? stored.deletedMerchantNoteIds : [],

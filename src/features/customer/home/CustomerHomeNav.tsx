@@ -1,4 +1,4 @@
-import { Bell, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { Bell, Watch, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import '@/styles/customer-home.css';
 import '@/styles/customer-theme.css';
 
@@ -10,7 +10,7 @@ function HomeSolid() {
 export function CustomerHomeNav({ lang, chatUnread, notificationsUnread = 0, onNavigate, onMore, activeKey = 'home' }: {
   lang: 'en' | 'ar'; chatUnread: number; notificationsUnread?: number; onNavigate: (path: string) => void; onMore: () => void;
   /** Which of home / orders / notifications / chat is the current page. */
-  activeKey?: 'home' | 'orders' | 'cash' | 'notifications' | 'chat' | 'shipments';
+  activeKey?: 'home' | 'orders' | 'cash' | 'notifications' | 'chat' | 'shipments' | 'watches';
 }) {
   const t = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   const items = [
@@ -22,10 +22,14 @@ export function CustomerHomeNav({ lang, chatUnread, notificationsUnread = 0, onN
     { key: 'chat', label: t('Chats', 'المحادثات'), icon: <MessageCircle strokeWidth={1.7} />, go: () => onNavigate('/c/chat'), badge: chatUnread, on: activeKey === 'chat' },
     { key: 'more', label: t('More', 'المزيد'), icon: <Menu strokeWidth={1.9} />, go: onMore },
   ];
+  const visible=activeKey==='watches' ? [
+   {key:'watches',label:t('Watches','الساعات'),icon:<Watch strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches'),on:true,badge:0},
+   ...items.filter(item=>['notifications','chat','more'].includes(item.key))
+  ]:items;
   return (
     <nav className="ch-nav" dir={lang === 'ar' ? 'rtl' : 'ltr'} aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}>
       <div className="ch-nav-in">
-        {items.map(i => (
+        {visible.map(i => (
           <button key={i.key} type="button" className={`ch-nav-item ${i.on ? 'on' : ''}`} aria-current={i.on ? 'page' : undefined} onClick={i.go}>
             <span className="ch-nav-ic">{i.icon}</span>
             {i.badge ? <span className="ch-badge">{i.badge > 9 ? '9+' : i.badge}</span> : null}
