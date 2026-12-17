@@ -11,6 +11,7 @@
   h1 { font-size:24px; margin:0 0 4px; }
   .sub { color:#94a3b8; margin:0 0 20px; font-size:14px; }
   a.btn { display:block; text-align:center; background:#3b82f6; color:#fff; text-decoration:none; font-weight:700; font-size:17px; padding:16px; border-radius:14px; }
+  a.btn.alt { background:#334155; font-size:15px; }
   .size { text-align:center; color:#94a3b8; font-size:12px; margin:8px 0 22px; }
   ol { padding-inline-start:22px; margin:0; }
   li { margin-bottom:12px; font-size:15px; }
@@ -25,8 +26,10 @@
   <h1>Raseed</h1>
   <p class="sub">تطبيق رصيد لأندرويد · Raseed for Android</p>
 
-  <a class="btn" href="/downloads/raseed-v2.5-lite.apk" download>تحميل التطبيق · Download</a>
-  <p class="size">APK · ~9.7 MB</p>
+  <a class="btn" id="full" href="/downloads/raseed-v2.92-debug.apk" download>تحميل التطبيق · Download</a>
+  <p class="size" id="full-size">APK · ~9.7 MB</p>
+  <a class="btn alt" id="lite" href="/downloads/raseed-v2.92-lite.apk" download>نسخة لايت (بدون قراءة الرسائل) · Lite (no SMS)</a>
+  <p class="size" id="lite-size">APK · ~9.7 MB</p>
 
   <div class="tip">افتح هذه الصفحة في <b>Chrome</b> وليس داخل واتساب.<div class="en">Open this page in <b>Chrome</b>, not inside WhatsApp.</div></div>
   <br>
@@ -41,5 +44,20 @@
     </ol>
   </div>
 </main>
+<script>
+// Links follow the live release manifest, so this page never points at an old build.
+fetch('/app-version.json?t=' + Date.now(), { cache: 'no-store' })
+  .then(function (r) { return r.json(); })
+  .then(function (m) {
+    [['full', m.android], ['lite', m.android_lite]].forEach(function (x) {
+      var a = document.getElementById(x[0]);
+      if (!a || !x[1] || !x[1].apkUrl) return;
+      a.href = x[1].apkUrl;
+      var size = document.getElementById(x[0] + '-size');
+      if (size) size.textContent = 'APK \u00b7 v' + x[1].versionName + (x[1].size ? ' \u00b7 ~' + (x[1].size / 1048576).toFixed(1) + ' MB' : '');
+    });
+  })
+  .catch(function () {});
+</script>
 </body>
 </html>
