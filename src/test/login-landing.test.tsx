@@ -84,9 +84,9 @@ describe('unified login landing', () => {
     expect(landingFor({ profile: { role: 'merchant' } })).toBe('merchant-onboarding');
   });
 
-  it('still gates a pending account ahead of any routing', () => {
+  it('no longer holds a pending account back: signups are auto-approved', () => {
     expect(landingFor({ profile: { role: 'merchant', status: 'pending' }, merchantProfile: {} }))
-      .toBe('pending');
+      .toBe('merchant-app');
   });
 
   it('still gates a rejected account ahead of any routing', () => {

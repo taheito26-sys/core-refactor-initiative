@@ -146,7 +146,6 @@ import LoginPage from "./pages/auth/LoginPage";
 import SignupPage from "./pages/auth/SignupPage";
 import VerifyEmailPage from "./pages/auth/VerifyEmailPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
-import PendingApprovalPage from "./pages/auth/PendingApprovalPage";
 import AccountRejectedPage from "./pages/auth/AccountRejectedPage";
 
 // CustomerLayout is the one customer-portal import kept eager — it's the
@@ -372,9 +371,7 @@ const App = () => (
                 <Route path="/market-radar" element={<Navigate to="/radar" replace />} />
 
                 {/* Pending approval — requires auth but not profile */}
-                <Route path="/pending-approval" element={
-                  <AuthGuard><PendingApprovalPage /></AuthGuard>
-                } />
+                <Route path="/pending-approval" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/account-rejected" element={
                   <AuthGuard><AccountRejectedPage /></AuthGuard>
                 } />

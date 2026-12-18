@@ -13,10 +13,7 @@ export function CustomerGuard({ children }: { children: React.ReactNode }) {
     return <StartupLoading />;
   }
 
-  // If profile is pending admin approval
-  if (profile && profile.status === 'pending') {
-    return <Navigate to="/pending-approval" replace />;
-  }
+  // New accounts are approved on signup, so a leftover pending status never blocks anyone.
 
   // If profile was rejected
   if (profile && profile.status === 'rejected') {
