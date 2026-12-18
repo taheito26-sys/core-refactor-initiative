@@ -5,6 +5,8 @@ import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
 import { useAuth } from '@/features/auth/auth-context';
 import { WatchLookup } from './WatchLookup';
 import { WatchDashboard } from './WatchDashboard';
+import { WatchDemo } from './WatchDemo';
+import { demoBase, isDemoPath } from './watch-demo';
 import { watchPage } from './watch-dashboard';
 import { useQuery } from '@tanstack/react-query';
 import { readDeals, qar } from './watch-deals';
@@ -357,6 +359,7 @@ function WatchDocuments({
 }
 
 export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 'controls'>) {
+  const { pathname } = useLocation();
   const { merchantId, checking, failed, retry } = useWatchAccess();
   const ar = useT().isRTL;
   if (checking) return <p role="status">{ar ? 'جارٍ التحقق…' : 'Checking watch access…'}</p>;
@@ -378,6 +381,7 @@ export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 
         </Link>
       </div>
     );
+  if (isDemoPath(pathname)) return <WatchDemo controls={controls} />;
   return <DealerInventory controls={controls} key={merchantId} merchantId={merchantId} />;
 }
 
@@ -677,6 +681,12 @@ function DealerInventory({
             ['stock', ar ? 'المخزون' : 'Stock', Boxes],
           ]}
         />
+      )}
+      {tab === 'dashboard' && (
+        <Link className="wd-line wd-demo-entry" to={demoBase}>
+          <strong>{ar ? 'عرض تجريبي' : 'Explore demo'}</strong>
+          <span>{ar ? '٤ مبيعات · ٦ ساعات بالمخزون' : '4 sales · 6 in stock'} ›</span>
+        </Link>
       )}
       {book.isError ? (
         <p role="alert">{ar ? 'تعذر تحميل الصفقات' : 'Could not load deals.'}</p>

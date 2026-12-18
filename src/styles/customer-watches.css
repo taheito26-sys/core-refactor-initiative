@@ -727,3 +727,63 @@
 .watch-body:has(#watch-locations[open]:first-child) .wf-inventory {
   display: none;
 }
+
+.watch-body .wd-demo-entry,
+.wd-demo-banner {
+  background: #fff5dc;
+  color: #724708;
+  border: 1px solid #f3d48d;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.watch-body .wd-demo-entry {
+  order: -1;
+}
+.watch-body .wd-demo-banner a {
+  color: inherit;
+  text-decoration: underline;
+}
+.wd-cycle summary span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.wd-cycle small {
+  color: var(--watch-muted);
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  margin-block: 4px;
+}
+.wd-cycle ol {
+  margin: 12px 6px 16px;
+  border-inline-start: 2px solid var(--watch-line);
+  padding-inline-start: 16px;
+}
+.wd-cycle li {
+  position: relative;
+  font-size: 13px;
+}
+.wd-cycle li + li {
+  margin-top: 16px;
+}
+.wd-cycle li:before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -22px;
+  top: 4px;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  background: var(--th-ad);
+}
+.wd-cycle .wf-summary {
+  display: flex;
+}
+.watch-body .wd-cycle[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}

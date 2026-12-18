@@ -1,3 +1,4 @@
+import {isDemoPath,demoRoute} from '@/features/watches/watch-demo';
 import {watchPage} from '@/features/watches/watch-dashboard';
 import {useWatchAccess} from '@/features/watches/useWatchAccess';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -199,7 +200,7 @@ export function CustomerLayout() {
             to reach it instead of it always being visible. `main`'s
             bottom padding above keeps content from sitting underneath it. */}
         {isMobile && ownsShell && (
-          <CustomerHomeNav watchSection={watchPage(location.pathname)} lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={go} onMore={() => setDrawerOpen(true)} activeKey={isWatchesPhone ? 'watches' : isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
+          <CustomerHomeNav watchSection={watchPage(location.pathname)} lang={lang} chatUnread={chatUnread} notificationsUnread={unreadCount} onNavigate={isDemoPath(location.pathname)?path=>go(demoRoute(path)):go} onMore={() => setDrawerOpen(true)} activeKey={isWatchesPhone ? 'watches' : isHomeRoute ? 'home' : isWalletPhone ? 'cash' : isShipmentsPhone ? 'shipments' : 'orders'} />
         )}
         {isMobile && !ownsShell && (
           <nav

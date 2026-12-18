@@ -12,10 +12,20 @@ import {
 import { useT } from '@/lib/i18n';
 import { qar, type Deal } from './watch-deals';
 import { reportingDay } from './watch-reports';
+import { demoBase } from './watch-demo';
 import { watchPerformance } from './watch-dashboard';
 import type { WatchItem } from './watch-inventory';
 
-export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchItem[] }) {
+export function WatchDashboard({
+  deals,
+  items,
+  demo = false,
+}: {
+  deals: Deal[];
+  items: WatchItem[];
+  demo?: boolean;
+}) {
+  const base = demo ? demoBase : '/c/watches';
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const now = reportingDay().slice(0, 7);
@@ -140,14 +150,14 @@ export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchIt
             w.status === 'in_stock' &&
             !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
         ) && (
-          <Link to="/c/watches/orders?new=sell">
+          <Link to={base + (demo ? '/orders' : '/orders?new=sell')}>
             <ShoppingBag />
-            {t('Sell watch', 'بيع ساعة')}
+            {demo ? t('View sales', 'عرض المبيعات') : t('Sell watch', 'بيع ساعة')}
           </Link>
         )}
-        <Link to="/c/watches/stock?new=buy">
+        <Link to={base + (demo ? '/stock' : '/stock?new=buy')}>
           <Boxes />
-          {t('Buy stock', 'شراء مخزون')}
+          {demo ? t('View stock', 'عرض المخزون') : t('Buy stock', 'شراء مخزون')}
         </Link>
       </div>
       <section className="ch-card watch-panel">
@@ -162,7 +172,7 @@ export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchIt
             [t('Customer balances due', 'مستحقات العملاء'), money(outstanding), 'orders'],
             [t('Supplier balances due', 'مستحقات الموردين'), money(payable), 'stock'],
           ].map(([key, value, path]) => (
-            <Link key={key} to={'/c/watches/' + path}>
+            <Link key={key} to={base + '/' + path}>
               {key}
               <bdi dir="ltr">{value}</bdi>
             </Link>
@@ -177,7 +187,7 @@ export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchIt
       <section className="ch-card watch-panel">
         <div className="wd-line">
           <h2>{t('Latest orders', 'أحدث الطلبات')}</h2>
-          <Link to="/c/watches/orders">
+          <Link to={base + '/orders'}>
             {t('All orders', 'كل الطلبات')} <ArrowUpRight size={15} />
           </Link>
         </div>
@@ -185,7 +195,7 @@ export function WatchDashboard({ deals, items }: { deals: Deal[]; items: WatchIt
         {recent.map((d) => {
           const w = items.find((i) => i.id === d.watch_id);
           return (
-            <Link className="wd-order" key={d.id} to={'/c/watches/orders?q=' + d.id}>
+            <Link className="wd-order" key={d.id} to={base + '/orders?q=' + d.id}>
               <ReceiptText size={18} />
               <span>
                 {w ? [w.brand, w.model].join(' ') : d.party}
