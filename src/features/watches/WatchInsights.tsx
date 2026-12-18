@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ChevronDown, Clock3, ArrowUpDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import type { WatchItem } from './watch-inventory';
+import { knownWatchPhoto } from './watch-photo';
 import { fmt, type Deal } from './watch-deals';
 import { ageDays, costOf, percent, rateText, realized, salesStats, type SortKey } from './watch-insights';
 
@@ -42,6 +43,7 @@ export function WatchSort({
   change: (k: SortKey) => void;
 }) {
   const t = useLabels();
+  const photo = item ? item.photo_url ?? knownWatchPhoto(item.brand, item.model) : null;
   const dlg = useRef<HTMLDialogElement>(null);
   const label = t('Sort & filter', 'ترتيب وتصفية');
   return (
@@ -310,7 +312,7 @@ export function DealSummary({
   return (
     <summary className="wi-summary" data-tone={tone}>
       <span className="wi-top">
-        {item?.photo_url && <img className="wi-photo" src={item.photo_url} alt={`${item.brand} ${item.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
+        {photo && <img className="wi-photo" src={photo} alt={`${item!.brand} ${item!.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
         <strong>
           <bdi>{item ? item.brand + ' ' + item.model : d.watch_id}</bdi>
         </strong>
