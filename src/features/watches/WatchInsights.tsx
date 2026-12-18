@@ -43,7 +43,6 @@ export function WatchSort({
   change: (k: SortKey) => void;
 }) {
   const t = useLabels();
-  const photo = item ? item.photo_url ?? knownWatchPhoto(item.brand, item.model) : null;
   const dlg = useRef<HTMLDialogElement>(null);
   const label = t('Sort & filter', 'ترتيب وتصفية');
   return (
@@ -270,6 +269,7 @@ export function DealSummary({
   received?: string | null;
 }) {
   const t = useLabels();
+  const photo = item ? item.photo_url ?? knownWatchPhoto(item.brand, item.model) : null;
   const sale = d.side === 'sell';
   const gain = realized(d);
   const margin = percent(gain, d.total_qar);
