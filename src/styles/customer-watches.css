@@ -1210,19 +1210,3 @@
 .watch-body .wc .wi-totals small {
   color: white;
 }
-
-/* The merchant bottom bar is mounted on the body, so it follows the app theme. While the watch
-   portal is on screen it takes the portal's light palette instead. */
-body:has(.watch-portal) .mobile-bottom-nav {
-  background: #fff;
-  border-top-color: color-mix(in srgb, var(--th-ink) 12%, white);
-  box-shadow: 0 -6px 20px color-mix(in srgb, var(--th-ink) 8%, transparent);
-  backdrop-filter: none;
-}
-body:has(.watch-portal) .mobile-bottom-nav__item {
-  color: color-mix(in srgb, var(--th-ink) 62%, white);
-}
-body:has(.watch-portal) .mobile-bottom-nav__item.is-active {
-  background: var(--th-all);
-  color: var(--th-ad);
-}
