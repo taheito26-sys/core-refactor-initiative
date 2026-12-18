@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { TransactionPanel } from './TransactionPanel';
 import { DemoSwap } from './DemoSwap';
 import { WatchCrm } from './WatchCrm';
 import { WatchDealForm, type Editor } from './WatchDealForm';
@@ -26,11 +27,13 @@ export function WatchDemo({
   const page = watchPage(route.pathname);
   const { data, save } = useDemoLedger(scope);
   const [error, setError] = useState('');
+  const [filter, onFilter] = useState('');
+  const [expanded, setExpanded] = useState(false);
   const [sort, setSort] = useState<SortKey>('recent');
   const [query, setQuery] = useState('');
   useEffect(() => {
     document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
-  }, [route.pathname, route.search]);
+  }, [route.pathname]);
   if (!data)
     return (
       <p role="alert">
@@ -62,7 +65,9 @@ export function WatchDemo({
     try {
       const id = save((draft) => postDemo(draft, payload));
       setError('');
+      document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
       setSort('recent');
+      onFilter('');
       setQuery('');
       const list =
         action === 'swap' || (existing?.side === 'sell' && action === 'deliver')
@@ -94,7 +99,7 @@ export function WatchDemo({
               'تعذر حفظ التجربة. راجع الحقول وتخزين المتصفح.',
             ),
       );
-      document.querySelector('.watch-portal')?.scrollIntoView?.();
+      document.querySelector('.lw-panel')?.scrollTo?.(0, 0);
     }
   }
   const place = (id: string) => {
@@ -105,6 +110,21 @@ export function WatchDemo({
   const orders = page === 'orders';
   const available = all.filter((c) => !c.order?.delivered_at);
   const cycles = (orders ? all.filter((c) => c.order) : available)
+    .filter(
+      ({ item, purchase, order }) =>
+        !filter ||
+        (orders
+          ? filter === 'due'
+            ? order!.paid_qar < order!.total_qar
+            : filter === 'done'
+              ? !!order!.delivered_at
+              : !order!.delivered_at
+          : filter === 'available'
+            ? item.status === 'in_stock' && !order
+            : filter === 'reserved'
+              ? !!order
+              : (ageDays(purchase.delivered_at) ?? 0) >= 60),
+    )
     .filter(({ item, purchase, order }) =>
       [
         item.brand,
@@ -315,54 +335,80 @@ export function WatchDemo({
           ]}
         />
       )}
-      {error && (
+      {error && !editor && action !== 'swap' && (
         <p role="alert" className="text-destructive">
           {error}
         </p>
       )}
-      <section className="ch-card watch-panel">
-        <div className="grid grid-cols-3 gap-1 text-center">
-          {funding.accounts.map((a) => (
-            <div key={a.source}>
-              <small>{a.name}</small>
-              <strong className="block text-sm break-all" dir="ltr">
-                {fmt(a.balance)}
-              </strong>
-              {a.currency}
-            </div>
-          ))}
+      <section className="lw-balances">
+        {page !== 'dashboard' && (
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <span>
+              {t('Demo balances', 'الأرصدة التجريبية')} {expanded ? '−' : '+'}
+            </span>
+            <bdi dir="ltr">{fmt(funding.accounts[0].balance)} USDT</bdi>
+          </button>
+        )}
+        <div hidden={page !== 'dashboard' && !expanded}>
+          <div className="lw-wallets">
+            {funding.accounts.map((a) => (
+              <div key={a.source}>
+                <small>
+                  {a.source === 'stock' ? 'USDT' : a.source === 'cash' ? t('Cash', 'نقد') : t('Bank', 'بنك')}
+                </small>
+                <strong className="block text-sm break-all" dir="ltr">
+                  {fmt(a.balance)}
+                </strong>
+                <small>{a.currency}</small>
+              </div>
+            ))}
+          </div>
+          <small>
+            {t(
+              'Saved in this browser only. Use fictional details.',
+              'محفوظ في هذا المتصفح فقط. استخدم بيانات وهمية.',
+            )}
+          </small>
         </div>
-        <small>
-          {t(
-            'Saved in this browser only. Use fictional details.',
-            'محفوظ في هذا المتصفح فقط. استخدم بيانات وهمية.',
-          )}
-        </small>
       </section>
-      {action === 'swap' ? (
-        <DemoSwap key={data.revision} initial={watch} data={data} place={place} save={submit} cancel={back} />
-      ) : editor ? (
-        <section className="ch-card watch-panel">
-          <WatchDealForm
-            key={route.search + data.revision}
-            demo
-            editor={editor}
-            items={data.items}
-            funding={funding}
-            locations={directory.locations.filter((l) => l.active)}
-            book={{
-              deals: data.deals,
-              contacts: directory.contacts.filter((c) => c.active),
-              contactLinks: directory.links,
-              bankSources: ['bank'],
-              buyers: [],
-            }}
-            busy={false}
-            cancel={back}
-            save={submit}
-          />
-        </section>
-      ) : page === 'crm' ? (
+      {(editor || action === 'swap') && (
+        <TransactionPanel demo error={error} cancel={back}>
+          {action === 'swap' ? (
+            <DemoSwap
+              key={data.revision}
+              initial={watch}
+              data={data}
+              place={place}
+              save={submit}
+              cancel={back}
+            />
+          ) : (
+            editor && (
+              <section className="ch-card watch-panel">
+                <WatchDealForm
+                  key={route.search + data.revision}
+                  demo
+                  editor={editor}
+                  items={data.items}
+                  funding={funding}
+                  locations={directory.locations.filter((l) => l.active)}
+                  book={{
+                    deals: data.deals,
+                    contacts: directory.contacts.filter((c) => c.active),
+                    contactLinks: directory.links,
+                    bankSources: ['bank'],
+                    buyers: [],
+                  }}
+                  busy={false}
+                  cancel={back}
+                  save={submit}
+                />
+              </section>
+            )
+          )}
+        </TransactionPanel>
+      )}
+      {page === 'crm' ? (
         <WatchCrm
           key={params.get('kind') ?? 'customer'}
           base={demoBase}
@@ -377,7 +423,7 @@ export function WatchDemo({
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 items-center gap-2">
+          <div className="lw-actions grid grid-cols-2 items-center gap-2">
             <Link className="wf-primary" to={route.pathname + (orders ? '?new=sell' : '?new=buy')}>
               {orders ? t('Sell watch', 'بيع ساعة') : t('Buy stock', 'شراء مخزون')}
             </Link>
@@ -388,7 +434,16 @@ export function WatchDemo({
           {orders ? (
             <SalesTotals rows={cycles.map((c) => c.order!)} />
           ) : (
-            <StockTotals costs={costs} ages={held.map((c) => ageDays(c.purchase.delivered_at))} />
+            <StockTotals
+              sites={held.map((c) =>
+                city(
+                  directory.locations.find((l) => l.id === c.item.current_location_id)?.city ??
+                    t('Unassigned', 'بدون موقع'),
+                ),
+              )}
+              costs={costs}
+              ages={held.map((c) => ageDays(c.purchase.delivered_at))}
+            />
           )}
           <div className="wi-tools">
             <input
@@ -398,14 +453,14 @@ export function WatchDemo({
               aria-label={t('Search watches', 'بحث عن ساعة')}
               placeholder={t('Watch, ref, city…', 'ساعة، مرجع، مدينة…')}
             />
-            <WatchSort orders={orders} value={sort} change={setSort} />
+            <WatchSort filter={filter} onFilter={onFilter} orders={orders} value={sort} change={setSort} />
           </div>
           {!cycles.length && <p>{t('No matching watches', 'لا توجد ساعات مطابقة')}</p>}
           {(target ? [target, ...cycles.filter((c) => c !== target)] : cycles).map(
             ({ item, purchase, order }, index) => (
               <details
                 className="ch-card watch-panel wd-cycle wi-card"
-                key={item.id + route.search}
+                key={item.id}
                 open={!!target && index === 0}
               >
                 <DealSummary

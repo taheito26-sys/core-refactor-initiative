@@ -2,17 +2,9 @@ import { WatchAnalytics } from './WatchAnalytics';
 import { realized, percent, rateText } from './watch-insights';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowUpRight,
-  Boxes,
-  ShoppingBag,
-  TrendingUp,
-  ReceiptText,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { ArrowUpRight, Boxes, ShoppingBag, ReceiptText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { qar, type Deal } from './watch-deals';
+import { fmt, qar, type Deal } from './watch-deals';
 import { reportingDay } from './watch-reports';
 import { demoBase } from './watch-demo';
 import { watchPerformance } from './watch-dashboard';
@@ -38,7 +30,7 @@ export function WatchDashboard({
   const peak = Math.max(1, ...months.map((m) => Math.abs(m.revenue)));
   const money = (value: number) => qar(value / 100);
   const label = (key: string, full = false) =>
-    new Date(key + '-01T12:00:00Z').toLocaleDateString(ar ? 'ar-QA' : 'en-GB', {
+    new Date(key + '-01T12:00:00Z').toLocaleDateString(ar ? 'ar-QA-u-nu-latn' : 'en-GB', {
       month: full ? 'long' : 'short',
       year: full ? 'numeric' : undefined,
       timeZone: 'UTC',
@@ -60,7 +52,7 @@ export function WatchDashboard({
       <section className="wd-hero">
         <div className="wd-line">
           <span>
-            <TrendingUp size={17} /> {t('Net revenue', 'صافي الإيرادات')}
+            <span>{t('Net revenue', 'صافي الإيرادات')}</span> · QAR
           </span>
           <div className="wd-month">
             <button aria-label={t('Previous month', 'الشهر السابق')} onClick={() => setMonth(months[4].key)}>
@@ -77,12 +69,12 @@ export function WatchDashboard({
           </div>
         </div>
         <bdi dir="ltr" className="wd-value">
-          {money(period.revenue)}
+          {fmt(period.revenue / 100)}
         </bdi>
-        <div className="wd-totals">
+        <div className="wd-totals" data-loss={period.profit < 0}>
           <div>
             {t('Realized profit', 'الربح المحقق')}
-            <bdi dir="ltr">{money(period.profit)}</bdi>
+            <bdi dir="ltr">{fmt(period.profit / 100)}</bdi>
           </div>
           <div>
             {t('Margin', 'هامش الربح')}
@@ -127,6 +119,22 @@ export function WatchDashboard({
             ))}
           </div>
         )}
+        <div className="wd-actions">
+          {items.some(
+            (w) =>
+              w.status === 'in_stock' &&
+              !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
+          ) && (
+            <Link to={base + '/orders?new=sell'}>
+              <ShoppingBag />
+              {t('Sell watch', 'بيع ساعة')}
+            </Link>
+          )}
+          <Link to={base + '/stock?new=buy'}>
+            <Boxes />
+            {t('Buy stock', 'شراء مخزون')}
+          </Link>
+        </div>
         <details>
           <summary>{t('Revenue breakdown', 'تفاصيل الإيرادات')}</summary>
           {[
@@ -148,22 +156,6 @@ export function WatchDashboard({
           </p>
         </details>
       </section>
-      <div className="wd-actions">
-        {items.some(
-          (w) =>
-            w.status === 'in_stock' &&
-            !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
-        ) && (
-          <Link to={base + '/orders?new=sell'}>
-            <ShoppingBag />
-            {t('Sell watch', 'بيع ساعة')}
-          </Link>
-        )}
-        <Link to={base + '/stock?new=buy'}>
-          <Boxes />
-          {t('Buy stock', 'شراء مخزون')}
-        </Link>
-      </div>
       <WatchAnalytics
         deals={deals}
         items={items}

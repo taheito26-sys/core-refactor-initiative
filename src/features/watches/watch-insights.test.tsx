@@ -69,3 +69,23 @@ describe('Watch list insights', () => {
     expect(container.querySelector('summary')).toHaveTextContent('53.4%');
   });
 });
+
+it('keeps stock capital aligned with search and restores the list after closing a swap', () => {
+  const { container } = render(
+    <MemoryRouter initialEntries={[demoBase + '/stock']}>
+      <WatchDemo scope="stock-capital" />
+    </MemoryRouter>,
+  );
+  const capital = () => container.querySelector('.lw-capital')!;
+  expect(capital()).toHaveTextContent('260,137.50 QAR');
+  expect(capital()).toHaveTextContent('61,137.5');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Dubai' } });
+  expect(capital()).toHaveTextContent('61,137.50 QAR');
+  expect(capital()).not.toHaveTextContent('Hong Kong');
+  fireEvent.click(screen.getByRole('link', { name: 'Swap watches' }));
+  const panel = container.querySelector('.lw-panel')!;
+  expect(panel).toHaveAttribute('open');
+  fireEvent.click(within(panel as HTMLElement).getByText('Cancel'));
+  expect(screen.getByRole('searchbox')).toHaveValue('Dubai');
+  expect(container.querySelectorAll('.wi-card')).toHaveLength(2);
+});

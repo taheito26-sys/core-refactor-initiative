@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ChevronDown, Clock3, ArrowUpDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import type { WatchItem } from './watch-inventory';
@@ -19,7 +20,7 @@ function Metrics({ values }: { values: [string, string][] }) {
   return (
     <span className="wi-metrics">
       {values.map(([label, value]) => (
-        <span key={label}>
+        <span key={label} data-negative={value.startsWith('-')}>
           <small>{label}</small>
           <bdi dir="ltr">{value}</bdi>
         </span>
@@ -29,35 +30,100 @@ function Metrics({ values }: { values: [string, string][] }) {
 }
 export function WatchSort({
   orders,
+  filter,
+  onFilter,
   value,
   change,
 }: {
   orders: boolean;
+  filter?: string;
+  onFilter?: (key: string) => void;
   value: SortKey;
   change: (k: SortKey) => void;
 }) {
   const t = useLabels();
+  const dlg = useRef<HTMLDialogElement>(null);
+  const label = t('Sort & filter', 'ترتيب وتصفية');
   return (
-    <label className="wi-sort">
-      <ArrowUpDown size={15} />
-      <select
-        aria-label={t('Sort by', 'ترتيب حسب')}
-        value={value}
-        onChange={(e) => change(e.target.value as SortKey)}
+    <>
+      <button
+        className="lw-filter"
+        aria-label={label}
+        onClick={() => dlg.current?.showModal()}
+        data-active={value !== 'recent' || !!filter}
       >
-        <option value="recent">{t('Newest first', 'الأحدث أولاً')}</option>
-        {orders ? (
-          <>
-            <option value="profit">{t('Highest profit', 'الأعلى ربحاً')}</option>
-            <option value="margin">{t('Highest margin', 'أعلى هامش')}</option>
-            <option value="due">{t('Most to collect', 'الأكثر استحقاقاً')}</option>
-          </>
-        ) : (
-          <option value="age">{t('Oldest first', 'الأقدم أولاً')}</option>
-        )}
-        <option value="cost">{t('Highest cost', 'الأعلى تكلفة')}</option>
-      </select>
-    </label>
+        <ArrowUpDown size={17} />
+        {label}
+      </button>
+      <dialog
+        className="lw-sheet"
+        ref={dlg}
+        aria-label={label}
+        onClick={(e) => {
+          if (e.target === dlg.current) dlg.current.close();
+        }}
+      >
+        <div className="grid gap-4">
+          <h2>{label}</h2>
+          <label>
+            {t('Sort by', 'ترتيب حسب')}
+
+            <select
+              aria-label={t('Sort by', 'ترتيب حسب')}
+              value={value}
+              onChange={(e) => change(e.target.value as SortKey)}
+            >
+              <option value="recent">{t('Newest first', 'الأحدث أولاً')}</option>
+              {orders ? (
+                <>
+                  <option value="profit">{t('Highest profit', 'الأعلى ربحاً')}</option>
+                  <option value="margin">{t('Highest margin', 'أعلى هامش')}</option>
+                  <option value="due">{t('Most to collect', 'الأكثر استحقاقاً')}</option>
+                </>
+              ) : (
+                <option value="age">{t('Oldest first', 'الأقدم أولاً')}</option>
+              )}
+              <option value="cost">{t('Highest cost', 'الأعلى تكلفة')}</option>
+            </select>
+          </label>
+          {onFilter && (
+            <label>
+              {orders ? t('Order status', 'حالة الطلب') : t('Inventory', 'المخزون')}
+              <select value={filter} onChange={(e) => onFilter(e.target.value)}>
+                <option value="">{t('All', 'الكل')}</option>
+                {orders ? (
+                  <>
+                    <option value="due">{t('To collect', 'للتحصيل')}</option>
+                    <option value="open">{t('Awaiting handover', 'بانتظار التسليم')}</option>
+                    <option value="done">{t('Delivered', 'تم التسليم')}</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="available">{t('Available', 'متاحة')}</option>
+                    <option value="reserved">{t('Reserved', 'محجوزة')}</option>
+                    <option value="aged">{t('Held 60+ days', 'منذ ٦٠ يوماً أو أكثر')}</option>
+                  </>
+                )}
+              </select>
+            </label>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => {
+                change('recent');
+                onFilter?.('');
+                dlg.current?.close();
+              }}
+            >
+              {t('Reset', 'إعادة ضبط')}
+            </button>
+            <button className="wf-primary" onClick={() => dlg.current?.close()}>
+              {t('Done', 'تم')}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
 export function SalesTotals({ rows }: { rows: Deal[] }) {
@@ -81,35 +147,76 @@ export function SalesTotals({ rows }: { rows: Deal[] }) {
     </div>
   );
 }
-export function StockTotals({ costs, ages }: { costs: (number | null)[]; ages: (number | null)[] }) {
+
+export function StockTotals({
+  costs,
+  ages,
+  sites,
+}: {
+  costs: (number | null)[];
+  ages: (number | null)[];
+  sites: string[];
+}) {
   const t = useLabels();
-  const known = costs.filter((x): x is number => x !== null);
-  const days = ages.filter((x): x is number => x !== null);
-  const total = known.reduce((s, n) => s + Math.round(n * 100), 0) / 100;
+  const known = costs.filter((n): n is number => n !== null);
+  const days = ages.filter((n): n is number => n !== null);
+  const amounts = new Map<string, number>();
+  costs.forEach((c, i) => {
+    if (c != null) amounts.set(sites[i], (amounts.get(sites[i]) ?? 0) + Math.round(c * 100));
+  });
+  const rows = [...amounts].sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((sum, [, value]) => sum + value, 0);
+  const colors = ['var(--th-ad)', 'var(--watch-muted)', 'var(--lw-gold)', '#485e75', '#976c5d'];
   return (
-    <div className="wi-totals">
-      <div className="wd-line">
-        <strong>
-          {t('Stock', 'المخزون')} · {costs.length}
-        </strong>
-        <small>QAR</small>
+    <section className="lw-capital ch-card watch-panel">
+      <div>
+        <small>
+          {t('Stock capital', 'رأس مال المخزون')} · {costs.length}{' '}
+          {t(costs.length === 1 ? 'watch' : 'watches', 'ساعة')}
+        </small>
+        <strong dir="ltr">{known.length ? money(total / 100) + ' QAR' : '—'}</strong>
       </div>
-      <Metrics
-        values={[
-          [t('Total cost', 'إجمالي التكلفة'), known.length ? money(total) : '—'],
-          [t('Avg. cost', 'متوسط التكلفة'), known.length ? money(total / known.length) : '—'],
-          [
-            t('Avg. days', 'متوسط الأيام'),
-            days.length ? String(Math.round(days.reduce((a, b) => a + b, 0) / days.length)) : '—',
-          ],
-        ]}
-      />
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <small>{t('Average cost', 'متوسط التكلفة')}</small>
+          <bdi>{known.length ? money(total / 100 / known.length) + ' QAR' : '—'}</bdi>
+        </div>
+        <div>
+          <small>{t('Average holding', 'متوسط الاحتفاظ')}</small>
+          <bdi>
+            {days.length
+              ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) + ' ' + t('days', 'يوم')
+              : '—'}
+          </bdi>
+        </div>
+      </div>
+      {total > 0 && (
+        <div>
+          <div className="lw-segments" aria-label={t('Capital distribution', 'توزيع رأس المال')}>
+            {rows.map(([site, value], i) => (
+              <i
+                key={site}
+                style={{ background: colors[i % colors.length], width: (value / total) * 100 + '%' }}
+              />
+            ))}
+          </div>
+          {rows.map(([site, value], i) => (
+            <div className="wd-line" key={site}>
+              <span>
+                <i className="wa-dot" style={{ background: colors[i % colors.length] }} />
+                {site}
+              </span>
+              <bdi>{money(value / 100)}</bdi>
+            </div>
+          ))}
+        </div>
+      )}
       {known.length < costs.length && (
         <small>
           {t('Missing costs excluded', 'التكاليف المفقودة مستبعدة')} · {costs.length - known.length}
         </small>
       )}
-    </div>
+    </section>
   );
 }
 function Strip({ value }: { value: number | null }) {
@@ -132,7 +239,7 @@ export function StockFigures({
   const days = ageDays(date);
   const share = percent(cost, total);
   return (
-    <span className="wi-record">
+    <span className="wi-record" data-aged={days != null && days >= 60}>
       <Metrics
         values={[
           [t('Cost · QAR', 'التكلفة · ر.ق'), money(cost)],
@@ -212,7 +319,11 @@ export function DealSummary({
         <ChevronDown size={16} />
       </span>
       <span className="wi-meta">
-        {[item?.reference || item?.serial_number, city, d.deal_date].filter(Boolean).join(' · ')}
+        {(item?.reference || item?.serial_number) && (
+          <bdi dir="ltr">{item.reference || item.serial_number}</bdi>
+        )}
+        {city && <span>{city}</span>}
+        <time dir="ltr">{d.deal_date}</time>
       </span>
       {sale ? (
         <>

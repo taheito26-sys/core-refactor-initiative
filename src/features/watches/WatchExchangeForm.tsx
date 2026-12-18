@@ -67,7 +67,7 @@ export function WatchExchangeForm({
     </>
   );
   const buttons = (title: string, blocked = false) => (
-    <div className="flex flex-wrap gap-2">
+    <div className="lw-review flex flex-wrap gap-2">
       <Button disabled={!canPost || busy || blocked}>{title}</Button>
       <Button variant="outline" type="button" disabled={busy} onClick={cancel}>
         {t('Cancel', 'إلغاء')}
@@ -437,6 +437,45 @@ export function WatchExchangeForm({
         </fieldset>
       </div>
       <div aria-live="polite" className="rounded-lg border bg-card p-3 font-semibold">
+        <h3>{t('Settlement preview', 'معاينة التسوية')}</h3>
+        {first > 0 && second > 0 && (
+          <>
+            <p>
+              {t('Outgoing', 'المسلّمة')}{' '}
+              <bdi>
+                {fmt(Number(out))} {unit}
+              </bdi>{' '}
+              · {t('Incoming', 'الواردة')}{' '}
+              <bdi>
+                {fmt(Number(inc))} {unit}
+              </bdi>
+            </p>
+            {purchase && (
+              <p>
+                {t('Projected profit', 'الربح المتوقع')}{' '}
+                <bdi>{qar(first / 100 - purchase.total_qar - purchase.fee_qar)}</bdi>
+              </p>
+            )}
+            {!linked && unit === 'USDT' && (
+              <p>
+                {t('Difference', 'الفرق')} <bdi>{fmt(Math.abs(Number(out) - Number(inc)))} USDT</bdi>
+              </p>
+            )}
+            {funding.accounts.map((a) => {
+              const paid = legs
+                .filter((l) => l.source === a.source)
+                .reduce((sum, l) => sum + Number(l.amount), 0);
+              return paid > 0 ? (
+                <p key={a.source}>
+                  {a.name} · {t('After payment', 'بعد الدفع')}{' '}
+                  <bdi>
+                    {fmt(a.balance - a.held + (quote.payable ? -paid : paid))} {a.currency}
+                  </bdi>
+                </p>
+              ) : null;
+            })}
+          </>
+        )}
         {linked ? (
           <p>
             {t('Collect', 'تحصيل')} {qar(first / 100)} · {t('Pay separately', 'دفع منفصل')}{' '}

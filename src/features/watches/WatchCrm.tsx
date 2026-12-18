@@ -140,6 +140,13 @@ export function WatchCrm({
             >
               <Icon size={17} />
               {label}
+              <small>
+                {
+                  (key === 'location' ? locations : contacts.filter((c) => c.kind === key)).filter(
+                    (e) => e.active,
+                  ).length
+                }
+              </small>
             </button>
           ))}
         </div>
@@ -362,7 +369,7 @@ export function WatchCrm({
                       ],
                       [t('Due', 'المستحق'), money(due)],
                     ].map(([k, v]) => (
-                      <span key={k}>
+                      <span key={k} data-negative={String(v).startsWith('-')}>
                         <small>{k}</small>
                         <bdi dir="ltr">{v}</bdi>
                       </span>

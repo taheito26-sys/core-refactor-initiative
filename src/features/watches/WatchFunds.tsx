@@ -6,7 +6,7 @@ import { WatchDeals } from './WatchDeals';
 import { WatchReservations } from './WatchReservations';
 import type { WatchItem, WatchLocation } from './watch-inventory';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coins, Landmark, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { useAuth } from '@/features/auth/auth-context';
 import { Button } from '@/components/ui/button';
@@ -56,6 +56,14 @@ export function WatchFunds({
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const fmt = (amount: number, digits = 2) =>
     amount.toLocaleString('en-US', { maximumFractionDigits: digits });
+  const qarByType = (type: 'hand' | 'bank') =>
+    funds.data?.accounts
+      .filter(
+        (a) =>
+          a.currency === 'QAR' &&
+          (type === 'bank' ? a.type === 'bank' : a.type === 'hand' || a.type === 'vault'),
+      )
+      .reduce((n, a) => n + a.amount, 0) ?? 0;
   const labels = {
     bank: ar ? 'بنك' : 'Bank',
     hand: ar ? 'نقد' : 'Cash',
@@ -106,7 +114,11 @@ export function WatchFunds({
           )}
         </section>
       )}
-      <section className="ch-card watch-funds" aria-label={ar ? 'الأرصدة' : 'Balances'}>
+      <section
+        className="ch-card lw-shared"
+        hidden={tab !== 'dashboard' && !funds.isError}
+        aria-label={ar ? 'الأرصدة' : 'Balances'}
+      >
         <div hidden={tab !== 'dashboard' && !funds.isError}>
           <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
             <div>
@@ -135,6 +147,40 @@ export function WatchFunds({
             </Button>
           </div>
         </div>
+        {funds.data && !funds.isError && (
+          <div hidden={tab !== 'dashboard'}>
+            <div className="lw-wallets">
+              {[
+                [t('USDT stock', 'رصيد USDT'), fmt(funds.data.usdt, 8)],
+                [t('Bank · QAR', 'بنك · ر.ق'), fmt(qarByType('bank'))],
+                [t('Cash · QAR', 'نقد · ر.ق'), fmt(qarByType('hand'))],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <small>{label}</small>
+                  <strong dir="ltr">{value}</strong>
+                </div>
+              ))}
+            </div>
+            <details className="border-t px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">
+                {ar ? 'الحسابات حسب العملة' : 'Accounts by currency'} ({funds.data.accounts.length})
+              </summary>
+              <bdi dir="ltr">{fmt(funds.data.qar)} QAR</bdi>
+              {funds.data.accounts.map((account) => (
+                <div key={account.id} className="mt-2 flex flex-wrap justify-between gap-1 border-t pt-2">
+                  <span>
+                    {account.name} · {labels[account.type] ?? account.type}
+                  </span>
+                  <bdi dir="ltr" className="font-semibold tabular-nums">
+                    {fmt(account.amount, 8)} {account.currency}
+                  </bdi>
+                </div>
+              ))}
+            </details>
+          </div>
+        )}
+      </section>
+      <section className="ch-card watch-funds">
         {funds.isError ? (
           <p role="alert" className="p-4 text-sm text-destructive">
             {ar ? 'تعذر التحقق من الأرصدة. حاول التحديث.' : 'Could not verify balances. Refresh to retry.'}
@@ -145,49 +191,6 @@ export function WatchFunds({
           </p>
         ) : (
           <>
-            <div hidden={tab !== 'dashboard'}>
-              <div className="watch-values">
-                {[
-                  {
-                    to: 'stock',
-                    icon: Coins,
-                    title: ar ? 'مخزون USDT' : 'USDT stock',
-                    value: fmt(funds.data.usdt, 8) + ' USDT',
-                  },
-                  {
-                    to: 'cash',
-                    icon: Landmark,
-                    title: ar ? 'إجمالي حسابات الريال' : 'QAR accounts',
-                    value: fmt(funds.data.qar) + ' QAR',
-                  },
-                ].map(({ to, icon: Icon, title, value }) => (
-                  <div key={to} className="min-w-0">
-                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Icon className="h-4 w-4 text-primary" />
-                      {title}
-                    </span>
-                    <bdi dir="ltr" className="mt-2 block break-words text-2xl font-bold tabular-nums">
-                      {value}
-                    </bdi>
-                  </div>
-                ))}
-              </div>
-              <details className="border-t px-4 py-3 text-sm">
-                <summary className="cursor-pointer font-medium">
-                  {ar ? 'الحسابات حسب العملة' : 'Accounts by currency'} ({funds.data.accounts.length})
-                </summary>
-                {funds.data.accounts.map((account) => (
-                  <div key={account.id} className="mt-2 flex flex-wrap justify-between gap-1 border-t pt-2">
-                    <span>
-                      {account.name} · {labels[account.type] ?? account.type}
-                    </span>
-                    <bdi dir="ltr" className="font-semibold tabular-nums">
-                      {fmt(account.amount, 8)} {account.currency}
-                    </bdi>
-                  </div>
-                ))}
-              </details>
-            </div>
             <WatchDeals
               tab={tab}
               book={book}

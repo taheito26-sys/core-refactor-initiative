@@ -9,9 +9,9 @@ import { stockRows, capitalGroups, profitLeaders } from './watch-directory';
 import { percent, rateText } from './watch-insights';
 
 const colors = [
-  'hsl(var(--chart-2))',
-  'hsl(var(--chart-1))',
-  'hsl(var(--chart-3))',
+  'var(--th-ad)',
+  'var(--watch-muted)',
+  'var(--lw-gold)',
   'hsl(var(--chart-4))',
   'hsl(var(--chart-5))',
   'var(--brand)',

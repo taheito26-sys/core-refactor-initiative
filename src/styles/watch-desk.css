@@ -1,0 +1,815 @@
+/* Customer watch desk. All tokens are scoped to the watch portal. */
+.ch-root.watch-portal {
+  --th-ad: #08785c;
+  --th-vol: #142822;
+  --th-vn: #08785c;
+  --th-all: #edf7f2;
+  --th-ink: #142822;
+  --watch-line: #e1e6e3;
+  --watch-muted: #64716d;
+  --lw-caption: #64716d;
+  --lw-deep: #142822;
+  --lw-warning: #d99a35;
+  --lw-loss: #c24141;
+  --pad: 12px;
+  --lw-gold: #b89a60;
+  background: #f5f6f4;
+  color: var(--th-ink);
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ch-root.watch-portal[dir='rtl'] {
+  font-family: 'IBM Plex Sans Arabic', Tahoma, sans-serif;
+}
+.watch-portal .watch-body {
+  margin: 0 auto;
+  padding: 12px 12px 24px;
+  gap: 12px;
+  width: 100%;
+  max-width: 920px;
+}
+.watch-portal .lw-header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--lw-deep);
+  color: white;
+  margin: 8px auto 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  width: min(calc(100% - 24px), 896px);
+}
+.watch-portal .lw-header[data-compact='true'] .lw-title {
+  display: none;
+}
+.watch-portal .lw-header[data-compact='true'] {
+  margin-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+
+.lw-bar,
+.lw-title,
+.lw-account,
+.lw-balances > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.lw-bar > svg,
+.lw-title b {
+  color: var(--lw-gold);
+}
+.lw-brand {
+  flex: 1;
+  min-width: 0;
+}
+.lw-brand > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lw-brand h1 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lw-brand span,
+.lw-account {
+  color: #bfd5cf;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.lw-bar {
+  gap: 2px;
+}
+.lw-brand {
+  margin-inline-start: 6px;
+}
+.lw-bar button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lw-bar button:last-child {
+  border-radius: 50%;
+  background: #ffffff12;
+}
+.lw-bar sup {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 2px;
+  background: var(--lw-warning);
+  color: var(--lw-deep);
+  font-size: 10px;
+  border-radius: 12px;
+  padding: 3px;
+  line-height: 1;
+}
+.lw-account {
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.lw-title {
+  margin-top: 8px;
+  border-top: 1px solid #ffffff21;
+  padding-top: 10px;
+}
+.lw-title h2 {
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.lw-title span {
+  font-size: 12px;
+  background: #ffffff0d;
+  border: 1px solid #ffffff20;
+  padding: 4px 10px;
+  border-radius: 22px;
+  white-space: nowrap;
+}
+.lw-title b {
+  font-size: 15px;
+  margin-inline-end: 3px;
+}
+.watch-portal .watch-body :is(.ch-card, .wi-card, .wd-hero, .wi-totals, .lw-balances) {
+  border: 1px solid var(--watch-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.watch-portal .watch-body :is(.ch-card, .wi-card, .lw-balances) {
+  background: #fff;
+}
+.watch-portal .watch-body :is(.watch-panel, .wi-totals, .wd-hero) {
+  padding: 16px;
+}
+.watch-portal .watch-body :is(h2, h3) {
+  font-size: 16px;
+  font-weight: 600;
+}
+.watch-portal .watch-body :is(.wd-hero, .wi-totals) {
+  background: white;
+  color: var(--th-ink);
+}
+.watch-portal .wd-value {
+  font-size: 28px;
+  font-weight: 700;
+}
+.watch-portal .wd-totals > div:first-child bdi {
+  color: var(--th-ad);
+}
+.watch-portal .wd-month button,
+.watch-portal .wa-days button,
+.watch-portal .watch-refresh {
+  min-height: 44px;
+  min-width: 44px;
+}
+.watch-portal
+  .watch-body
+  :is(
+    .wd-actions a,
+    .wf-primary,
+    .lw-actions a,
+    .inline-flex:is(button),
+    input:not([type='checkbox'], [type='radio']),
+    select
+  ) {
+  min-height: 46px;
+  border-radius: 12px;
+}
+.watch-portal .watch-body :is(.wd-actions a, .lw-actions a, .wf-primary) {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.watch-portal .watch-body :is(.wd-actions a:first-child, .wf-primary) {
+  background: var(--th-ad);
+  color: white;
+}
+.watch-portal .watch-body :is(.wd-actions a + a, .lw-actions a + a) {
+  color: var(--th-vol);
+  border: 1px solid #abcfc1;
+  background: white;
+}
+.watch-portal .wd-demo-banner {
+  padding: 0 10px;
+  gap: 4px;
+  border-color: #efd8aa;
+  background: #fff5df;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.wd-demo-banner > span {
+  flex: 1;
+  min-width: 88px;
+  font-weight: 700;
+}
+.watch-portal .wd-demo-banner :is(button, a) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+}
+.watch-portal .lw-shared {
+  order: -1;
+}
+.watch-portal .lw-wallets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 14px 8px;
+  text-align: center;
+}
+.lw-wallets > div + div {
+  border-inline-start: 1px solid var(--watch-line);
+}
+.lw-wallets small,
+.lw-balances > div > small {
+  color: var(--watch-muted);
+  font-size: 12px;
+}
+.lw-wallets strong {
+  display: block;
+  font-size: clamp(13px, 3.9vw, 17px);
+  overflow-wrap: anywhere;
+  color: var(--th-vol);
+  font-weight: 700;
+}
+.lw-balances > div > small {
+  display: block;
+  text-align: center;
+  padding: 0 8px 10px;
+}
+.lw-balances > button {
+  width: 100%;
+  padding: 0 14px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--th-vol);
+}
+.watch-portal .wi-tools {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.wi-tools:focus-within:has(input:focus) .lw-filter {
+  font-size: 0;
+  gap: 0;
+}
+.watch-portal .lw-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: white;
+  border: 1px solid var(--watch-line);
+  color: var(--th-vol);
+  padding: 0 12px;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.watch-portal .lw-filter[data-active='true'] {
+  background: var(--th-vol);
+  color: white;
+}
+.watch-portal .lw-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 490px);
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 20px 20px 0 0;
+  background: white;
+  color: var(--th-ink);
+}
+.lw-sheet > div {
+  padding: 24px 18px max(24px, env(safe-area-inset-bottom));
+}
+.lw-sheet::backdrop {
+  background: #062d2970;
+}
+.lw-sheet select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.watch-portal .wi-summary .wi-top strong,
+.watch-portal .wc-summary strong,
+.watch-portal .wa-row strong {
+  font-weight: 600;
+  font-size: 14px;
+}
+.watch-portal .wi-summary .wi-meta {
+  display: block;
+  font-size: 12px;
+  color: var(--watch-muted);
+}
+.watch-portal .wi-card .wi-metrics,
+.watch-portal .wc-summary .wi-metrics {
+  background: transparent;
+  border-radius: 0;
+  border-top: 1px solid var(--watch-line);
+  padding: 10px 0 4px;
+}
+.watch-portal .wi-metrics bdi {
+  font-weight: 700;
+}
+.watch-portal .wi-summary[data-tone='loss'] .wi-metrics > span:last-child bdi {
+  color: var(--lw-loss);
+}
+.watch-portal .wi-totals .wi-metrics > span:first-child bdi {
+  font-size: 16px;
+}
+.watch-portal .wi-totals .wi-metrics {
+  align-items: baseline;
+}
+.watch-portal .wi-totals .wi-metrics > span:last-child bdi {
+  color: var(--th-ink);
+}
+.watch-portal .wc-tabs {
+  background: #edf4f1;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 14px;
+}
+.watch-portal .wc-tabs button {
+  background: transparent;
+  position: relative;
+  font-weight: 600;
+  min-height: 48px;
+}
+.wc-tabs small {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 7px;
+  font-size: 11px;
+}
+.watch-portal .wc-summary .wi-metrics > span:nth-child(2) bdi {
+  color: var(--th-ad);
+}
+.watch-portal .wc-summary .wi-metrics > span:last-child bdi {
+  color: var(--th-ink);
+}
+.watch-portal .lw-trade {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.watch-portal .lw-trade fieldset {
+  border: 1px solid var(--watch-line);
+  border-radius: 14px;
+  padding: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.watch-portal .lw-trade fieldset > strong {
+  color: var(--th-vol);
+  font-size: 16px;
+}
+.watch-portal .wf-form .wf-steps {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: white;
+  padding-block: 10px;
+}
+.watch-portal .wf-form .lw-confirm {
+  position: sticky;
+  bottom: calc(70px + env(safe-area-inset-bottom));
+  z-index: 3;
+  box-shadow:
+    0 0 0 8px white,
+    0 -8px 14px #062d2910;
+}
+.watch-portal .wf-form div.lw-confirm {
+  background: white;
+}
+.watch-portal .wf-form {
+  padding-bottom: 20px;
+}
+.watch-portal .wf-form :is(input[name='serial'], input[name='reference'], input[type='number']),
+.watch-portal bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.watch-portal .wf-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.watch-portal .wf-form :is(input, select) {
+  font-weight: 400;
+}
+.watch-portal .wf-summary {
+  background: #eaf7f2;
+  border: 1px solid #cdebe0;
+  border-radius: 14px;
+}
+.watch-portal .wf-form:has(.lw-trade) .wf-summary > strong {
+  display: block;
+  font-size: 18px;
+  margin-block: 12px;
+}
+
+@media (min-width: 760px) {
+  .watch-portal .lw-trade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 359px) {
+  .watch-portal .watch-body :is(.watch-panel, .wi-totals, .wd-hero) {
+    padding: 12px;
+  }
+  .watch-portal .lw-filter {
+    font-size: 0;
+    gap: 0;
+  }
+  .watch-portal .wd-demo-banner {
+    font-size: 11px;
+  }
+  .watch-portal .lw-title h2 {
+    font-size: 22px;
+  }
+  .watch-portal .lw-brand h1 {
+    font-size: 12px;
+  }
+}
+
+.watch-portal .lw-header :is(h1, h2) {
+  font-family: inherit;
+  letter-spacing: normal;
+  color: white;
+}
+.watch-portal .wc-tabs button[aria-pressed='true'] small {
+  color: white;
+}
+.watch-portal .lw-brand h1 {
+  line-height: 1.35;
+}
+.watch-portal .wf-form :is(input, select, button) {
+  scroll-margin-block: 90px 148px;
+}
+.watch-portal .wf-form:has(.lw-trade) button.lw-confirm {
+  position: static;
+  box-shadow: none;
+}
+.watch-portal .watch-body .wi-summary .wi-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.watch-portal .wi-meta > span {
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: #f5f6f4;
+}
+.watch-portal .wi-summary .wi-meta bdi {
+  font-weight: 600;
+  color: var(--watch-muted);
+}
+.watch-portal .watch-body .wi-card {
+  padding: 14px;
+}
+.watch-portal .watch-body .wi-summary {
+  gap: 8px;
+}
+.watch-portal .watch-body .wi-meta time {
+  color: var(--watch-muted);
+  font-size: 12px;
+}
+.watch-portal .watch-body .lw-shared details {
+  font-size: 12px;
+}
+.watch-portal .wf-form input::placeholder {
+  color: var(--lw-caption);
+}
+
+.watch-portal .lw-brand {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.watch-portal .lw-brand h1 {
+  font-weight: 400;
+  font-size: 12px;
+  color: #e1e6e3;
+}
+.watch-portal .lw-brand span {
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+}
+.watch-portal .lw-title {
+  margin-top: 4px;
+  padding-top: 6px;
+}
+.watch-portal .lw-title b {
+  color: #edd8aa;
+}
+.watch-portal .lw-bar button:last-child {
+  background: transparent;
+}
+.watch-portal .watch-body :is(h2, h3),
+.watch-portal .watch-body .wi-summary .wi-top strong,
+.watch-portal .wc-summary strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.watch-portal .watch-body :is(.wd-hero, .wi-totals) small,
+.watch-portal .wd-hero > .wd-line,
+.watch-portal .wd-hero details,
+.watch-portal .wd-totals,
+.watch-portal .watch-body .wd-chart button[aria-pressed] {
+  color: var(--watch-muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.watch-portal .wd-hero details {
+  border-color: var(--watch-line);
+  padding: 0;
+  margin-top: 12px;
+}
+.watch-portal .wd-hero summary {
+  line-height: 44px;
+  font-weight: 600;
+  color: var(--th-ink);
+}
+.watch-portal .wd-hero > .wd-line {
+  gap: 0;
+}
+.watch-portal .wd-hero .wd-value {
+  margin: 0 0 8px;
+}
+.watch-portal .wd-totals {
+  grid-template-columns: 1.35fr 1fr auto;
+}
+.watch-portal .wd-totals bdi,
+.watch-portal .watch-body .wi-metrics bdi {
+  font-size: clamp(13px, 4.1vw, 16px);
+  font-weight: 700;
+  color: var(--th-ink);
+}
+.watch-portal .watch-body .wd-totals > div:first-child bdi,
+.watch-portal .watch-body .wi-totals .wi-metrics > span:nth-child(2) bdi,
+.watch-portal .watch-body .wi-summary[data-tone='gain'] .wi-metrics > span:last-child bdi,
+.watch-portal .watch-body .wc-summary .wi-metrics > span:nth-child(2) bdi,
+.watch-portal .wi-ratio bdi {
+  color: var(--th-ad);
+}
+.watch-portal .watch-body [data-loss='true'].wd-totals > div:first-child bdi,
+.watch-portal .watch-body .wi-summary[data-tone='loss'] :is(.wi-metrics > span:last-child bdi, .wi-ratio bdi),
+.watch-portal .watch-body .wi-foot strong[data-due='true'],
+.watch-portal .watch-body .wi-metrics [data-negative='true'] bdi,
+.watch-portal .watch-body .wc-summary .wi-metrics > span[data-negative='true'] bdi {
+  color: var(--lw-loss);
+}
+.watch-portal .wd-chart {
+  background: none;
+  margin-block: 12px;
+}
+.watch-portal .wd-chart i {
+  min-height: 6px;
+  background: #deebe5;
+  opacity: 1;
+}
+.watch-portal .wd-chart [aria-pressed='true'] i {
+  background: var(--th-ad);
+}
+.watch-portal .watch-body .wi-metrics > span {
+  border: 0;
+  padding-inline: 0 4px;
+}
+.watch-portal .watch-body .wi-metrics small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--watch-muted);
+}
+.watch-portal .wi-meta > span {
+  padding: 0;
+  background: none;
+}
+.watch-portal .wi-meta > * + *::before {
+  content: '· ';
+  color: var(--watch-muted);
+}
+.watch-portal .wi-record[data-aged='true'] .wi-metrics > span:nth-child(2) bdi {
+  color: #855f20;
+}
+.watch-portal .watch-body .lw-capital small,
+.lw-paid {
+  color: var(--watch-muted);
+  font-size: 12px;
+}
+.lw-capital strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+}
+.lw-capital > .grid {
+  padding-block-start: 12px;
+  border-top: 1px solid var(--watch-line);
+}
+.lw-capital .grid bdi {
+  display: block;
+  font-size: clamp(13px, 4vw, 16px);
+  font-weight: 700;
+}
+.lw-capital .wd-line {
+  font-size: 13px;
+  line-height: 24px;
+}
+.lw-segments {
+  height: 7px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.watch-portal .watch-body .wc-tabs {
+  background: white;
+  padding: 0;
+}
+.watch-portal .watch-body .wc-tabs button[aria-pressed='true'] {
+  background: #eef1ef;
+  color: var(--th-ink);
+}
+.watch-portal .watch-body .wc-tabs button small {
+  color: inherit;
+}
+.watch-portal .watch-body .wc .wi-totals {
+  background: none;
+  border: none;
+  padding: 0;
+}
+.watch-portal .watch-body .wc .wi-totals small {
+  color: var(--watch-muted);
+}
+.watch-portal .lw-wallets > div + div {
+  border: 0;
+}
+.watch-portal .watch-body .wd-demo-banner {
+  border: 0;
+  border-radius: 8px;
+}
+.watch-portal .watch-body .lw-balances {
+  border: 0;
+}
+.watch-portal .watch-body .lw-wallets {
+  padding: 8px;
+}
+.watch-portal .watch-body .lw-wallets strong {
+  font-size: 16px;
+}
+.watch-portal .watch-body .wi-card {
+  padding: 16px;
+}
+.watch-portal .wi-card .wi-summary {
+  padding: 0;
+}
+@media (max-width: 359px) {
+  .watch-portal .wd-month {
+    gap: 0;
+    font-size: 11px;
+  }
+  .watch-portal .wd-hero > .wd-line > span {
+    max-width: 80px;
+  }
+  .watch-portal .watch-body .wi-metrics small {
+    font-size: 11px;
+  }
+}
+
+body:has(.lw-panel[open]) {
+  overflow: hidden;
+}
+.watch-portal .lw-panel {
+  margin: 0;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f5f6f4;
+  color: var(--th-ink);
+  border: 0;
+  padding: 0;
+}
+.lw-panel::backdrop {
+  background: #14282266;
+}
+.lw-content {
+  width: min(100%, 860px);
+  margin: auto;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+}
+.lw-content > .wf-form,
+.lw-content > form,
+.watch-portal .lw-panel .watch-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--watch-line);
+}
+.lw-mode {
+  padding: 10px 12px;
+  background: #142822;
+  color: white;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.lw-mode.demo {
+  background: #fff3da;
+  color: #704708;
+}
+.watch-portal .lw-panel .wf-form .lw-confirm,
+.watch-portal .lw-panel .wf-form:has(.lw-trade) button.lw-confirm,
+.watch-portal .lw-panel .lw-review {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 3;
+  box-shadow: 0 0 0 10px white;
+}
+.watch-portal .lw-panel .lw-review {
+  background: white;
+}
+.watch-portal .lw-panel .wf-summary {
+  background: #f5f6f4;
+  color: var(--th-ink);
+  border-color: var(--watch-line);
+}
+.watch-portal .lw-panel .lw-trade fieldset > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.watch-portal .lw-trade svg {
+  color: var(--th-ad);
+}
+.watch-portal .lw-trade fieldset + fieldset svg {
+  color: var(--lw-gold);
+}
+.watch-portal .lw-panel button {
+  min-height: 44px;
+}
+.watch-portal .lw-panel .wf-steps {
+  z-index: 5;
+}
+.watch-portal .lw-panel .wf-steps span {
+  border: 0;
+  border-radius: 12px;
+  background: #f5f6f4;
+  padding: 6px;
+}
+.watch-portal .lw-panel .wf-steps span[data-done='true'] {
+  color: #08785c;
+  background: #e3f4ec;
+}
+.watch-portal .lw-panel .wf-form {
+  padding-bottom: 12px;
+}
+.watch-portal .lw-panel input,
+.watch-portal .lw-panel select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.watch-portal .watch-body .wi-meta time::before {
+  content: none;
+}
+.watch-portal .watch-body .wi-meta > *:not(:first-child) {
+  border-inline-start: 1px solid var(--watch-line);
+  padding-inline-start: 6px;
+}
+.watch-portal .wi-meta > * + *::before {
+  content: none;
+}
+.watch-portal .watch-body .lw-panel .lw-trade fieldset {
+  border-radius: 12px;
+}
+.watch-portal .watch-body .wi-record[data-aged='true'] .wi-metrics > span:nth-child(2) bdi {
+  color: #855f20;
+}
+.watch-portal .lw-panel form:has(.lw-trade) .lw-confirm:disabled {
+  background: #61726c;
+  opacity: 1;
+}
+.watch-portal .watch-body .wd-hero .wd-actions a {
+  border-radius: 8px;
+}
+.watch-portal .lw-header .lw-bar > svg {
+  color: var(--lw-gold);
+}

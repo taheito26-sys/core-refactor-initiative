@@ -712,6 +712,9 @@ export function WatchDealForm({
           <p>
             {buy ? t('Acquisition cost', 'تكلفة الشراء') : t('Margin at handover', 'الربح عند التسليم')}{' '}
             {qar(buy ? (total + fees) / 100 : (total - fees) / 100 - cost)}
+            {!buy && total > 0 && (
+              <bdi dir="ltr"> · {(((total - fees - cost * 100) * 100) / total).toFixed(1)}%</bdi>
+            )}
           </p>
         )}
         {balancePreview.map((a) => (
@@ -729,7 +732,7 @@ export function WatchDealForm({
           )}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex gap-2 lw-confirm">
         {!deal && step > 0 && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => go(step - 1)}>
             {t('Back', 'رجوع')}

@@ -409,6 +409,7 @@ function DealerInventory({
   useEffect(() => {
     document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
   }, [route.pathname, route.search]);
+  const [stockFilter, setStockFilter] = useState('');
   const [sort, setSort] = useState<SortKey>('recent');
   const [filter, setFilter] = useState('');
   const book = useQuery({
@@ -534,6 +535,16 @@ function DealerInventory({
         ? ageDays(received(w))
         : Date.parse(w.acquisition_date || w.created_at) || 0;
   const displayed = atSite
+    .filter(
+      (w) =>
+        site === 'sold' ||
+        !stockFilter ||
+        (stockFilter === 'available'
+          ? w.status === 'in_stock' && !sales.has(w.id)
+          : stockFilter === 'reserved'
+            ? sales.has(w.id)
+            : (ageDays(received(w)) ?? 0) >= 60),
+    )
     .filter((w) =>
       [
         w.id,
@@ -776,12 +787,17 @@ function DealerInventory({
       {stockOnly && !locations.length && !loading && !error && locationPanel}
       {stockOnly && !loading && !error && site !== 'sold' && displayed.length > 0 && (
         <div className="wi-stock-head">
-          <StockTotals costs={costs} ages={held.map((w) => ageDays(received(w)))} />
-          {(filter || site !== 'all') && (
+          <StockTotals
+            sites={held.map((w) => locationById.get(w.current_location_id ?? '')?.city ?? tr('Unassigned'))}
+            costs={costs}
+            ages={held.map((w) => ageDays(received(w)))}
+          />
+          {(stockFilter || filter || site !== 'all') && (
             <button
               type="button"
               onClick={() => {
                 setSite('all');
+                setStockFilter('');
                 setFilter('');
               }}
             >
@@ -841,7 +857,7 @@ function DealerInventory({
       <div hidden={tab !== 'stock'} className="wf-inventory space-y-3">
         {!loading && !error && (
           <section className="ch-card watch-panel">
-            <div className={site !== 'sold' && atSite.length > 1 ? 'wi-tools' : ''}>
+            <div className={site !== 'sold' ? 'wi-tools' : ''}>
               <input
                 type="search"
                 aria-label={ar ? 'بحث في المخزون' : 'Search stock'}
@@ -851,8 +867,14 @@ function DealerInventory({
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
-              {site !== 'sold' && atSite.length > 1 && (
-                <WatchSort orders={false} value={sort} change={setSort} />
+              {site !== 'sold' && (
+                <WatchSort
+                  filter={stockFilter}
+                  onFilter={setStockFilter}
+                  orders={false}
+                  value={sort}
+                  change={setSort}
+                />
               )}
             </div>
             <div className="co-mtop">
@@ -962,6 +984,36 @@ function DealerInventory({
                                         : 'Available to sell'
                                       : tr(item.status)}
                             </span>
+                          )}
+                          {purchase && site !== 'sold' && (
+                            <div className="lw-paid">
+                              <bdi>
+                                {[
+                                  ...new Set(
+                                    purchase.payments
+                                      .filter((p) => p.status !== 'cancelled' && !p.is_fee)
+                                      .map((p) =>
+                                        p.currency === 'USDT'
+                                          ? 'USDT'
+                                          : p.source === 'bank' || book.data?.bankSources.includes(p.source)
+                                            ? ar
+                                              ? 'بنك'
+                                              : 'Bank'
+                                            : ar
+                                              ? 'نقد'
+                                              : 'Cash',
+                                      ),
+                                  ),
+                                  ...(purchase.trade_in_qar ? [ar ? 'مبادلة' : 'Swap'] : []),
+                                ].join(' + ') || (ar ? 'دون دفعات' : 'No payments')}
+                              </bdi>{' '}
+                              ·{' '}
+                              {purchase.paid_qar >= purchase.total_qar
+                                ? ar
+                                  ? 'مدفوع'
+                                  : 'Paid'
+                                : (ar ? 'المتبقي ' : 'Due ') + qar(purchase.total_qar - purchase.paid_qar)}
+                            </div>
                           )}
                           <div className="wd-stock">
                             {site !== 'sold' ? (
