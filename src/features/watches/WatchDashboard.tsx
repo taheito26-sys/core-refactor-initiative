@@ -118,7 +118,7 @@ export function WatchDashboard({
                   <i
                     style={{
                       height: (Math.abs(m.revenue) * 100) / peak + '%',
-                      background: m.revenue < 0 ? '#ff94a6' : undefined,
+                      background: m.revenue < 0 ? 'color-mix(in srgb, var(--bad) 55%, white)' : undefined,
                     }}
                   />
                 </span>

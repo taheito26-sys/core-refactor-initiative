@@ -149,14 +149,14 @@ import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 import PendingApprovalPage from "./pages/auth/PendingApprovalPage";
 import AccountRejectedPage from "./pages/auth/AccountRejectedPage";
 
-// CustomerLayout is the one customer-portal import kept eager â€” it's the
+// CustomerLayout is the one customer-portal import kept eager — it's the
 // small shell (~150 lines) every /c/* route renders into, so a customer
 // needs it immediately on first navigation into the portal regardless of
 // which page they land on.
 import { CustomerLayout } from "@/components/layout/CustomerLayout";
 
 // The customer pages themselves used to be eager too, on the reasoning that
-// "a customer needs one of these on first paint regardless" â€” true once
+// "a customer needs one of these on first paint regardless" — true once
 // they're inside /c/*, but not for /login itself: that page is the very
 // first thing EVERY visitor sees, merchant or customer, before anyone knows
 // which portal they belong to, and it was paying for all ~5,200 lines of
@@ -183,7 +183,7 @@ const DriverStatsPage = React.lazy(() => import("./pages/driver/DriverStatsPage"
 
 // Merchant onboarding, admin, and the merchant app shell's pages were all
 // imported eagerly at module scope, so a customer who never visits any of
-// them still downloaded and parsed all of it on sign-in â€” OrdersPage.tsx
+// them still downloaded and parsed all of it on sign-in — OrdersPage.tsx
 // alone is ~6,200 lines. React.lazy defers the import until the route is
 // actually navigated to, and the single Suspense boundary around <Routes>
 // below only engages for these; the customer/auth pages above never
@@ -224,7 +224,7 @@ function RouteLoadingFallback() {
 
 // Default staleTime: 0 (TanStack Query's own default) meant every mount or
 // window refocus refetched every query from scratch, even ones a realtime
-// channel keeps fresh already (e.g. customer_orders) â€” a customer bouncing
+// channel keeps fresh already (e.g. customer_orders) — a customer bouncing
 // Home -> Orders -> Wallet -> Home re-fetched the same cash accounts,
 // connections, etc. on every hop. 30s gives navigation-speed caching while
 // staying well under any staleness a merchant/customer would notice; tables
@@ -358,10 +358,10 @@ const App = () => (
             <RouteErrorBoundary>
               <React.Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
-                {/* OAuth callback â€” Supabase redirects here after Google consent */}
+                {/* OAuth callback — Supabase redirects here after Google consent */}
                 <Route path="/auth/callback" element={<OAuthCallbackPage />} />
 
-                {/* Auth â€” public */}
+                {/* Auth — public */}
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -371,7 +371,7 @@ const App = () => (
                 <Route path="/radar" element={<PublicRadarPage />} />
                 <Route path="/market-radar" element={<Navigate to="/radar" replace />} />
 
-                {/* Pending approval â€” requires auth but not profile */}
+                {/* Pending approval — requires auth but not profile */}
                 <Route path="/pending-approval" element={
                   <AuthGuard><PendingApprovalPage /></AuthGuard>
                 } />
@@ -379,17 +379,17 @@ const App = () => (
                   <AuthGuard><AccountRejectedPage /></AuthGuard>
                 } />
 
-                {/* Onboarding â€” requires auth */}
+                {/* Onboarding — requires auth */}
                 <Route path="/onboarding" element={
                   <AuthGuard><OnboardingPage /></AuthGuard>
                 } />
 
-                {/* Customer onboarding â€” requires auth */}
+                {/* Customer onboarding — requires auth */}
                 <Route path="/c/onboarding" element={
                   <AuthGuard><CustomerOnboardingPage /></AuthGuard>
                 } />
 
-                {/* Customer Portal â€” requires auth + customer profile */}
+                {/* Customer Portal — requires auth + customer profile */}
                 <Route element={
                   <AuthGuard>
                     <CustomerGuard>
@@ -410,7 +410,7 @@ const App = () => (
                   <Route path="/c/settings" element={<CustomerSettingsPage />} />
                 </Route>
 
-                {/* Driver app â€” requires auth + the driver role */}
+                {/* Driver app — requires auth + the driver role */}
                 <Route path="/d" element={
                   <AuthGuard>
                     <DriverGuard>
@@ -424,7 +424,7 @@ const App = () => (
                   <Route path="stats" element={<DriverStatsPage />} />
                 </Route>
 
-                {/* App Shell â€” requires auth + approved profile + merchant profile */}
+                {/* App Shell — requires auth + approved profile + merchant profile */}
                 <Route element={
                   <AuthGuard>
                     <ProfileGuard>

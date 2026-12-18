@@ -8,7 +8,14 @@ import type { WatchItem, WatchLocation } from './watch-inventory';
 import { stockRows, capitalGroups, profitLeaders } from './watch-directory';
 import { percent, rateText } from './watch-insights';
 
-const colors = ['#08765c', '#4278be', '#d38a22', '#865bb4', '#1096a9', '#c45167'];
+const colors = [
+  'hsl(var(--chart-2))',
+  'hsl(var(--chart-1))',
+  'hsl(var(--chart-3))',
+  'hsl(var(--chart-4))',
+  'hsl(var(--chart-5))',
+  'var(--brand)',
+];
 export function WatchAnalytics({
   items,
   deals,
@@ -187,7 +194,7 @@ export function WatchAnalytics({
                 <em
                   style={{
                     width: Math.min(100, (r.days! / (limit * 2)) * 100) + '%',
-                    background: r.days! >= 90 ? '#bc4149' : '#d79228',
+                    background: r.days! >= 90 ? 'var(--bad)' : 'hsl(var(--warning))',
                   }}
                 />
               </i>
