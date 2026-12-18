@@ -148,6 +148,7 @@ export function DealSummary({
   deal: d,
   item,
   city,
+  swapDelta,
   reserved = false,
   stockTotal,
   bankSources = [],
@@ -156,6 +157,7 @@ export function DealSummary({
   deal: Deal;
   item?: WatchItem;
   city?: string;
+  swapDelta?: number;
   reserved?: boolean;
   stockTotal?: number;
   bankSources?: string[];
@@ -243,11 +245,23 @@ export function DealSummary({
           {status}
         </span>
         <span>
-          {methods.filter((m) => m !== d.currency).join(' + ')}{' '}
-          {d.currency !== 'QAR' && (
-            <bdi dir="ltr">
-              {fmt(d.price)} {d.currency}
-            </bdi>
+          {swapDelta != null ? (
+            <>
+              {t('Swap', 'مبادلة')} ·{' '}
+              <bdi dir="ltr">
+                {swapDelta > 0 ? '+' : ''}
+                {fmt(swapDelta)} USDT
+              </bdi>
+            </>
+          ) : (
+            <>
+              {methods.filter((m) => m !== d.currency).join(' + ')}{' '}
+              {d.currency !== 'QAR' && (
+                <bdi dir="ltr">
+                  {fmt(d.price)} {d.currency}
+                </bdi>
+              )}
+            </>
           )}
         </span>
         {!d.reversed_at && (

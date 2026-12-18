@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { DemoSwap } from './DemoSwap';
 import { WatchCrm } from './WatchCrm';
 import { WatchDealForm, type Editor } from './WatchDealForm';
 import { demoCycles, demoFunding, changeDirectory, postDemo } from './demo-ledger';
@@ -63,10 +64,18 @@ export function WatchDemo({
       setError('');
       setSort('recent');
       setQuery('');
-      const list = existing?.side === 'sell' && action === 'deliver' ? demoBase + '/orders' : route.pathname;
-      navigate(list + '?q=' + (selected && action !== 'buy' && action !== 'sell' ? selected : id), {
-        replace: true,
-      });
+      const list =
+        action === 'swap' || (existing?.side === 'sell' && action === 'deliver')
+          ? demoBase + '/orders'
+          : route.pathname;
+      navigate(
+        list +
+          '?q=' +
+          (selected && action !== 'swap' && action !== 'buy' && action !== 'sell' ? selected : id),
+        {
+          replace: true,
+        },
+      );
     } catch (e) {
       const message = e instanceof Error ? e.message : '';
       const reasons: Record<string, string> = {
@@ -132,6 +141,45 @@ export function WatchDemo({
     stock: t('Stock', 'المخزون'),
     crm: t('CRM', 'العلاقات'),
   };
+  const swapDeltas = new Map<string, number>();
+  for (const d of data.deals) {
+    if (!d.exchange_id) continue;
+    const delta = d.payments.reduce((sum, p) => sum + (d.side === 'buy' ? -p.amount : p.amount), 0);
+    swapDeltas.set(d.exchange_id, (swapDeltas.get(d.exchange_id) ?? 0) + delta);
+  }
+  function swapLink(d: Deal) {
+    if (!d.exchange_id || !data) return null;
+    const peer = data.deals.find((x) => x.exchange_id === d.exchange_id && x.id !== d.id);
+    if (!peer) return null;
+    const w = data.items.find((i) => i.id === peer.watch_id);
+    const sale = d.side === 'sell' ? d : peer;
+    const diff = swapDeltas.get(d.exchange_id)!;
+    const resale = data.deals.find((x) => x.side === 'sell' && x.watch_id === peer.watch_id);
+    const path = peer.side === 'sell' || resale ? '/orders' : '/stock';
+    return (
+      <Link className="wf-summary block space-y-1" to={demoBase + path + '?q=' + peer.id}>
+        <strong>
+          {t('Swap', 'مبادلة')} · {peer.side === 'buy' ? t('Received', 'استلام') : t('Gave', 'تسليم')} ·{' '}
+          {place(peer.location_id)}
+        </strong>
+        <div className="underline">
+          {w?.brand} {w?.model} · {qar(peer.total_qar)} ›
+        </div>
+        <div className="wd-line">
+          {diff < 0
+            ? t('Paid difference', 'الفرق المدفوع')
+            : diff > 0
+              ? t('Received difference', 'الفرق المستلم')
+              : t('Equal exchange', 'مبادلة متساوية')}
+          <bdi dir="ltr">{fmt(Math.abs(diff))} USDT</bdi>
+        </div>
+        <div className="wd-line">
+          {t('Swap profit', 'ربح المبادلة')}
+          <bdi>{qar(sale.profit_qar!)}</bdi>
+        </div>
+      </Link>
+    );
+  }
   function event(d: Deal) {
     const buy = d.side === 'buy';
     const due = Math.round((d.total_qar - d.paid_qar) * 100) / 100;
@@ -144,6 +192,12 @@ export function WatchDemo({
         <small>
           {d.deal_date} · {d.party} · {qar(d.total_qar)}
         </small>
+        {!!d.trade_in_qar && (
+          <div className="wd-line">
+            {t('Trade-in credit', 'قيمة المبادلة')}
+            <bdi>{qar(d.trade_in_qar)}</bdi>
+          </div>
+        )}
         {d.payments.map((p) => (
           <div key={p.id}>
             <div className="wd-line">
@@ -285,7 +339,9 @@ export function WatchDemo({
           )}
         </small>
       </section>
-      {editor ? (
+      {action === 'swap' ? (
+        <DemoSwap key={data.revision} initial={watch} data={data} place={place} save={submit} cancel={back} />
+      ) : editor ? (
         <section className="ch-card watch-panel">
           <WatchDealForm
             key={route.search + data.revision}
@@ -321,9 +377,14 @@ export function WatchDemo({
         </>
       ) : (
         <>
-          <Link className="wf-primary" to={route.pathname + (orders ? '?new=sell' : '?new=buy')}>
-            {orders ? t('Sell watch', 'بيع ساعة') : t('Buy stock', 'شراء مخزون')}
-          </Link>
+          <div className="grid grid-cols-2 items-center gap-2">
+            <Link className="wf-primary" to={route.pathname + (orders ? '?new=sell' : '?new=buy')}>
+              {orders ? t('Sell watch', 'بيع ساعة') : t('Buy stock', 'شراء مخزون')}
+            </Link>
+            <Link className="rounded-xl border py-3 text-center font-bold" to={route.pathname + '?new=swap'}>
+              {t('Swap watches', 'مبادلة الساعات')}
+            </Link>
+          </div>
           {orders ? (
             <SalesTotals rows={cycles.map((c) => c.order!)} />
           ) : (
@@ -348,6 +409,7 @@ export function WatchDemo({
                 open={!!target && index === 0}
               >
                 <DealSummary
+                  swapDelta={swapDeltas.get((orders ? order : purchase)?.exchange_id ?? '')}
                   reserved={!orders && !!order}
                   deal={orders ? order! : purchase}
                   item={item}
@@ -367,6 +429,12 @@ export function WatchDemo({
                     <>
                       <Link className="wf-primary" to={demoBase + '/orders?new=sell&watch=' + item.id}>
                         {t('Sell this watch', 'بيع هذه الساعة')}
+                      </Link>
+                      <Link
+                        className="block text-center font-bold underline py-2"
+                        to={demoBase + '/stock?new=swap&watch=' + item.id}
+                      >
+                        {t('Swap this watch', 'مبادلة هذه الساعة')}
                       </Link>
                       <form
                         className="wd-line"
@@ -399,6 +467,8 @@ export function WatchDemo({
                       </form>
                     </>
                   ))}
+                {order && swapLink(order)}
+                {swapLink(purchase)}
                 <ol>
                   {event(purchase)}
                   {order && event(order)}

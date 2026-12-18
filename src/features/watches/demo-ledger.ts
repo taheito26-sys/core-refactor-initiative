@@ -203,7 +203,7 @@ function newPayment(l: Leg): Payment {
     funding_op: null,
   };
 }
-function apply(data: DemoData, input: Input) {
+function apply(data: DemoData, input: Input, swap?: { id: string; credit: number }) {
   const { items, deals, directory } = data;
   const validLocation = (id?: string) => directory.locations.some((l) => l.active && l.id === id);
   const now = new Date().toISOString();
@@ -269,6 +269,7 @@ function apply(data: DemoData, input: Input) {
     d = {
       id: uid(),
       side: action,
+      ...(swap && { exchange_id: swap.id, exchange_mode: 'swap', trade_in_qar: swap.credit / 100 }),
       watch_id: w.id,
       party,
       deal_date: input.date,
@@ -307,9 +308,14 @@ function apply(data: DemoData, input: Input) {
     requireDemo(p);
     p.status = action === 'clear' ? 'cleared' : 'cancelled';
   } else if (action !== 'deliver') {
-    for (const leg of input.legs ?? []) d.payments.push(newPayment(leg));
+    for (const leg of input.legs ?? []) {
+      const payment = newPayment(leg);
+      // Round the two valuations first, then settle their exact QAR difference.
+      if (swap) payment.value_qar = (Math.round(d.total_qar * 100) - swap.credit) / 100;
+      d.payments.push(payment);
+    }
   }
-  let paid = 0,
+  let paid = Math.round((d.trade_in_qar ?? 0) * 100),
     pending = 0,
     fees = 0;
   for (const p of d.payments) {
@@ -352,4 +358,88 @@ export function updateDemo(previous: DemoData, mutation: (draft: DemoData) => st
   draft.revision = uid();
   return { data: draft, id };
 }
-export const postDemo = (data: DemoData, payload: object) => apply(data, payload as Input);
+
+export type DemoSwapInput = {
+  action: 'swap';
+  watchId: string;
+  origin: string;
+  destination: string;
+  party: string;
+  date: string;
+  brand: string;
+  model: string;
+  reference: string;
+  serial: string;
+  outgoing: string;
+  incoming: string;
+  rate: string;
+};
+export function swapQuote(outgoing: string, incoming: string, rate: string) {
+  const sale = cents(outgoing, rate),
+    cost = cents(incoming, rate);
+  const delta = Number((Number(outgoing) - Number(incoming)).toFixed(8));
+  return {
+    sale,
+    cost,
+    delta,
+    credit: Math.min(sale, cost),
+    valid:
+      Number.isSafeInteger(sale) &&
+      Number.isSafeInteger(cost) &&
+      sale > 0 &&
+      cost > 0 &&
+      (delta === 0 || sale !== cost),
+  };
+}
+function exchange(data: DemoData, input: DemoSwapInput) {
+  const { watchId, origin, destination, party, date, rate, brand, model, reference, serial } = input;
+  const q = swapQuote(input.outgoing, input.incoming, rate);
+  requireDemo(
+    q.valid && data.items.find((w) => w.id === watchId)?.current_location_id === origin,
+    'Watch unavailable',
+  );
+  const swap = { id: uid(), credit: q.credit };
+  const shared = { date, rate, party, currency: 'USDT', delivered: true };
+  const leg: Leg = {
+    source: 'stock',
+    amount: Math.abs(q.delta).toFixed(8),
+    rate,
+    pending: false,
+    fee: false,
+    reference: '',
+  };
+  const sale = apply(
+    data,
+    {
+      ...shared,
+      action: 'sell',
+      watchId,
+      price: input.outgoing,
+      location: origin,
+      deliveryLocation: origin,
+      legs: q.delta > 0 ? [leg] : [],
+    },
+    swap,
+  );
+  apply(
+    data,
+    {
+      ...shared,
+      action: 'buy',
+      brand,
+      model,
+      reference,
+      serial,
+      price: input.incoming,
+      location: destination,
+      deliveryLocation: destination,
+      legs: q.delta < 0 ? [leg] : [],
+    },
+    swap,
+  );
+  return sale;
+}
+export const postDemo = (data: DemoData, payload: object) =>
+  'action' in payload && payload.action === 'swap'
+    ? exchange(data, payload as DemoSwapInput)
+    : apply(data, payload as Input);
