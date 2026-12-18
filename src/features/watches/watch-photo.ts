@@ -3,12 +3,12 @@ const cache = new Map<string, Promise<string | null>>();
 export const knownWatchPhoto = (brand: string, model: string) => {
   const key = `${brand} ${model}`.toLowerCase();
   const files: Record<string, string> = {
-    'rolex cosmograph daytona': 'Rolex%20Cosmograph%20Daytona%20Panda.jpg',
-    'omega speedmaster moonwatch': 'Speedmaster%20(23456608783).jpg',
-    'cartier santos de cartier': 'Cartier%20Santos%20wristwatch.jpg',
-    'audemars piguet royal oak': 'Audemars%20Piguet%20Royal%20Oak%20ref.%2015202.jpg',
+    'rolex cosmograph daytona': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Rolex_Cosmograph_Daytona_Panda.jpg/250px-Rolex_Cosmograph_Daytona_Panda.jpg',
+    'omega speedmaster moonwatch': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Speedmaster_%2823456608783%29.jpg/250px-Speedmaster_%2823456608783%29.jpg',
+    'cartier santos de cartier': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Cartier_Santos_wristwatch.jpg/250px-Cartier_Santos_wristwatch.jpg',
+    'audemars piguet royal oak': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Audemars_Piguet_Royal_Oak_ref._15202.jpg/250px-Audemars_Piguet_Royal_Oak_ref._15202.jpg',
   };
-  return files[key] ? `https://commons.wikimedia.org/wiki/Special:FilePath/${files[key]}` : null;
+  return files[key] ?? null;
 };
 
 /** Resolves a model-specific, openly licensed reference image from Wikimedia Commons. */
