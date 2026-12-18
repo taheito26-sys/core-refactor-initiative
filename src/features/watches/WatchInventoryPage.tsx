@@ -448,6 +448,7 @@ function DealerInventory({
     brand: '',
     model: '',
     reference: '',
+    photoUrl: '',
     serialNumber: '',
     category: 'pre_owned' as 'new' | 'pre_owned' | 'mint',
     condition: 'unknown',
@@ -598,6 +599,7 @@ function DealerInventory({
         brand: '',
         model: '',
         reference: '',
+        photoUrl: '',
         serialNumber: '',
         category: 'pre_owned',
         condition: 'unknown',
@@ -969,6 +971,7 @@ function DealerInventory({
                         />
                       ) : (
                         <summary className="wi-summary">
+                          {item.photo_url && <img className="wi-photo" src={item.photo_url} alt={`${item.brand} ${item.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
                           <strong>
                             {item.brand} {item.model}
                           </strong>

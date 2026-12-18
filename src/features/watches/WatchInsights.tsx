@@ -310,6 +310,7 @@ export function DealSummary({
   return (
     <summary className="wi-summary" data-tone={tone}>
       <span className="wi-top">
+        {item?.photo_url && <img className="wi-photo" src={item.photo_url} alt={`${item.brand} ${item.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
         <strong>
           <bdi>{item ? item.brand + ' ' + item.model : d.watch_id}</bdi>
         </strong>

@@ -14,6 +14,7 @@ export type WatchItem = {
   brand: string;
   model: string;
   reference: string | null;
+  photo_url?: string | null;
   serial_number: string | null;
   category: 'new' | 'pre_owned' | 'mint';
   condition: string;
@@ -115,6 +116,7 @@ export async function uploadWatchDocument(input: {
   issuedOn?: string;
   file: File;
   notes?: string;
+  photoUrl?: string;
 }) {
   if (!allowedDocumentTypes.includes(input.file.type)) throw new Error('Use a PDF, JPG, PNG, or WebP file.');
   if (input.file.size <= 0 || input.file.size > maxDocumentBytes) throw new Error('The document must be smaller than 10 MB.');
@@ -135,6 +137,7 @@ export async function uploadWatchDocument(input: {
     p_mime_type: input.file.type,
     p_size_bytes: input.file.size,
     p_notes: input.notes || null,
+    p_photo_url: input.photoUrl || null,
   });
   if (error) {
     await supabase.storage.from('watch-documents').remove([path]);

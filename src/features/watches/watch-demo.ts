@@ -1,6 +1,7 @@
 import type { Deal, Payment } from './watch-deals';
 import type { WatchItem } from './watch-inventory';
 import { reportingDay } from './watch-reports';
+import { knownWatchPhoto } from './watch-photo';
 
 type Method = 'USDT' | 'bank' | 'cash';
 type City = 'Dubai' | 'Hong Kong' | 'Doha';
@@ -56,6 +57,7 @@ export function watchDemo(today = reportingDay()) {
       brand,
       model,
       reference,
+      photo_url: knownWatchPhoto(brand, model),
       serial_number: 'SAMPLE-' + (101 + i),
       category: 'new',
       condition: 'new',

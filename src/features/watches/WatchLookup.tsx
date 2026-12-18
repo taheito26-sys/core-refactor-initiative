@@ -1,8 +1,9 @@
 import { useState, useEffect, useId, useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
+import { findWatchPhoto } from './watch-photo';
 
-type Selection = { brand: string; model: string; reference: string };
+export type Selection = { brand: string; model: string; reference: string; photoUrl?: string };
 type Brand = { brand: string; file: string; count: number };
 type Family = [string, [string, string][]];
 type Option = { label: string; detail: string; value: Partial<Selection>; key: string };
@@ -148,6 +149,11 @@ export function WatchLookup({
   }, [focus, current, brands, catalog, file, ar]);
   function choose(o: Option) {
     update(o.value);
+    if (o.value.reference && o.value.model) {
+      void findWatchPhoto(current.brand || String(o.value.brand || ''), String(o.value.model), o.value.reference).then((photoUrl) => {
+        if (photoUrl) update({ photoUrl });
+      });
+    }
     setFocus(null);
   }
   return (

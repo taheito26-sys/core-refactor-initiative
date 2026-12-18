@@ -72,6 +72,8 @@
 .dealer-console .watch-body .wi-card .wi-metrics small{font-size:11px;line-height:1.3}
 .dealer-console .wi-card:not([open]) .wi-buyer,.dealer-console .wi-record>.wi-strip,.dealer-console .wi-summary>.wi-ratio>span:first-child,.dealer-console .wi-summary>.wi-ratio>.wi-strip{display:none}
 .dealer-console .watch-body .wi-card .wi-summary{position:relative}
+.dealer-console .wi-photo{width:42px;height:42px;object-fit:contain;border-radius:7px;background:#f5f6f4;flex:none;margin-inline-end:7px;vertical-align:middle}
+.dealer-console .wi-top{display:flex;align-items:center;min-width:0}
 .dealer-console .wi-summary>.wi-ratio{position:absolute;inset-inline-end:0;bottom:0;display:block;font-size:12px}
 .dealer-console .wi-summary:has(.wi-ratio) .wi-foot{padding-inline-end:52px}
 .dealer-console .wi-summary:has(.wi-buyer) .wi-ratio{bottom:auto;top:0;inset-inline-end:22px}
