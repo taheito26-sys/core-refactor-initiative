@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { WatchCrm } from './WatchCrm';
 import { WatchDemo } from './WatchDemo';
 import { watchDemo, demoBase } from './watch-demo';
-import { stockRows, profitLeaders, capitalGroups, sampleDirectory } from './watch-directory';
+import { directoryRpc, stockRows, profitLeaders, capitalGroups, sampleDirectory } from './watch-directory';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc } }));
@@ -56,6 +56,9 @@ it('saves a supplier and refreshes the shared directory without submitting payme
         deals={deals}
         items={items}
         directory={sampleDirectory(deals)}
+        saveRecord={(args, link) =>
+          directoryRpc<string>(link ? 'link_watch_contact' : 'save_watch_directory', args)
+        }
         reload={reload}
         base="/c/watches"
       />

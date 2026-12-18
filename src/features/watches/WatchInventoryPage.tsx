@@ -364,6 +364,7 @@ function WatchDocuments({
 
 export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 'controls'>) {
   const { pathname } = useLocation();
+  const { userId } = useAuth();
   const { merchantId, checking, failed, retry } = useWatchAccess();
   const ar = useT().isRTL;
   if (checking) return <p role="status">{ar ? 'جارٍ التحقق…' : 'Checking watch access…'}</p>;
@@ -385,7 +386,14 @@ export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 
         </Link>
       </div>
     );
-  if (isDemoPath(pathname)) return <WatchDemo key={pathname} controls={controls} />;
+  if (isDemoPath(pathname))
+    return (
+      <WatchDemo
+        key={userId + ':' + merchantId + pathname}
+        scope={userId + ':' + merchantId}
+        controls={controls}
+      />
+    );
   return <DealerInventory controls={controls} key={merchantId} merchantId={merchantId} />;
 }
 
@@ -752,7 +760,7 @@ function DealerInventory({
       {tab === 'dashboard' && (
         <Link className="wd-line wd-demo-entry" to={demoBase}>
           <strong>{ar ? 'عرض تجريبي' : 'Explore demo'}</strong>
-          <span>{ar ? '٤ مبيعات · ٦ ساعات بالمخزون' : '4 sales · 6 in stock'} ›</span>
+          <span>{ar ? 'جرّب الشراء والبيع' : 'Practice buying and selling'} ›</span>
         </Link>
       )}
       {book.isError ? (
@@ -799,6 +807,9 @@ function DealerInventory({
             directory={directory.data}
             items={items}
             deals={deals}
+            saveRecord={(args, link) =>
+              directoryRpc<string>(link ? 'link_watch_contact' : 'save_watch_directory', args)
+            }
             reload={async () => {
               await Promise.all([directory.refetch(), book.refetch(), load(true)]);
             }}

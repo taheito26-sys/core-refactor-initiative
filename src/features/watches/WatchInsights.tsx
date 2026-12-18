@@ -148,6 +148,7 @@ export function DealSummary({
   deal: d,
   item,
   city,
+  reserved = false,
   stockTotal,
   bankSources = [],
   received,
@@ -155,6 +156,7 @@ export function DealSummary({
   deal: Deal;
   item?: WatchItem;
   city?: string;
+  reserved?: boolean;
   stockTotal?: number;
   bankSources?: string[];
   received?: string | null;
@@ -171,7 +173,9 @@ export function DealSummary({
       ? sale
         ? t('Delivered', 'تم التسليم')
         : stockTotal != null
-          ? t('In stock', 'متوفرة')
+          ? reserved
+            ? t('Reserved', 'محجوزة')
+            : t('In stock', 'متوفرة')
           : t('Received', 'تم الاستلام')
       : d.failed_at
         ? t('Handover failed', 'تعذّر التسليم')

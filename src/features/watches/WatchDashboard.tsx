@@ -154,14 +154,14 @@ export function WatchDashboard({
             w.status === 'in_stock' &&
             !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
         ) && (
-          <Link to={base + (demo ? '/orders' : '/orders?new=sell')}>
+          <Link to={base + '/orders?new=sell'}>
             <ShoppingBag />
-            {demo ? t('View sales', 'عرض المبيعات') : t('Sell watch', 'بيع ساعة')}
+            {t('Sell watch', 'بيع ساعة')}
           </Link>
         )}
-        <Link to={base + (demo ? '/stock' : '/stock?new=buy')}>
+        <Link to={base + '/stock?new=buy'}>
           <Boxes />
-          {demo ? t('View stock', 'عرض المخزون') : t('Buy stock', 'شراء مخزون')}
+          {t('Buy stock', 'شراء مخزون')}
         </Link>
       </div>
       <WatchAnalytics

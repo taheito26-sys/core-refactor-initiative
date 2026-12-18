@@ -6,7 +6,8 @@ import { useT } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { type Deal } from './watch-deals';
 import type { WatchItem, WatchLocation } from './watch-inventory';
-import { stockRows, directoryRpc, type Contact, type Directory } from './watch-directory';
+import { demoBase } from './watch-demo';
+import { stockRows, type Contact, type Directory } from './watch-directory';
 import { salesStats, rateText } from './watch-insights';
 
 type Kind = Contact['kind'] | 'location';
@@ -15,12 +16,14 @@ export function WatchCrm({
   directory,
   deals,
   items,
+  saveRecord,
   reload,
   base,
 }: {
   directory: Directory;
   deals: Deal[];
   items: WatchItem[];
+  saveRecord: (args: object, link: boolean) => Promise<string>;
   reload?: () => Promise<void>;
   base: string;
 }) {
@@ -81,20 +84,17 @@ export function WatchCrm({
     document.querySelector('.wc-tabs')?.scrollIntoView?.({ block: 'start' });
   }
   async function mutate(args: object, link = false) {
-    if (!reload || busy) return;
+    if (busy) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const id = await directoryRpc<string>(
-        link ? 'link_watch_contact' : 'save_watch_directory',
-        link ? args : { entry: { ...args, kind } },
-      );
+      const id = await saveRecord(link ? args : { entry: { ...args, kind } }, link);
       setEditing(null);
       setQuery('');
       setArchived(false);
       setParams(id ? { kind, id } : { kind }, { replace: true });
-      await reload();
+      await reload?.();
       setNotice(t('Saved', 'تم الحفظ'));
     } catch (e) {
       const message = e instanceof Error ? e.message : '';
@@ -143,7 +143,7 @@ export function WatchCrm({
             </button>
           ))}
         </div>
-        {editing && reload ? (
+        {editing ? (
           <form
             className="wc-form"
             onSubmit={(e) => {
@@ -236,12 +236,10 @@ export function WatchCrm({
               <strong>
                 {filtered.length} {archived ? t('archived', 'مؤرشف') : t('active', 'نشط')}
               </strong>
-              {reload && (
-                <Button disabled={busy} onClick={() => start('new')}>
-                  <Plus size={15} />
-                  {action}
-                </Button>
-              )}
+              <Button disabled={busy} onClick={() => start('new')}>
+                <Plus size={15} />
+                {action}
+              </Button>
             </div>
             <input
               type="search"
@@ -249,12 +247,10 @@ export function WatchCrm({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {reload && (
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-                {t('Show archived', 'عرض المؤرشف')}
-              </label>
-            )}
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+              {t('Show archived', 'عرض المؤرشف')}
+            </label>
             <div className="wi-totals">
               <div className="wd-line">
                 <span>
@@ -285,7 +281,7 @@ export function WatchCrm({
       </section>
       {!editing && (
         <>
-          {reload && !location && !archived && !!unlinked.length && (
+          {!location && !archived && !!unlinked.length && (
             <details className="ch-card watch-panel wc">
               <summary>
                 {t('Unlinked deals', 'صفقات غير مرتبطة')} · {unlinked.length}
@@ -392,29 +388,31 @@ export function WatchCrm({
                 ) : (
                   <p>{entry.country}</p>
                 )}
-                {reload && (
-                  <div className="wd-line">
-                    {entry.active && (
-                      <Button disabled={busy} onClick={() => start(entry)}>
-                        {t('Edit', 'تعديل')}
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void mutate({ ...entry, active: !entry.active })}
-                    >
-                      {entry.active ? t('Archive', 'أرشفة') : t('Restore', 'استعادة')}
+                <div className="wd-line">
+                  {entry.active && (
+                    <Button disabled={busy} onClick={() => start(entry)}>
+                      {t('Edit', 'تعديل')}
                     </Button>
-                  </div>
-                )}
-                {reload &&
-                  entry.active &&
+                  )}
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void mutate({ ...entry, active: !entry.active })}
+                  >
+                    {entry.active ? t('Archive', 'أرشفة') : t('Restore', 'استعادة')}
+                  </Button>
+                </div>
+                {entry.active &&
                   !location &&
                   (!customer || inventory.some((r) => !r.reserved && r.item.status === 'in_stock')) && (
                     <Link
                       className="wf-primary"
-                      to={base + (customer ? '/orders?new=sell' : '/stock?new=buy') + '&contact=' + entry.id}
+                      to={
+                        base +
+                        (customer ? '/orders?new=sell' : '/stock?new=buy') +
+                        '&contact=' +
+                        encodeURIComponent(entry.id)
+                      }
                     >
                       {customer
                         ? t('Sell to customer', 'بيع للعميل')
@@ -434,7 +432,7 @@ export function WatchCrm({
                 {rows.map((d) => {
                   const w = watchById.get(d.watch_id);
                   const sale =
-                    !reload && d.side === 'buy'
+                    base === demoBase && d.side === 'buy'
                       ? live.find((x) => x.side === 'sell' && x.watch_id === d.watch_id)
                       : undefined;
                   return (

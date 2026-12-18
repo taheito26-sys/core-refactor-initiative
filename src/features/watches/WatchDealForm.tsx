@@ -10,6 +10,7 @@ import { watchName, cents, fmt, preview, qar, type Deal, type DealBook, type Leg
 export type Editor =
   { action: 'buy' | 'sell'; item?: string; contact?: string } | { action: 'pay' | 'deliver'; deal: Deal };
 type Props = {
+  demo?: boolean;
   editor: Editor;
   book: DealBook;
   funding: FundingStatus;
@@ -24,6 +25,7 @@ type Props = {
 const control = 'mt-1 w-full min-w-0 rounded-lg border bg-background p-2 text-sm font-normal';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 export function WatchDealForm({
+  demo = false,
   editor,
   book,
   funding,
@@ -62,7 +64,7 @@ export function WatchDealForm({
   const [currency, setCurrency] = useState('QAR');
   const [rate, setRate] = useState('1');
   const [opening, setOpening] = useState('');
-  const [delivered, setDelivered] = useState(delivery);
+  const [delivered, setDelivered] = useState(delivery || (demo && !deal));
   const [credit, setCredit] = useState('');
   const [step, setStep] = useState(deal ? 1 : 0);
   const [label, setLabel] = useState('');
@@ -284,7 +286,7 @@ export function WatchDealForm({
                   />
                 </label>
               )}
-              {!buy && (
+              {!demo && !buy && (
                 <label>
                   {t('Share receipt with (optional)', 'مشاركة الإيصال مع (اختياري)')}
                   <select
@@ -540,7 +542,9 @@ export function WatchDealForm({
                             ? t('Bank transfer', 'تحويل بنكي')
                             : t('Cash', 'نقداً')}
                       </strong>
-                      <small>{a.source === 'stock' ? t('Merchant balance', 'رصيد التاجر') : a.name}</small>
+                      <small>
+                        {!demo && a.source === 'stock' ? t('Merchant balance', 'رصيد التاجر') : a.name}
+                      </small>
                     </span>
                     <bdi dir="ltr">
                       <small>{t('Available', 'المتاح')}</small>
