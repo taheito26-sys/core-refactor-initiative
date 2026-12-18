@@ -1,3 +1,4 @@
+import { WatchAnalytics } from './WatchAnalytics';
 import { realized, percent, rateText } from './watch-insights';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -20,10 +21,12 @@ import type { WatchItem } from './watch-inventory';
 export function WatchDashboard({
   deals,
   items,
+  locations = [],
   demo = false,
 }: {
   deals: Deal[];
   items: WatchItem[];
+  locations?: import('./watch-inventory').WatchLocation[];
   demo?: boolean;
 }) {
   const base = demo ? demoBase : '/c/watches';
@@ -161,6 +164,14 @@ export function WatchDashboard({
           {demo ? t('View stock', 'عرض المخزون') : t('Buy stock', 'شراء مخزون')}
         </Link>
       </div>
+      <WatchAnalytics
+        deals={deals}
+        items={items}
+        locations={locations}
+        base={base}
+        month={month}
+        caption={label(month, true)}
+      />
       <section className="ch-card watch-panel">
         <div className="wd-line">
           <h2>{t('Business today', 'النشاط الحالي')}</h2>

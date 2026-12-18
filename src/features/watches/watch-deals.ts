@@ -51,6 +51,8 @@ export type Deal = {
   return_location_id?: string | null;
 };
 export type DealBook = {
+  contactLinks?: Record<string, string>;
+  contacts?: import('./watch-directory').Contact[];
   deals: Deal[];
   bankSources: string[];
   buyers: { id: string; name: string; key: string | null }[];

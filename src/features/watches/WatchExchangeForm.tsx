@@ -43,6 +43,10 @@ export function WatchExchangeForm({
   const [unit, setUnit] = useState('QAR');
   const [rate, setRate] = useState('1');
   const [legs, setLegs] = useState<Leg[]>([]);
+  const [customerId, setCustomerId] = useState(''),
+    [supplierId, setSupplierId] = useState('');
+  const customer = book.contacts?.find((c) => c.id === customerId),
+    supplier = book.contacts?.find((c) => c.id === supplierId);
   const [buyer, setBuyer] = useState('');
   const active = book.deals.filter((d) => !d.reversed_at);
   const available = items.filter(
@@ -238,7 +242,8 @@ export function WatchExchangeForm({
             ...shared,
             watchId: item,
             price: out,
-            party: book.buyers.find((b) => b.id === buyer)?.name || f.party,
+            contactId: customer?.id,
+            party: customer?.name || book.buyers.find((b) => b.id === buyer)?.name || f.party,
             buyer: buyer || null,
             location: f.origin,
             openingCost: f.cost,
@@ -252,7 +257,8 @@ export function WatchExchangeForm({
             serial: f.serial,
             price: inc,
             location: f.destination,
-            party: f.supplier || f.party,
+            contactId: linked ? supplier?.id : undefined,
+            party: (linked && supplier?.name) || f.supplier || f.party,
           },
           legs,
         });
@@ -338,7 +344,22 @@ export function WatchExchangeForm({
               ))}
             </select>
           </label>
-          {!buyer && (
+          {!!book.contacts?.some((c) => c.kind === 'customer') && (
+            <label>
+              {t('Saved customer', 'عميل محفوظ')}
+              <select className={input} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                <option value="">{t('Manual', 'يدوي')}</option>
+                {book.contacts
+                  .filter((c) => c.kind === 'customer')
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.phone}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {!buyer && !customer && (
             <label>
               {t('Trading partner', 'الطرف الآخر')}
               <input className={input} name="party" required />
@@ -369,7 +390,22 @@ export function WatchExchangeForm({
         </fieldset>
         <fieldset disabled={busy} className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-3">
           <b>{t('Incoming watch', 'الساعة الواردة')}</b>
-          {linked && (
+          {linked && !!book.contacts?.some((c) => c.kind === 'supplier') && (
+            <label>
+              {t('Saved supplier', 'مورّد محفوظ')}
+              <select className={input} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                <option value="">{t('Manual', 'يدوي')}</option>
+                {book.contacts
+                  .filter((c) => c.kind === 'supplier')
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.phone}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {linked && !supplier && (
             <label>
               {t('Supplier', 'المورّد')}
               <input className={input} name="supplier" required />

@@ -1,3 +1,5 @@
+import { WatchCrm } from './WatchCrm';
+import { directoryRpc, type Directory } from './watch-directory';
 import { StockTotals, StockFigures, WatchSort } from './WatchInsights';
 import { highest, ageDays, costOf, type SortKey } from './watch-insights';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -12,9 +14,9 @@ import { demoBase, isDemoPath } from './watch-demo';
 import { watchPage } from './watch-dashboard';
 import { useQuery } from '@tanstack/react-query';
 import { readDeals, qar } from './watch-deals';
-import { LayoutDashboard, ShoppingCart, Boxes } from 'lucide-react';
+import { Users, LayoutDashboard, ShoppingCart, Boxes } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { ArrowRightLeft, FileText, MapPin, Plus, RefreshCw, Watch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -408,13 +410,24 @@ function DealerInventory({
     refetchInterval: 30000,
     retry: 1,
   });
+  const directory = useQuery({
+    queryKey: ['watch-directory', userId, merchantId],
+    queryFn: () => directoryRpc<Directory>('watch_directory'),
+    gcTime: 0,
+    retry: 1,
+    refetchInterval: 20000,
+  });
   const deals = book.data?.deals ?? [];
   const stockOnly = tab === 'stock';
   const [site, setSite] = useState('all');
   const { toast } = useToast();
   const tr = useInventoryText();
   const [items, setItems] = useState<WatchItem[]>([]);
-  const [locations, setLocations] = useState<WatchLocation[]>([]);
+  const [storedLocations, setLocations] = useState<WatchLocation[]>([]);
+  const locations = useMemo(
+    () => directory.data?.locations?.filter((l) => l.active) ?? storedLocations,
+    [directory.data, storedLocations],
+  );
   const [events, setEvents] = useState<WatchCustodyEvent[]>([]);
   const [documents, setDocuments] = useState<WatchDocument[]>([]);
   const [shares, setShares] = useState<WatchDocumentShare[]>([]);
@@ -443,30 +456,47 @@ function DealerInventory({
   });
   const [transferLocation, setTransferLocation] = useState<Record<string, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [result, shareRecipients] = await Promise.all([
-        listWatchInventory(merchantId),
-        listWatchShareRecipients(),
-      ]);
-      setItems(result.items);
-      setLocations(result.locations);
-      setEvents(result.events);
-      setDocuments(result.documents);
-      setShares(result.shares);
-      setRecipients(shareRecipients);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load watch inventory');
-    } finally {
-      setLoading(false);
-    }
-  }, [merchantId]);
+  const sequence = useRef(0);
+  const load = useCallback(
+    async (silent = false) => {
+      const request = ++sequence.current;
+      if (!silent) setLoading(true);
+      setError(null);
+      try {
+        const [result, shareRecipients] = await Promise.all([
+          listWatchInventory(merchantId),
+          listWatchShareRecipients(),
+        ]);
+        if (request !== sequence.current) return;
+        setItems(result.items);
+        setLocations(result.locations);
+        setEvents(result.events);
+        setDocuments(result.documents);
+        setShares(result.shares);
+        setRecipients(shareRecipients);
+      } catch (cause) {
+        if (request !== sequence.current) return;
+        setError(cause instanceof Error ? cause.message : 'Unable to load watch inventory');
+      } finally {
+        if (request === sequence.current) setLoading(false);
+      }
+    },
+    [merchantId],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (book.dataUpdatedAt) void load(true);
+  }, [book.dataUpdatedAt, load]);
+  useEffect(() => {
+    const watch = new URLSearchParams(route.search).get('watch');
+    if (watch) {
+      setSite('all');
+      setFilter(watch);
+    }
+  }, [route.search]);
 
   const locationById = useMemo(
     () => new Map(locations.map((location) => [location.id, location])),
@@ -497,7 +527,14 @@ function DealerInventory({
         : Date.parse(w.acquisition_date || w.created_at) || 0;
   const displayed = atSite
     .filter((w) =>
-      [w.brand, w.model, w.reference, w.serial_number, locationById.get(w.current_location_id ?? '')?.city]
+      [
+        w.id,
+        w.brand,
+        w.model,
+        w.reference,
+        w.serial_number,
+        locationById.get(w.current_location_id ?? '')?.city,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(filter.trim().toLowerCase()),
@@ -516,6 +553,7 @@ function DealerInventory({
     try {
       const first = !locations.length;
       await createWatchLocation(locationForm);
+      await directory.refetch();
       setLocationForm({ name: '', city: '', country: '', locationType: 'store' });
       toast({ title: tr('Location added'), description: tr('It is now available for watch custody.') });
       await load();
@@ -682,13 +720,17 @@ function DealerInventory({
           ? ar
             ? 'الساعات الفاخرة'
             : 'Luxury Watches'
-          : stockOnly
+          : tab === 'crm'
             ? ar
-              ? 'المخزون'
-              : 'Stock'
-            : ar
-              ? 'طلبات البيع'
-              : 'Sales orders'
+              ? 'إدارة العلاقات'
+              : 'CRM'
+            : stockOnly
+              ? ar
+                ? 'المخزون'
+                : 'Stock'
+              : ar
+                ? 'طلبات البيع'
+                : 'Sales orders'
       }
       subtitle={(ar ? 'التاجر المرتبط · ' : 'Linked merchant · ') + merchantId}
       count={loading || error ? undefined : inventory.length}
@@ -703,6 +745,7 @@ function DealerInventory({
             ['dashboard', ar ? 'الرئيسية' : 'Dashboard', LayoutDashboard],
             ['orders', ar ? 'الطلبات' : 'Orders', ShoppingCart],
             ['stock', ar ? 'المخزون' : 'Stock', Boxes],
+            ['crm', ar ? 'العلاقات' : 'CRM', Users],
           ]}
         />
       )}
@@ -717,7 +760,7 @@ function DealerInventory({
       ) : (
         tab === 'dashboard' &&
         (book.data && !loading ? (
-          <WatchDashboard items={items} deals={deals} />
+          <WatchDashboard items={items} deals={deals} locations={locations} />
         ) : (
           <p role="status">{ar ? 'تحميل…' : 'Loading…'}</p>
         ))
@@ -742,15 +785,48 @@ function DealerInventory({
           )}
         </div>
       )}
-      <WatchFunds
-        key={route.pathname + route.search}
-        tab={tab}
-        book={book.isError ? undefined : book.data}
-        merchantId={merchantId}
-        items={items}
-        locations={locations}
-        reload={load}
-      />
+      {directory.isError && (
+        <p role="alert">
+          {ar ? 'تعذر تحديث جهات الاتصال' : 'Contact sync unavailable'}{' '}
+          <button onClick={() => void directory.refetch()}>{tr('Refresh')}</button>
+        </p>
+      )}
+      {tab === 'crm' ? (
+        directory.data && book.data && !book.isError ? (
+          <WatchCrm
+            key={new URLSearchParams(route.search).get('kind') ?? 'customer'}
+            base="/c/watches"
+            directory={directory.data}
+            items={items}
+            deals={deals}
+            reload={async () => {
+              await Promise.all([directory.refetch(), book.refetch(), load(true)]);
+            }}
+          />
+        ) : (
+          !directory.isError && !book.isError && <p role="status">{ar ? 'تحميل…' : 'Loading…'}</p>
+        )
+      ) : (
+        <WatchFunds
+          key={route.pathname + route.search}
+          tab={tab}
+          book={
+            book.isError ||
+            !book.data ||
+            (directory.isLoading && new URLSearchParams(route.search).has('contact'))
+              ? undefined
+              : {
+                  ...book.data,
+                  contactLinks: directory.data?.links,
+                  contacts: directory.data?.contacts?.filter((c) => c.active),
+                }
+          }
+          merchantId={merchantId}
+          items={items}
+          locations={locations}
+          reload={load}
+        />
+      )}
       <div hidden={tab !== 'stock'} className="wf-inventory space-y-3">
         {!loading && !error && (
           <section className="ch-card watch-panel">

@@ -7,7 +7,8 @@ import type { WatchItem, WatchLocation } from './watch-inventory';
 import type { FundingStatus } from './watch-funding';
 import { watchName, cents, fmt, preview, qar, type Deal, type DealBook, type Leg } from './watch-deals';
 
-export type Editor = { action: 'buy' | 'sell'; item?: string } | { action: 'pay' | 'deliver'; deal: Deal };
+export type Editor =
+  { action: 'buy' | 'sell'; item?: string; contact?: string } | { action: 'pay' | 'deliver'; deal: Deal };
 type Props = {
   editor: Editor;
   book: DealBook;
@@ -46,7 +47,12 @@ export function WatchDealForm({
   const [watchId, setWatch] = useState(
     deal?.watch_id ?? ('item' in editor && candidates.some((w) => w.id === editor.item) ? editor.item! : ''),
   );
-  const [party, setParty] = useState('');
+
+  const contacts = book.contacts?.filter((c) => c.kind === (buy ? 'supplier' : 'customer')) ?? [];
+  const initialContact = contacts.find((c) => 'contact' in editor && c.id === editor.contact);
+  const [party, setParty] = useState(initialContact?.name ?? '');
+  const [contactId, setContactId] = useState(initialContact?.id ?? '');
+  const stale = !!contactId && !contacts.some((c) => c.id === contactId && c.name === party);
   const [buyer, setBuyer] = useState('');
   const [location, setLocation] = useState(
     deal?.location_id ?? (locations.length === 1 ? locations[0].id : ''),
@@ -100,6 +106,7 @@ export function WatchDealForm({
     })
     .filter((a) => a.delta !== 0);
   const invalid =
+    stale ||
     (!deal &&
       (!party.trim() ||
         !location ||
@@ -144,7 +151,7 @@ export function WatchDealForm({
           if (!input.closest('[hidden]') && !input.reportValidity()) return;
         }
         if (!deal && step === 0) {
-          if (total <= 0 || !party.trim()) return;
+          if (stale || total <= 0 || !party.trim()) return;
           const fields = new FormData(form);
           const w = candidates.find((w) => w.id === watchId);
           setLabel(
@@ -178,6 +185,7 @@ export function WatchDealForm({
                 action: editor.action,
                 watchId: watchId || null,
                 party,
+                contactId: contactId || null,
                 buyer: buyer || null,
                 location,
                 currency,
@@ -284,13 +292,51 @@ export function WatchDealForm({
                     value={buyer}
                     onChange={(e) => {
                       setBuyer(e.target.value);
-                      setParty(book.buyers.find((b) => b.id === e.target.value)?.name ?? '');
+                      if (!contactId) setParty(book.buyers.find((b) => b.id === e.target.value)?.name ?? '');
                     }}
                   >
                     <option value="">{t('Walk-in · private', 'عميل مباشر · خاص')}</option>
                     {book.buyers.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name} · {b.key || b.id.slice(0, 8)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {stale && (
+                <p role="alert">
+                  {t('Contact changed. Please reselect it.', 'تغيرت البيانات. أعد اختيار جهة الاتصال.')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContactId('');
+                      setParty('');
+                    }}
+                  >
+                    {t('Clear', 'مسح')}
+                  </button>
+                </p>
+              )}
+              {(contacts.length > 0 || stale) && (
+                <label>
+                  {buy ? t('Saved supplier', 'مورّد محفوظ') : t('Saved customer', 'عميل محفوظ')}
+                  <select
+                    className={control}
+                    value={contactId}
+                    onChange={(e) => {
+                      setContactId(e.target.value);
+                      setParty(
+                        contacts.find((c) => c.id === e.target.value)?.name ??
+                          book.buyers.find((b) => b.id === buyer)?.name ??
+                          '',
+                      );
+                    }}
+                  >
+                    <option value="">{t('Enter name manually', 'أدخل الاسم يدوياً')}</option>
+                    {contacts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.phone}
                       </option>
                     ))}
                   </select>
@@ -304,7 +350,7 @@ export function WatchDealForm({
                   maxLength={180}
                   value={party}
                   onChange={(e) => setParty(e.target.value)}
-                  readOnly={!!buyer && !!book.buyers.find((b) => b.id === buyer)?.name}
+                  readOnly={!!contactId || (!!buyer && !!book.buyers.find((b) => b.id === buyer)?.name)}
                 />
               </label>
               <label>

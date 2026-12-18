@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, LayoutDashboard, ShoppingCart } from 'lucide-react';
+import { WatchCrm } from './WatchCrm';
+import { sampleDirectory } from './watch-directory';
+import { Users, Boxes, LayoutDashboard, ShoppingCart } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { DealSummary, SalesTotals, StockTotals, WatchSort } from './WatchInsights';
 import { ageDays, costOf, highest, rankDeal, type SortKey } from './watch-insights';
@@ -17,6 +19,8 @@ export function WatchDemo({ controls }: Pick<WatchPortalProps, 'controls'>) {
     navigate = useNavigate();
   const page = watchPage(route.pathname);
   const [data] = useState(() => watchDemo());
+  const directory = sampleDirectory(data.deals);
+  const watch = new URLSearchParams(route.search).get('watch');
   const selected = new URLSearchParams(route.search).get('q');
   const city = (s: string) => (ar ? ({ Dubai: 'دبي', Doha: 'الدوحة', 'Hong Kong': 'هونغ كونغ' }[s] ?? s) : s);
   const orders = page === 'orders';
@@ -42,7 +46,10 @@ export function WatchDemo({ controls }: Pick<WatchPortalProps, 'controls'>) {
     .sort((a, b) => highest(rankDeal(a.order ?? a.purchase, sort), rankDeal(b.order ?? b.purchase, sort)));
   const costs = cycles.map((c) => costOf(c.purchase)!);
   const total = costs.reduce((a, b) => a + b, 0);
-  const target = sort === 'recent' && !query && cycles.find((c) => c.order?.id === selected);
+  const target =
+    sort === 'recent' &&
+    !query &&
+    cycles.find((c) => c.order?.id === selected || c.item.id === watch || c.purchase.id === selected);
   useEffect(() => {
     document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
   }, [route.pathname, route.search]);
@@ -53,6 +60,7 @@ export function WatchDemo({ controls }: Pick<WatchPortalProps, 'controls'>) {
     dashboard: t('Dashboard', 'الرئيسية'),
     orders: t('Orders', 'الطلبات'),
     stock: t('Stock', 'المخزون'),
+    crm: t('CRM', 'العلاقات'),
   };
   function event(d: Deal) {
     const p = d.payments[0],
@@ -106,12 +114,21 @@ export function WatchDemo({ controls }: Pick<WatchPortalProps, 'controls'>) {
             ['dashboard', labels.dashboard, LayoutDashboard],
             ['orders', labels.orders, ShoppingCart],
             ['stock', labels.stock, Boxes],
+            ['crm', labels.crm, Users],
           ]}
         />
       )}
-      {page === 'dashboard' ? (
+      {page === 'crm' ? (
+        <WatchCrm
+          key={route.search}
+          base={demoBase}
+          deals={data.deals}
+          items={data.items}
+          directory={directory}
+        />
+      ) : page === 'dashboard' ? (
         <>
-          <WatchDashboard deals={data.deals} items={data.items} demo />
+          <WatchDashboard deals={data.deals} items={data.items} locations={directory.locations} demo />
           <section className="ch-card watch-panel">
             <h2>{t('Sample balances', 'الأرصدة التجريبية')}</h2>
             {(['USDT', 'bank', 'cash'] as const).map((key) => (

@@ -185,6 +185,7 @@ set role authenticated;`);
   await migration('20261217150000');
   await migration('20261217160000');
   await migration('20261217170000');
+  await migration('20261218120000');
   await exec(`insert into customer_merchant_connections values ('A','${b}','active','CUS-0001');
     insert into customer_profiles values ('${b}','Client','QA');
     set test.uid='${a}'; set role authenticated;`);
@@ -226,8 +227,32 @@ set role authenticated;`);
   );
   assert.equal((await status()).revision, opening);
   assert.equal((await book()).deals.length, 0);
+  const dir = () => one('select watch_directory()');
+  const saveContact = async (entry) =>
+    (await db.query('select save_watch_directory($1) id', [JSON.stringify(entry)])).rows[0].id;
+  const supplier = await saveContact({ name: 'Supplier', kind: 'supplier', phone: '123' });
+  const customer = await saveContact({ name: 'Client', kind: 'customer' });
+  const location = await saveContact({
+    name: 'Test office',
+    city: 'Doha',
+    location_type: 'store',
+    kind: 'location',
+  });
+  const office = (await dir()).locations.find((l) => l.id === location);
+  await saveContact({ ...office, kind: 'location', active: false });
+  await assert.rejects(saveContact({ ...office, kind: 'location' }), /changed/);
+  await assert.rejects(deal(22, { ...buy, contactId: customer }), /Contact changed/);
+  assert.equal((await book()).deals.length, 0);
+  assert.equal((await status()).revision, opening);
+  buy.contactId = supplier;
   const purchase = await deal(22, buy);
-  assert.equal(await deal(22, buy, opening), purchase);
+  assert.equal((await dir()).links[purchase], supplier);
+  const saved = (await dir()).contacts.find((c) => c.id === supplier);
+  await saveContact({ ...saved, name: 'Renamed supplier' });
+  await assert.rejects(saveContact(saved), /changed/);
+  assert.equal((await dir()).links[purchase], supplier);
+  delete buy.contactId;
+  assert.equal(await deal(22, { ...buy, contactId: supplier }, opening), purchase);
   const bought = await history(purchase);
   assert.equal(bought.paid_qar, 10);
   assert.equal(bought.fee_qar, 1);
@@ -249,6 +274,15 @@ set role authenticated;`);
   await assert.rejects(deal(23, sale), /unavailable/);
   await deal(24, { action: 'deliver', dealId: purchase, version: bought.version, deliveryLocation: site });
   const sold = await deal(25, sale);
+  const link = (contact) => db.query('select link_watch_contact($1,$2)', [sold, contact]);
+  await assert.rejects(link(supplier), /Invalid deal/);
+  await link(customer);
+  assert.equal((await dir()).links[sold], customer);
+  await assert.rejects(link(customer), /duplicate/);
+  await assert.rejects(
+    saveContact({ ...(await dir()).locations.find((l) => l.id === site), kind: 'location', active: false }),
+    /still in use/,
+  );
   await assert.rejects(deal(26, sale), /unavailable/);
   const initial = await history(sold);
   assert.equal(initial.paid_qar, 4);
@@ -283,6 +317,8 @@ set role authenticated;`);
   });
   assert.equal((await history(purchase)).paid_qar, 20);
   await exec(`set test.uid='${b}'`);
+  await assert.rejects(dir(), /access/);
+  await assert.rejects(saveContact({ name: 'No', kind: 'customer' }), /access/);
   const receipts = await one('select my_watch_receipts()');
   assert.equal(receipts[0].paid, 32);
   assert.equal(receipts[0].receipts.length, 3);
@@ -693,6 +729,7 @@ set role authenticated;set test.uid='${other}'`);
   );
   assert.equal(await one('select my_watch_login()'), operator);
   await exec(`set test.uid='${operator}'`);
+  assert.equal((await dir()).links[sold], customer);
   const targetWatch = await history(operatorBuy);
   await deal(905, {
     action: 'deliver',
@@ -741,6 +778,7 @@ set role authenticated;set test.uid='${other}'`);
   await assert.rejects(shared(), /login required/);
   await assert.rejects(status(), /Watch access/);
   await assert.rejects(deal(904, buy, 0));
+  await assert.rejects(dir(), /access/);
   console.log('Connected operator opening, USDT, cash, bank and revocation passed');
   console.log('Trade-ins, returns and custody passed');
 } finally {

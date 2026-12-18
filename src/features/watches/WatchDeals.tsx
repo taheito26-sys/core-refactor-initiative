@@ -39,7 +39,9 @@ export function WatchDeals({
   const action = orders ? 'sell' : 'buy';
   const funding = useFundingStatus(merchantId);
   const [requested, setEditor] = useState<Editor | ExchangeEditor | null>(() =>
-    params.get('new') === action ? { action, item: params.get('item') ?? '' } : null,
+    params.get('new') === action
+      ? { action, item: params.get('item') ?? '', contact: params.get('contact') ?? '' }
+      : null,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -124,9 +126,14 @@ export function WatchDeals({
       top.current?.scrollIntoView?.();
     } finally {
       await Promise.all(
-        ['watch-deals', 'watch-funds', 'funding-status', 'watch-receipts', 'watch-reconciliation'].map((q) =>
-          client.invalidateQueries({ queryKey: [q] }),
-        ),
+        [
+          'watch-directory',
+          'watch-deals',
+          'watch-funds',
+          'funding-status',
+          'watch-receipts',
+          'watch-reconciliation',
+        ].map((q) => client.invalidateQueries({ queryKey: [q] })),
       );
       setBusy(false);
     }
@@ -305,6 +312,19 @@ export function WatchDeals({
                           {d.party} · {d.id.slice(0, 8)} · {fmt(d.price)} {d.currency}
                           {watch?.serial_number ? ' · ' + watch.serial_number : ''}
                         </p>
+                        {book.contactLinks?.[d.id] && (
+                          <Link
+                            className="block underline"
+                            to={
+                              '/c/watches/crm?kind=' +
+                              (buy ? 'supplier' : 'customer') +
+                              '&id=' +
+                              book.contactLinks[d.id]
+                            }
+                          >
+                            {t('View contact', 'عرض جهة الاتصال')}
+                          </Link>
+                        )}
                         {d.exchange_id && (
                           <Link
                             to={'/c/watches/' + (buy ? 'orders' : 'stock') + '?q=' + d.exchange_id}

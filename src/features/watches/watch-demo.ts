@@ -49,7 +49,7 @@ export function watchDemo(today = reportingDay()) {
     new Date(Date.parse(today + 'T12:00:00Z') - days * 86400000).toISOString().slice(0, 10);
   const cycles = examples.map(([brand, model, reference, city, amount, method, sale], i) => {
     const id = 'demo-' + (i + 1);
-    const received = daysAgo(35 - i * 3);
+    const received = daysAgo(sale ? 35 - i * 3 : [105, 76, 62, 43, 18, 8][i - 4]);
     const sold = daysAgo(Math.min(Number(today.slice(-2)) - 1, i * 4));
     const item: WatchItem = {
       id,
@@ -117,7 +117,14 @@ export function watchDemo(today = reportingDay()) {
       deals.push(deal);
       return deal;
     }
-    const purchase = record(method, amount, received, 'Supplier ' + (i + 1), city, null);
+    const purchase = record(
+      method,
+      amount,
+      received,
+      city === 'Dubai' ? 'Crescent Time' : city === 'Doha' ? 'Pearl Watches' : 'Harbour Watch Co.',
+      city,
+      null,
+    );
     const order = sale ? record(sale[2], sale[1], sold, sale[0], 'Doha', purchase.total_qar) : null;
     return { item, purchase, order };
   });

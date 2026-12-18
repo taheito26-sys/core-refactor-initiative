@@ -1,4 +1,4 @@
-import { Bell, Boxes, LayoutDashboard, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { Users, Bell, Boxes, LayoutDashboard, House, Menu, MessageCircle, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import '@/styles/customer-home.css';
 import '@/styles/customer-theme.css';
 
@@ -8,7 +8,7 @@ function HomeSolid() {
 
 /** The phone pages' bottom bar: Home, Orders, Cash, Shipments, Notifications, Chat, More, matching PRIMARY_NAV in CustomerLayout. */
 export function CustomerHomeNav({ watchSection,lang, chatUnread, notificationsUnread = 0, onNavigate, onMore, activeKey = 'home' }: {
-  watchSection?: 'dashboard'|'orders'|'stock';
+  watchSection?: 'dashboard'|'orders'|'stock'|'crm';
   lang: 'en' | 'ar'; chatUnread: number; notificationsUnread?: number; onNavigate: (path: string) => void; onMore: () => void;
   /** Which of home / orders / notifications / chat is the current page. */
   activeKey?: 'home' | 'orders' | 'cash' | 'notifications' | 'chat' | 'shipments' | 'watches';
@@ -27,6 +27,7 @@ export function CustomerHomeNav({ watchSection,lang, chatUnread, notificationsUn
    {key:'dashboard',label:t('Dashboard','الرئيسية'),icon:<LayoutDashboard strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches'),on:watchSection==='dashboard',badge:0},
    {key:'orders',label:t('Orders','الطلبات'),icon:<ShoppingCart strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/orders'),on:watchSection==='orders',badge:0},
    {key:'stock',label:t('Stock','المخزون'),icon:<Boxes strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/stock'),on:watchSection==='stock',badge:0},
+   {key:'crm',label:t('CRM','العلاقات'),icon:<Users strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/crm'),on:watchSection==='crm',badge:0},
    ...items.filter(item=>['chat','more'].includes(item.key))
   ]:items;
   return (
