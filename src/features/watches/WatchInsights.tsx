@@ -1,0 +1,282 @@
+import { ChevronDown, Clock3, ArrowUpDown } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import type { WatchItem } from './watch-inventory';
+import { fmt, type Deal } from './watch-deals';
+import { ageDays, costOf, percent, rateText, realized, salesStats, type SortKey } from './watch-insights';
+
+function useLabels() {
+  const ar = useT().isRTL;
+  return (en: string, arabic: string) => (ar ? arabic : en);
+}
+const money = (n: number | null) =>
+  n == null
+    ? '—'
+    : n.toLocaleString('en-US', {
+        minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+        maximumFractionDigits: 2,
+      });
+function Metrics({ values }: { values: [string, string][] }) {
+  return (
+    <span className="wi-metrics">
+      {values.map(([label, value]) => (
+        <span key={label}>
+          <small>{label}</small>
+          <bdi dir="ltr">{value}</bdi>
+        </span>
+      ))}
+    </span>
+  );
+}
+export function WatchSort({
+  orders,
+  value,
+  change,
+}: {
+  orders: boolean;
+  value: SortKey;
+  change: (k: SortKey) => void;
+}) {
+  const t = useLabels();
+  return (
+    <label className="wi-sort">
+      <ArrowUpDown size={15} />
+      <select
+        aria-label={t('Sort by', 'ترتيب حسب')}
+        value={value}
+        onChange={(e) => change(e.target.value as SortKey)}
+      >
+        <option value="recent">{t('Newest first', 'الأحدث أولاً')}</option>
+        {orders ? (
+          <>
+            <option value="profit">{t('Highest profit', 'الأعلى ربحاً')}</option>
+            <option value="margin">{t('Highest margin', 'أعلى هامش')}</option>
+            <option value="due">{t('Most to collect', 'الأكثر استحقاقاً')}</option>
+          </>
+        ) : (
+          <option value="age">{t('Oldest first', 'الأقدم أولاً')}</option>
+        )}
+        <option value="cost">{t('Highest cost', 'الأعلى تكلفة')}</option>
+      </select>
+    </label>
+  );
+}
+export function SalesTotals({ rows }: { rows: Deal[] }) {
+  const t = useLabels();
+  const { count, revenue, profit, margin } = salesStats(rows);
+  return (
+    <div className="wi-totals">
+      <div className="wd-line">
+        <strong>
+          {t('Delivered sales', 'مبيعات مسلّمة')} · {count}
+        </strong>
+        <small>QAR</small>
+      </div>
+      <Metrics
+        values={[
+          [t('Revenue', 'الإيرادات'), money(revenue)],
+          [t('Realized profit', 'الربح المحقق'), money(profit)],
+          [t('Margin', 'الهامش'), rateText(margin)],
+        ]}
+      />
+    </div>
+  );
+}
+export function StockTotals({ costs, ages }: { costs: (number | null)[]; ages: (number | null)[] }) {
+  const t = useLabels();
+  const known = costs.filter((x): x is number => x !== null);
+  const days = ages.filter((x): x is number => x !== null);
+  const total = known.reduce((s, n) => s + Math.round(n * 100), 0) / 100;
+  return (
+    <div className="wi-totals">
+      <div className="wd-line">
+        <strong>
+          {t('Stock', 'المخزون')} · {costs.length}
+        </strong>
+        <small>QAR</small>
+      </div>
+      <Metrics
+        values={[
+          [t('Total cost', 'إجمالي التكلفة'), known.length ? money(total) : '—'],
+          [t('Avg. cost', 'متوسط التكلفة'), known.length ? money(total / known.length) : '—'],
+          [
+            t('Avg. days', 'متوسط الأيام'),
+            days.length ? String(Math.round(days.reduce((a, b) => a + b, 0) / days.length)) : '—',
+          ],
+        ]}
+      />
+      {known.length < costs.length && (
+        <small>
+          {t('Missing costs excluded', 'التكاليف المفقودة مستبعدة')} · {costs.length - known.length}
+        </small>
+      )}
+    </div>
+  );
+}
+function Strip({ value }: { value: number | null }) {
+  return value == null ? null : (
+    <span aria-hidden className="wi-strip">
+      <i style={{ width: Math.min(100, Math.abs(value)) + '%' }} />
+    </span>
+  );
+}
+export function StockFigures({
+  cost,
+  total,
+  date,
+}: {
+  cost: number | null;
+  total: number;
+  date?: string | null;
+}) {
+  const t = useLabels();
+  const days = ageDays(date);
+  const share = percent(cost, total);
+  return (
+    <span className="wi-record">
+      <Metrics
+        values={[
+          [t('Cost · QAR', 'التكلفة · ر.ق'), money(cost)],
+          [t('Days held', 'أيام الحيازة'), days == null ? '—' : String(days)],
+          [t('Cost share', 'نسبة التكلفة'), rateText(share)],
+        ]}
+      />
+      <Strip value={share} />
+    </span>
+  );
+}
+export function DealSummary({
+  deal: d,
+  item,
+  city,
+  stockTotal,
+  bankSources = [],
+  received,
+}: {
+  deal: Deal;
+  item?: WatchItem;
+  city?: string;
+  stockTotal?: number;
+  bankSources?: string[];
+  received?: string | null;
+}) {
+  const t = useLabels();
+  const sale = d.side === 'sell';
+  const gain = realized(d);
+  const margin = percent(gain, d.total_qar);
+  const due = Math.round((d.total_qar - d.paid_qar) * 100) / 100;
+  const age = received && d.delivered_at ? ageDays(received, d.delivered_at) : null;
+  const status = d.reversed_at
+    ? t('Reversed', 'معكوسة')
+    : d.delivered_at
+      ? sale
+        ? t('Delivered', 'تم التسليم')
+        : stockTotal != null
+          ? t('In stock', 'متوفرة')
+          : t('Received', 'تم الاستلام')
+      : d.failed_at
+        ? t('Handover failed', 'تعذّر التسليم')
+        : sale
+          ? t('Reserved', 'محجوزة')
+          : t('Awaiting receipt', 'بانتظار الاستلام');
+  const methods = [
+    ...new Set(
+      d.payments
+        .filter((p) => !p.is_fee && p.status !== 'cancelled')
+        .map((p) =>
+          p.currency === 'USDT'
+            ? 'USDT'
+            : p.source === 'bank' || bankSources.includes(p.source)
+              ? t('Bank', 'بنك')
+              : t('Cash', 'نقد'),
+        ),
+    ),
+  ];
+  if (d.trade_in_qar) methods.push(t('Trade-in', 'مبادلة'));
+  const pending =
+    d.payments
+      .filter((p) => p.status === 'pending')
+      .reduce((sum, p) => sum + Math.round(p.value_qar * 100), 0) / 100;
+  const tone = d.reversed_at ? 'void' : gain == null ? 'neutral' : gain < 0 ? 'loss' : 'gain';
+  return (
+    <summary className="wi-summary" data-tone={tone}>
+      <span className="wi-top">
+        <strong>
+          <bdi>{item ? item.brand + ' ' + item.model : d.watch_id}</bdi>
+        </strong>
+        <ChevronDown size={16} />
+      </span>
+      <span className="wi-meta">
+        {[item?.reference || item?.serial_number, city, d.deal_date].filter(Boolean).join(' · ')}
+      </span>
+      {sale ? (
+        <>
+          <Metrics
+            values={[
+              [t('Cost · QAR', 'التكلفة · ر.ق'), money(d.cost_qar)],
+              [t('Sale · QAR', 'البيع · ر.ق'), money(d.total_qar)],
+              [t('Realized profit', 'الربح المحقق'), money(gain)],
+            ]}
+          />
+          <span className="wi-ratio">
+            <span>{t('Margin', 'الهامش')}</span>
+            <Strip value={margin} />
+            <bdi dir="ltr">{rateText(margin)}</bdi>
+          </span>
+        </>
+      ) : stockTotal != null ? (
+        <StockFigures cost={costOf(d)} total={stockTotal} date={d.delivered_at} />
+      ) : (
+        <Metrics
+          values={[
+            [t('Cost · QAR', 'التكلفة · ر.ق'), money(costOf(d))],
+            [t('Fees', 'الرسوم'), money(d.fee_qar)],
+            [t('Due', 'المتبقي'), d.reversed_at ? '—' : money(due)],
+          ]}
+        />
+      )}
+      <span className="wi-foot">
+        <span className="wi-state" data-ok={!!d.delivered_at && !d.reversed_at}>
+          {status}
+        </span>
+        <span>
+          {methods.filter((m) => m !== d.currency).join(' + ')}{' '}
+          {d.currency !== 'QAR' && (
+            <bdi dir="ltr">
+              {fmt(d.price)} {d.currency}
+            </bdi>
+          )}
+        </span>
+        {!d.reversed_at && (
+          <strong data-due={due > 0}>
+            {due > 0 ? (
+              <>
+                {t('Due', 'مستحق')} <bdi dir="ltr">{money(due)} QAR</bdi>
+              </>
+            ) : (
+              t('Paid', 'مدفوع')
+            )}
+          </strong>
+        )}
+      </span>
+      {!d.reversed_at && pending > 0 && (
+        <span className="wi-meta">
+          {t('Pending clearance', 'بانتظار التأكيد')} · <bdi dir="ltr">{money(pending)} QAR</bdi>
+        </span>
+      )}
+      {sale && (
+        <span className="wi-meta wi-buyer">
+          <span>
+            {d.party}
+            {d.fee_qar > 0 && ' · ' + t('Fees', 'رسوم') + ' ' + money(d.fee_qar) + ' QAR'}
+          </span>
+          {age != null && !d.reversed_at && (
+            <span>
+              <Clock3 size={12} />
+              {age} {t('days to sell', 'يوم للبيع')}
+            </span>
+          )}
+        </span>
+      )}
+    </summary>
+  );
+}

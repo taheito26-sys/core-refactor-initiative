@@ -1,3 +1,4 @@
+import { realized, percent, rateText } from './watch-insights';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -208,7 +209,17 @@ export function WatchDashboard({
                       : t('Awaiting handover', 'بانتظار التسليم')}
                 </small>
               </span>
-              <bdi>{qar(d.total_qar)}</bdi>
+              <div className="wi-last">
+                <bdi>{qar(d.total_qar)}</bdi>
+                {realized(d) != null && (
+                  <small data-loss={realized(d)! < 0}>
+                    {t('Profit', 'الربح')}{' '}
+                    <bdi dir="ltr">
+                      {qar(realized(d)!)} · {rateText(percent(realized(d), d.total_qar))}
+                    </bdi>
+                  </small>
+                )}
+              </div>
             </Link>
           );
         })}

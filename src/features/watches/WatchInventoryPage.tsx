@@ -1,3 +1,5 @@
+import { StockTotals, StockFigures, WatchSort } from './WatchInsights';
+import { highest, ageDays, costOf, type SortKey } from './watch-insights';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WatchFunds } from './WatchFunds';
 import { useWatchAccess } from './useWatchAccess';
@@ -381,7 +383,7 @@ export default function WatchInventoryPage({ controls }: Pick<WatchPortalProps, 
         </Link>
       </div>
     );
-  if (isDemoPath(pathname)) return <WatchDemo controls={controls} />;
+  if (isDemoPath(pathname)) return <WatchDemo key={pathname} controls={controls} />;
   return <DealerInventory controls={controls} key={merchantId} merchantId={merchantId} />;
 }
 
@@ -397,6 +399,7 @@ function DealerInventory({
   useEffect(() => {
     document.querySelector('.watch-portal')?.scrollIntoView?.({ block: 'start' });
   }, [route.pathname, route.search]);
+  const [sort, setSort] = useState<SortKey>('recent');
   const [filter, setFilter] = useState('');
   const book = useQuery({
     queryKey: ['watch-deals', userId, merchantId],
@@ -476,12 +479,33 @@ function DealerInventory({
     site === 'sold'
       ? sold
       : inventory.filter((item) => site === 'all' || (item.current_location_id ?? 'none') === site);
-  const displayed = atSite.filter((w) =>
-    [w.brand, w.model, w.reference, w.serial_number]
-      .join(' ')
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
+  const purchases = new Map(
+    deals.filter((d) => d.side === 'buy' && !d.reversed_at).map((d) => [d.watch_id, d]),
   );
+  const sales = new Map(deals.filter((d) => d.side === 'sell' && !d.reversed_at).map((d) => [d.watch_id, d]));
+  const cost = (w: WatchItem) => {
+    const purchase = purchases.get(w.id);
+    return purchase ? costOf(purchase) : (sales.get(w.id)?.cost_qar ?? null);
+  };
+  const received = (w: WatchItem) =>
+    purchases.has(w.id) ? purchases.get(w.id)?.delivered_at : w.acquisition_date;
+  const rank = (w: WatchItem) =>
+    sort === 'cost'
+      ? cost(w)
+      : sort === 'age'
+        ? ageDays(received(w))
+        : Date.parse(w.acquisition_date || w.created_at) || 0;
+  const displayed = atSite
+    .filter((w) =>
+      [w.brand, w.model, w.reference, w.serial_number, locationById.get(w.current_location_id ?? '')?.city]
+        .join(' ')
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+    )
+    .sort((a, b) => highest(rank(a), rank(b)));
+  const held = displayed.filter((w) => !purchases.has(w.id) || !!purchases.get(w.id)?.delivered_at);
+  const costs = held.map(cost);
+  const stockTotal = costs.reduce<number>((s, n) => s + (n ?? 0), 0);
   const countAt = (id: string) =>
     inventory.filter((item) => (item.current_location_id ?? 'none') === id).length;
 
@@ -699,6 +723,25 @@ function DealerInventory({
         ))
       )}
       {stockOnly && !locations.length && !loading && !error && locationPanel}
+      {stockOnly && !loading && !error && site !== 'sold' && displayed.length > 0 && (
+        <div className="wi-stock-head">
+          <StockTotals costs={costs} ages={held.map((w) => ageDays(received(w)))} />
+          {(filter || site !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSite('all');
+                setFilter('');
+              }}
+            >
+              {ar ? 'إلغاء التصفية' : 'Clear filters'} ·{' '}
+              {[site !== 'all' ? (locationById.get(site)?.city ?? tr('Unassigned')) : '', filter]
+                .filter(Boolean)
+                .join(' · ')}
+            </button>
+          )}
+        </div>
+      )}
       <WatchFunds
         key={route.pathname + route.search}
         tab={tab}
@@ -711,15 +754,20 @@ function DealerInventory({
       <div hidden={tab !== 'stock'} className="wf-inventory space-y-3">
         {!loading && !error && (
           <section className="ch-card watch-panel">
-            <input
-              type="search"
-              aria-label={ar ? 'بحث في المخزون' : 'Search stock'}
-              placeholder={
-                ar ? 'العلامة أو الموديل أو المرجع أو الرقم التسلسلي' : 'Brand, model, reference or serial'
-              }
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
+            <div className={site !== 'sold' && atSite.length > 1 ? 'wi-tools' : ''}>
+              <input
+                type="search"
+                aria-label={ar ? 'بحث في المخزون' : 'Search stock'}
+                placeholder={
+                  ar ? 'العلامة أو الموديل أو المرجع أو الرقم التسلسلي' : 'Brand, model, reference or serial'
+                }
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              {site !== 'sold' && atSite.length > 1 && (
+                <WatchSort orders={false} value={sort} change={setSort} />
+              )}
+            </div>
             <div className="co-mtop">
               <h2 className="font-semibold">{ar ? 'الساعات حسب الموقع' : 'Watches by location'}</h2>
               <button
@@ -792,17 +840,13 @@ function DealerInventory({
                     ? locationById.get(item.current_location_id)
                     : null;
                   const history = events.filter((event) => event.watch_id === item.id);
-                  const purchase = deals.find(
-                    (d) => d.watch_id === item.id && d.side === 'buy' && !d.reversed_at,
-                  );
-                  const sale = deals.find(
-                    (d) => d.watch_id === item.id && d.side === 'sell' && !d.reversed_at,
-                  );
+                  const purchase = purchases.get(item.id);
+                  const sale = sales.get(item.id);
                   const itemDocuments = documents.filter((document) => document.watch_id === item.id);
                   return (
                     <div key={item.id} className="rounded-xl border bg-background p-4">
                       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <div className="watch-name font-bold">
                             <span className="cs-av">
                               <Watch size={20} />
@@ -811,19 +855,48 @@ function DealerInventory({
                               {item.brand} {item.model}
                             </bdi>
                           </div>
-                          <div className="wd-stock">
-                            <span>
-                              {ar ? 'التكلفة' : 'Cost'} ·{' '}
-                              <bdi>
-                                {purchase
-                                  ? qar(purchase.total_qar + purchase.fee_qar)
-                                  : sale?.cost_qar != null
-                                    ? qar(sale.cost_qar)
-                                    : ar
-                                      ? 'غير مسجلة'
-                                      : 'Unrecorded'}
-                              </bdi>
+                          {site !== 'sold' && (
+                            <span className="wi-state" data-ok={!sale && item.status === 'in_stock'}>
+                              {sale
+                                ? ar
+                                  ? 'محجوزة'
+                                  : 'Reserved'
+                                : purchase && !purchase.delivered_at
+                                  ? ar
+                                    ? 'بانتظار الاستلام'
+                                    : 'Awaiting receipt'
+                                  : item.status === 'in_transit'
+                                    ? ar
+                                      ? 'قيد النقل'
+                                      : 'In transit'
+                                    : item.status === 'in_stock'
+                                      ? ar
+                                        ? 'متاحة للبيع'
+                                        : 'Available to sell'
+                                      : tr(item.status)}
                             </span>
+                          )}
+                          <div className="wd-stock">
+                            {site !== 'sold' ? (
+                              <StockFigures
+                                cost={cost(item)}
+                                total={purchase && !purchase.delivered_at ? 0 : stockTotal}
+                                date={received(item)}
+                              />
+                            ) : (
+                              <span>
+                                {ar ? 'التكلفة' : 'Cost'} ·{' '}
+                                <bdi>
+                                  {purchase
+                                    ? qar(purchase.total_qar + purchase.fee_qar)
+                                    : sale?.cost_qar != null
+                                      ? qar(sale.cost_qar)
+                                      : ar
+                                        ? 'غير مسجلة'
+                                        : 'Unrecorded'}
+                                </bdi>
+                              </span>
+                            )}
                             {sale ? (
                               <Link to={'/c/watches/orders?q=' + sale.id}>
                                 {ar ? 'عرض الطلب' : 'View order'} · {qar(sale.total_qar)}
