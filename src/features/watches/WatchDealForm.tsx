@@ -252,6 +252,15 @@ export function WatchDealForm({
                   ))}
                 </select>
               </label>
+              {buy && !watchId && (
+                <>
+                  <WatchLookup />
+                  <label>
+                    {t('Serial number (optional)', 'الرقم التسلسلي (اختياري)')}
+                    <input name="serial" className={control} />
+                  </label>
+                </>
+              )}
               <label>
                 {t('Agreement date', 'تاريخ الاتفاق')}
                 <input
@@ -263,15 +272,6 @@ export function WatchDealForm({
                   required
                 />
               </label>
-              {buy && !watchId && (
-                <>
-                  <WatchLookup />
-                  <label>
-                    {t('Serial number (optional)', 'الرقم التسلسلي (اختياري)')}
-                    <input name="serial" className={control} />
-                  </label>
-                </>
-              )}
               {!buy && watchId && !purchase && (
                 <label>
                   {t('Verified opening cost · QAR', 'التكلفة الافتتاحية المؤكدة · QAR')}
@@ -344,7 +344,7 @@ export function WatchDealForm({
                   </select>
                 </label>
               )}
-              <label>
+              <label hidden={!!contactId || !!(buyer && book.buyers.find((b) => b.id === buyer)?.name)}>
                 {buy ? t('Supplier', 'المورّد') : t('Buyer', 'المشتري')}
                 <input
                   className={control}

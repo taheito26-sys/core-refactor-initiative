@@ -100,6 +100,9 @@ describe('Watch exchanges', () => {
     fill(/^QAR \/ USDT/, '3.65');
     fill(/^Outgoing value/, '12000');
     fill(/^Incoming value/, '14000');
+    fireEvent.click(screen.getByText('Next · Incoming watch'));
+    fireEvent.click(screen.getByText('Review swap'));
+    expect(save).not.toHaveBeenCalled();
     expect(screen.getByText('You pay 7,300.00 QAR')).toBeVisible();
     fireEvent.click(screen.getByText('Add cleared payment'));
     fill(/^Amount/, '2000');

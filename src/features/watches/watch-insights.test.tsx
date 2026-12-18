@@ -65,8 +65,8 @@ describe('Watch list insights', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'cost' } });
-    expect(container.querySelector('summary')).toHaveTextContent('Royal Oak');
-    expect(container.querySelector('summary')).toHaveTextContent('53.4%');
+    expect(container.querySelector('.wi-card summary')).toHaveTextContent('Royal Oak');
+    expect(container.querySelector('.wi-card summary')).toHaveTextContent('53.4%');
   });
 });
 

@@ -1,6 +1,6 @@
 import { WatchCrm } from './WatchCrm';
 import { directoryRpc, type Directory } from './watch-directory';
-import { StockTotals, StockFigures, WatchSort } from './WatchInsights';
+import { DealSummary, StockTotals, StockFigures, WatchSort } from './WatchInsights';
 import { highest, ageDays, costOf, type SortKey } from './watch-insights';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WatchFunds } from './WatchFunds';
@@ -889,7 +889,7 @@ function DealerInventory({
                 <RefreshCw size={16} />
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="lw-sites flex gap-2">
               {[
                 { id: 'all', label: ar ? 'الكل' : 'All', count: inventory.length },
                 ...locations.map((l) => ({
@@ -953,205 +953,224 @@ function DealerInventory({
                   const sale = sales.get(item.id);
                   const itemDocuments = documents.filter((document) => document.watch_id === item.id);
                   return (
-                    <div key={item.id} className="rounded-xl border bg-background p-4">
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="watch-name font-bold">
-                            <span className="cs-av">
-                              <Watch size={20} />
-                            </span>
-                            <bdi>
-                              {item.brand} {item.model}
-                            </bdi>
-                          </div>
-                          {site !== 'sold' && (
-                            <span className="wi-state" data-ok={!sale && item.status === 'in_stock'}>
-                              {sale
-                                ? ar
-                                  ? 'محجوزة'
-                                  : 'Reserved'
-                                : purchase && !purchase.delivered_at
+                    <details
+                      className="wi-card lw-piece"
+                      key={item.id}
+                      open={new URLSearchParams(route.search).get('watch') === item.id}
+                    >
+                      {purchase && site !== 'sold' ? (
+                        <DealSummary
+                          deal={purchase}
+                          reserved={!!sale}
+                          item={item}
+                          city={location?.city}
+                          stockTotal={purchase.delivered_at ? stockTotal : undefined}
+                          bankSources={book.data?.bankSources}
+                        />
+                      ) : (
+                        <summary className="wi-summary">
+                          <strong>
+                            {item.brand} {item.model}
+                          </strong>
+                          <span className="wi-meta">
+                            <bdi>{item.reference}</bdi> {location?.city} · {tr(item.status)}
+                          </span>
+                          <StockFigures cost={cost(item)} total={stockTotal} date={received(item)} />
+                        </summary>
+                      )}
+                      <div className="border-t py-3">
+                        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                          <div className="min-w-0 flex-1">
+
+                            {site !== 'sold' && (
+                              <span className="wi-state" data-ok={!sale && item.status === 'in_stock'}>
+                                {sale
                                   ? ar
-                                    ? 'بانتظار الاستلام'
-                                    : 'Awaiting receipt'
-                                  : item.status === 'in_transit'
+                                    ? 'محجوزة'
+                                    : 'Reserved'
+                                  : purchase && !purchase.delivered_at
                                     ? ar
-                                      ? 'قيد النقل'
-                                      : 'In transit'
-                                    : item.status === 'in_stock'
+                                      ? 'بانتظار الاستلام'
+                                      : 'Awaiting receipt'
+                                    : item.status === 'in_transit'
                                       ? ar
-                                        ? 'متاحة للبيع'
-                                        : 'Available to sell'
-                                      : tr(item.status)}
-                            </span>
-                          )}
-                          {purchase && site !== 'sold' && (
-                            <div className="lw-paid">
-                              <bdi>
-                                {[
-                                  ...new Set(
-                                    purchase.payments
-                                      .filter((p) => p.status !== 'cancelled' && !p.is_fee)
-                                      .map((p) =>
-                                        p.currency === 'USDT'
-                                          ? 'USDT'
-                                          : p.source === 'bank' || book.data?.bankSources.includes(p.source)
-                                            ? ar
-                                              ? 'بنك'
-                                              : 'Bank'
-                                            : ar
-                                              ? 'نقد'
-                                              : 'Cash',
-                                      ),
-                                  ),
-                                  ...(purchase.trade_in_qar ? [ar ? 'مبادلة' : 'Swap'] : []),
-                                ].join(' + ') || (ar ? 'دون دفعات' : 'No payments')}
-                              </bdi>{' '}
-                              ·{' '}
-                              {purchase.paid_qar >= purchase.total_qar
-                                ? ar
-                                  ? 'مدفوع'
-                                  : 'Paid'
-                                : (ar ? 'المتبقي ' : 'Due ') + qar(purchase.total_qar - purchase.paid_qar)}
-                            </div>
-                          )}
-                          <div className="wd-stock">
-                            {site !== 'sold' ? (
-                              <StockFigures
-                                cost={cost(item)}
-                                total={purchase && !purchase.delivered_at ? 0 : stockTotal}
-                                date={received(item)}
-                              />
-                            ) : (
-                              <span>
-                                {ar ? 'التكلفة' : 'Cost'} ·{' '}
-                                <bdi>
-                                  {purchase
-                                    ? qar(purchase.total_qar + purchase.fee_qar)
-                                    : sale?.cost_qar != null
-                                      ? qar(sale.cost_qar)
-                                      : ar
-                                        ? 'غير مسجلة'
-                                        : 'Unrecorded'}
-                                </bdi>
+                                        ? 'قيد النقل'
+                                        : 'In transit'
+                                      : item.status === 'in_stock'
+                                        ? ar
+                                          ? 'متاحة للبيع'
+                                          : 'Available to sell'
+                                        : tr(item.status)}
                               </span>
                             )}
-                            {sale ? (
-                              <Link to={'/c/watches/orders?q=' + sale.id}>
-                                {ar ? 'عرض الطلب' : 'View order'} · {qar(sale.total_qar)}
-                              </Link>
-                            ) : (
-                              item.status === 'in_stock' && (
-                                <>
-                                  {!purchase && (
-                                    <Link to={'/c/watches/stock?new=buy&item=' + item.id}>
-                                      {ar ? 'تسجيل الشراء' : 'Record purchase'}
+                            {purchase && site !== 'sold' && (
+                              <div className="lw-paid">
+                                <bdi>
+                                  {[
+                                    ...new Set(
+                                      purchase.payments
+                                        .filter((p) => p.status !== 'cancelled' && !p.is_fee)
+                                        .map((p) =>
+                                          p.currency === 'USDT'
+                                            ? 'USDT'
+                                            : p.source === 'bank' || book.data?.bankSources.includes(p.source)
+                                              ? ar
+                                                ? 'بنك'
+                                                : 'Bank'
+                                              : ar
+                                                ? 'نقد'
+                                                : 'Cash',
+                                        ),
+                                    ),
+                                    ...(purchase.trade_in_qar ? [ar ? 'مبادلة' : 'Swap'] : []),
+                                  ].join(' + ') || (ar ? 'دون دفعات' : 'No payments')}
+                                </bdi>{' '}
+                                ·{' '}
+                                {purchase.paid_qar >= purchase.total_qar
+                                  ? ar
+                                    ? 'مدفوع'
+                                    : 'Paid'
+                                  : (ar ? 'المتبقي ' : 'Due ') + qar(purchase.total_qar - purchase.paid_qar)}
+                              </div>
+                            )}
+                            <div className="wd-stock">
+                              {site !== 'sold' ? (
+                                <StockFigures
+                                  cost={cost(item)}
+                                  total={purchase && !purchase.delivered_at ? 0 : stockTotal}
+                                  date={received(item)}
+                                />
+                              ) : (
+                                <span>
+                                  {ar ? 'التكلفة' : 'Cost'} ·{' '}
+                                  <bdi>
+                                    {purchase
+                                      ? qar(purchase.total_qar + purchase.fee_qar)
+                                      : sale?.cost_qar != null
+                                        ? qar(sale.cost_qar)
+                                        : ar
+                                          ? 'غير مسجلة'
+                                          : 'Unrecorded'}
+                                  </bdi>
+                                </span>
+                              )}
+                              {sale ? (
+                                <Link to={'/c/watches/orders?q=' + sale.id}>
+                                  {ar ? 'عرض الطلب' : 'View order'} · {qar(sale.total_qar)}
+                                </Link>
+                              ) : (
+                                item.status === 'in_stock' && (
+                                  <>
+                                    {!purchase && (
+                                      <Link to={'/c/watches/stock?new=buy&item=' + item.id}>
+                                        {ar ? 'تسجيل الشراء' : 'Record purchase'}
+                                      </Link>
+                                    )}
+                                    <Link to={'/c/watches/orders?new=sell&item=' + item.id}>
+                                      {ar ? 'بيع الساعة' : 'Sell watch'}
                                     </Link>
-                                  )}
-                                  <Link to={'/c/watches/orders?new=sell&item=' + item.id}>
-                                    {ar ? 'بيع الساعة' : 'Sell watch'}
-                                  </Link>
-                                </>
-                              )
+                                  </>
+                                )
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {ar
+                                ? tr(item.category)
+                                : item.category === 'pre_owned'
+                                  ? 'Pre-owned'
+                                  : item.category[0].toUpperCase() + item.category.slice(1)}{' '}
+                              · {item.reference || tr('No reference')}
+                              {item.serial_number ? ` · S/N ${item.serial_number}` : ''} ·{' '}
+                              {ar ? tr(item.condition) : item.condition.replace('_', ' ')}
+                            </div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {tr('Provenance: ')} {item.provenance_source || tr('Not recorded')}
+                              {item.provenance_notes ? ` · ${item.provenance_notes}` : ''}
+                            </div>
+                            <div className="mt-1 flex items-center gap-1 text-xs">
+                              <MapPin className="h-3 w-3 text-primary" />
+                              {location ? `${location.name} · ${location.city}` : tr('No custody location')}
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            {item.status === 'sold' ? (
+                              <span>{ar ? 'تم التسليم' : 'Delivered'}</span>
+                            ) : item.status === 'in_transit' ? (
+                              <span>
+                                {ar ? 'قيد الشحن أو بانتظار الاستلام' : 'In transit or awaiting receipt'}
+                              </span>
+                            ) : (
+                              <>
+                                <Select
+                                  value={transferLocation[item.id] || ''}
+                                  onValueChange={(value) =>
+                                    setTransferLocation((current) => ({ ...current, [item.id]: value }))
+                                  }
+                                >
+                                  <SelectTrigger className="w-full sm:w-[220px]">
+                                    <SelectValue placeholder={tr('Move to location')} />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {locations
+                                      .filter((candidate) => candidate.id !== item.current_location_id)
+                                      .map((candidate) => (
+                                        <SelectItem key={candidate.id} value={candidate.id}>
+                                          {candidate.name} · {candidate.city}
+                                        </SelectItem>
+                                      ))}
+                                  </SelectContent>
+                                </Select>
+                                <Button
+                                  variant="outline"
+                                  disabled={saving || !transferLocation[item.id]}
+                                  onClick={() => void moveWatch(item)}
+                                >
+                                  <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                  {tr('Move')}
+                                </Button>
+                              </>
                             )}
                           </div>
-                          <div className="text-xs text-muted-foreground">
-                            {ar
-                              ? tr(item.category)
-                              : item.category === 'pre_owned'
-                                ? 'Pre-owned'
-                                : item.category[0].toUpperCase() + item.category.slice(1)}{' '}
-                            · {item.reference || tr('No reference')}
-                            {item.serial_number ? ` · S/N ${item.serial_number}` : ''} ·{' '}
-                            {ar ? tr(item.condition) : item.condition.replace('_', ' ')}
-                          </div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {tr('Provenance: ')} {item.provenance_source || tr('Not recorded')}
-                            {item.provenance_notes ? ` · ${item.provenance_notes}` : ''}
-                          </div>
-                          <div className="mt-1 flex items-center gap-1 text-xs">
-                            <MapPin className="h-3 w-3 text-primary" />
-                            {location ? `${location.name} · ${location.city}` : tr('No custody location')}
-                          </div>
                         </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          {item.status === 'sold' ? (
-                            <span>{ar ? 'تم التسليم' : 'Delivered'}</span>
-                          ) : item.status === 'in_transit' ? (
-                            <span>
-                              {ar ? 'قيد الشحن أو بانتظار الاستلام' : 'In transit or awaiting receipt'}
-                            </span>
-                          ) : (
-                            <>
-                              <Select
-                                value={transferLocation[item.id] || ''}
-                                onValueChange={(value) =>
-                                  setTransferLocation((current) => ({ ...current, [item.id]: value }))
-                                }
-                              >
-                                <SelectTrigger className="w-full sm:w-[220px]">
-                                  <SelectValue placeholder={tr('Move to location')} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {locations
-                                    .filter((candidate) => candidate.id !== item.current_location_id)
-                                    .map((candidate) => (
-                                      <SelectItem key={candidate.id} value={candidate.id}>
-                                        {candidate.name} · {candidate.city}
-                                      </SelectItem>
-                                    ))}
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                variant="outline"
-                                disabled={saving || !transferLocation[item.id]}
-                                onClick={() => void moveWatch(item)}
-                              >
-                                <ArrowRightLeft className="mr-2 h-4 w-4" />
-                                {tr('Move')}
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <details className="mt-3 border-t pt-3">
-                        <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
-                          {tr('Custody history (')}
-                          {history.length})
-                        </summary>
-                        <div className="mt-2 space-y-2">
-                          {history.map((event) => (
-                            <div key={event.id} className="flex items-start justify-between gap-4 text-xs">
-                              <div>
-                                <span className="font-semibold capitalize">{tr(event.event_type)}</span>
-                                {event.to_location_id
-                                  ? ` · ${locationById.get(event.to_location_id)?.name || 'Location'}`
-                                  : ''}
-                                {event.note ? ` · ${event.note}` : ''}
+                        <details className="mt-3 border-t pt-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+                            {tr('Custody history (')}
+                            {history.length})
+                          </summary>
+                          <div className="mt-2 space-y-2">
+                            {history.map((event) => (
+                              <div key={event.id} className="flex items-start justify-between gap-4 text-xs">
+                                <div>
+                                  <span className="font-semibold capitalize">{tr(event.event_type)}</span>
+                                  {event.to_location_id
+                                    ? ` · ${locationById.get(event.to_location_id)?.name || 'Location'}`
+                                    : ''}
+                                  {event.note ? ` · ${event.note}` : ''}
+                                </div>
+                                <time className="shrink-0 text-muted-foreground">
+                                  {new Date(event.occurred_at).toLocaleString()}
+                                </time>
                               </div>
-                              <time className="shrink-0 text-muted-foreground">
-                                {new Date(event.occurred_at).toLocaleString()}
-                              </time>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                      <details className="watch-files">
-                        <summary>{tr('Documents')}</summary>
-                        <WatchDocuments watchId={item.id} documents={itemDocuments} onUploaded={load} />
-                        <div className="mt-2 space-y-2">
-                          {itemDocuments.map((document) => (
-                            <WatchDocumentSharing
-                              key={document.id}
-                              document={document}
-                              shares={shares}
-                              recipients={recipients}
-                              onUpdated={load}
-                            />
-                          ))}
-                        </div>
-                      </details>
-                    </div>
+                            ))}
+                          </div>
+                        </details>
+                        <details className="watch-files">
+                          <summary>{tr('Documents')}</summary>
+                          <WatchDocuments watchId={item.id} documents={itemDocuments} onUploaded={load} />
+                          <div className="mt-2 space-y-2">
+                            {itemDocuments.map((document) => (
+                              <WatchDocumentSharing
+                                key={document.id}
+                                document={document}
+                                shares={shares}
+                                recipients={recipients}
+                                onUpdated={load}
+                              />
+                            ))}
+                          </div>
+                        </details>
+                      </div>
+                    </details>
                   );
                 })}
               </div>

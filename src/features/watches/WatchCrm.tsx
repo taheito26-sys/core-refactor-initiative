@@ -1,7 +1,7 @@
 import { dashboardMoney as money } from './watch-directory';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Users, Truck, MapPin, Plus, ChevronDown } from 'lucide-react';
+import { Users, Truck, MapPin, Plus, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { type Deal } from './watch-deals';
@@ -39,6 +39,7 @@ export function WatchCrm({
   const selected = params.get('id');
   const location = kind === 'location',
     customer = kind === 'customer';
+  const filters = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState(''),
     [archived, setArchived] = useState(() =>
       [...directory.contacts, ...directory.locations].some((e) => e.id === selected && !e.active),
@@ -239,32 +240,56 @@ export function WatchCrm({
           </form>
         ) : (
           <>
-            <div className="wd-line">
-              <strong>
-                {filtered.length} {archived ? t('archived', 'مؤرشف') : t('active', 'نشط')}
-              </strong>
-              <Button disabled={busy} onClick={() => start('new')}>
-                <Plus size={15} />
-                {action}
+            <div className="lw-lookup">
+              <input
+                type="search"
+                aria-label={t('Search names, cities or phone numbers', 'البحث بالاسم أو المدينة أو الهاتف')}
+                placeholder={
+                  location
+                    ? t('Search locations', 'بحث المواقع')
+                    : customer
+                      ? t('Search customers', 'بحث العملاء')
+                      : t('Search suppliers', 'بحث الموردين')
+                }
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <button
+                className="lw-filter"
+                onClick={() => filters.current?.showModal()}
+                aria-label={t('Filter records', 'تصفية السجلات')}
+                data-active={archived}
+              >
+                <SlidersHorizontal size={18} />
+              </button>
+              <Button disabled={busy} aria-label={action} title={action} onClick={() => start('new')}>
+                <Plus size={19} />
+                <span>{action}</span>
               </Button>
             </div>
-            <input
-              type="search"
-              placeholder={t('Search names, cities or phone numbers', 'البحث بالاسم أو المدينة أو الهاتف')}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-              {t('Show archived', 'عرض المؤرشف')}
-            </label>
+            <dialog ref={filters} className="lw-sheet" aria-label={t('Filter records', 'تصفية السجلات')}>
+              <div className="grid gap-4">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+                  {t('Show archived', 'عرض المؤرشف')}
+                </label>
+                <button className="wf-primary" onClick={() => filters.current?.close()}>
+                  {t('Done', 'تم')}
+                </button>
+              </div>
+            </dialog>
+            {archived && (
+              <button onClick={() => setArchived(false)}>
+                {t('Archived', 'المؤرشف')} · {filtered.length} ×
+              </button>
+            )}
             <div className="wi-totals">
               <div className="wd-line">
                 <span>
                   {location
                     ? t('Deal volume', 'حجم الصفقات')
                     : customer
-                      ? t('Orders', 'الطلبات')
+                      ? t('Revenue', 'الإيرادات')
                       : t('Purchases', 'المشتريات')}{' '}
                   · {relevant.length}
                 </span>

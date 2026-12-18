@@ -40,9 +40,11 @@ export function WatchDeals({
   const action = orders ? 'sell' : 'buy';
   const funding = useFundingStatus(merchantId);
   const [requested, setEditor] = useState<Editor | ExchangeEditor | null>(() =>
-    params.get('new') === action
-      ? { action, item: params.get('item') ?? '', contact: params.get('contact') ?? '' }
-      : null,
+    params.get('new') === 'swap' && tab === 'stock'
+      ? { action: 'swap' }
+      : params.get('new') === action
+        ? { action, item: params.get('item') ?? '', contact: params.get('contact') ?? '' }
+        : null,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -163,7 +165,7 @@ export function WatchDeals({
           reload={reload}
         />
       )}
-      <div hidden={tab === 'dashboard'} className="space-y-4 p-4">
+      <div hidden={tab === 'dashboard'} className={orders ? 'lw-sales' : 'lw-purchases'}>
         <>
           <div className="wd-line">
             <h2>
@@ -185,7 +187,7 @@ export function WatchDeals({
             </div>
           ) : (
             locations.length > 0 && (
-              <div className="flex gap-2">
+              <div className="lw-actions flex gap-2">
                 <Button className="flex-1" disabled={busy} onClick={() => begin({ action })}>
                   {orders ? t('Sell watch', 'بيع ساعة') : t('Buy watch', 'شراء ساعة')}
                 </Button>

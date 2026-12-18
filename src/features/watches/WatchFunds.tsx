@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFundingStatus } from './useFundingStatus';
 import { fundingMatches } from './watch-funding';
@@ -27,6 +28,7 @@ export function WatchFunds({
   locations: WatchLocation[];
   reload: () => Promise<void>;
 }) {
+  const [showAccounts, setShowAccounts] = useState(false);
   const client = useQueryClient();
   const { userId } = useAuth();
   const ar = useT().isRTL;
@@ -119,7 +121,7 @@ export function WatchFunds({
         hidden={tab !== 'dashboard' && !funds.isError}
         aria-label={ar ? 'الأرصدة' : 'Balances'}
       >
-        <div hidden={tab !== 'dashboard' && !funds.isError}>
+        <div hidden={!showAccounts && !funds.isError}>
           <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
             <div>
               <h2 className="font-semibold">{ar ? 'الأرصدة المشتركة' : 'Shared balances'}</h2>
@@ -149,7 +151,11 @@ export function WatchFunds({
         </div>
         {funds.data && !funds.isError && (
           <div hidden={tab !== 'dashboard'}>
-            <div className="lw-wallets">
+            <button
+              className="lw-wallets"
+              aria-expanded={showAccounts}
+              onClick={() => setShowAccounts(!showAccounts)}
+            >
               {[
                 [t('USDT stock', 'رصيد USDT'), fmt(funds.data.usdt, 8)],
                 [t('Bank · QAR', 'بنك · ر.ق'), fmt(qarByType('bank'))],
@@ -160,8 +166,9 @@ export function WatchFunds({
                   <strong dir="ltr">{value}</strong>
                 </div>
               ))}
-            </div>
-            <details className="border-t px-4 py-3 text-sm">
+              <span>{showAccounts ? '−' : '+'}</span>
+            </button>
+            <details hidden={!showAccounts} className="border-t px-4 py-3 text-sm">
               <summary className="cursor-pointer font-medium">
                 {ar ? 'الحسابات حسب العملة' : 'Accounts by currency'} ({funds.data.accounts.length})
               </summary>

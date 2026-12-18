@@ -1,3 +1,4 @@
+import { useSwapSteps } from './SwapSteps';
 import { WatchLookup } from './WatchLookup';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,8 @@ export function WatchExchangeForm({
 }: Props) {
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
+  const { step: stage, go, progress, controls } = useSwapSteps();
+  const [review, setReview] = useState<Record<string, FormDataEntryValue>>({});
   const [linked, setLinked] = useState(false);
   const [item, setItem] = useState('');
   const [out, setOut] = useState('');
@@ -230,11 +233,21 @@ export function WatchExchangeForm({
   const step = unit === 'USDT' ? '0.00000001' : '0.01';
   return (
     <form
-      className={panel}
+      className={panel + ' lw-exchange'}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (!canPost) return;
         const f = Object.fromEntries(new FormData(e.currentTarget));
+        for (const field of e.currentTarget.querySelectorAll<HTMLInputElement>('input,select')) {
+          if (!field.closest('[hidden]') && !field.reportValidity()) return;
+        }
+        if (stage < 2) {
+          setReview(f);
+          go(stage + 1);
+          return;
+        }
+        if (!available.some((w) => w.id === item)) return;
         const shared = { date: f.date, currency: unit, rate };
         save({
           action: linked ? 'linked' : 'swap',
@@ -266,6 +279,12 @@ export function WatchExchangeForm({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold">{t('Watch exchange', 'مبادلة الساعات')}</h3>
+        <button type="button" disabled={busy} onClick={cancel}>
+          {t('Cancel', 'إلغاء')}
+        </button>
+      </div>
+      {progress}
+      <div hidden={stage !== 0}>
         <label>
           <input
             type="checkbox"
@@ -278,7 +297,7 @@ export function WatchExchangeForm({
           {t('Separate buyer and supplier', 'مشتري ومورّد منفصلان')}
         </label>
       </div>
-      <fieldset className="grid min-w-0 gap-3 sm:grid-cols-3" disabled={busy}>
+      <fieldset hidden={stage !== 0} className="grid min-w-0 gap-3 sm:grid-cols-3" disabled={busy}>
         <label>
           {t('Agreement date', 'تاريخ الاتفاق')}
           <input type="date" className={input} name="date" required defaultValue={today()} max={today()} />
@@ -313,8 +332,12 @@ export function WatchExchangeForm({
           />
         </label>
       </fieldset>
-      <div className="grid gap-3 md:grid-cols-2">
-        <fieldset disabled={busy} className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-3">
+      <div className="grid gap-3">
+        <fieldset
+          hidden={stage !== 0}
+          disabled={busy}
+          className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-3"
+        >
           <b>{t('Outgoing watch', 'الساعة المسلّمة')}</b>
           <label>
             {t('Inventory', 'المخزون')}
@@ -388,7 +411,11 @@ export function WatchExchangeForm({
             <input name="credit" className={input} />
           </label>
         </fieldset>
-        <fieldset disabled={busy} className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-3">
+        <fieldset
+          hidden={stage !== 1}
+          disabled={busy}
+          className="grid min-w-0 content-start gap-3 rounded-lg border bg-card p-3"
+        >
           <b>{t('Incoming watch', 'الساعة الواردة')}</b>
           {linked && !!book.contacts?.some((c) => c.kind === 'supplier') && (
             <label>
@@ -436,148 +463,177 @@ export function WatchExchangeForm({
           </label>
         </fieldset>
       </div>
-      <div aria-live="polite" className="rounded-lg border bg-card p-3 font-semibold">
-        <h3>{t('Settlement preview', 'معاينة التسوية')}</h3>
-        {first > 0 && second > 0 && (
-          <>
-            <p>
-              {t('Outgoing', 'المسلّمة')}{' '}
-              <bdi>
-                {fmt(Number(out))} {unit}
-              </bdi>{' '}
-              · {t('Incoming', 'الواردة')}{' '}
-              <bdi>
-                {fmt(Number(inc))} {unit}
-              </bdi>
-            </p>
-            {purchase && (
-              <p>
-                {t('Projected profit', 'الربح المتوقع')}{' '}
-                <bdi>{qar(first / 100 - purchase.total_qar - purchase.fee_qar)}</bdi>
-              </p>
-            )}
-            {!linked && unit === 'USDT' && (
-              <p>
-                {t('Difference', 'الفرق')} <bdi>{fmt(Math.abs(Number(out) - Number(inc)))} USDT</bdi>
-              </p>
-            )}
-            {funding.accounts.map((a) => {
-              const paid = legs
-                .filter((l) => l.source === a.source)
-                .reduce((sum, l) => sum + Number(l.amount), 0);
-              return paid > 0 ? (
-                <p key={a.source}>
-                  {a.name} · {t('After payment', 'بعد الدفع')}{' '}
-                  <bdi>
-                    {fmt(a.balance - a.held + (quote.payable ? -paid : paid))} {a.currency}
-                  </bdi>
-                </p>
-              ) : null;
-            })}
-          </>
-        )}
-        {linked ? (
-          <p>
-            {t('Collect', 'تحصيل')} {qar(first / 100)} · {t('Pay separately', 'دفع منفصل')}{' '}
-            {qar(second / 100)}
-          </p>
-        ) : (
-          <>
-            <p>
-              {t('Trade-in credit', 'قيمة المبادلة')} {qar(quote.credit / 100)}
-            </p>
-            <p>
-              {first === second
-                ? t('Equal exchange · no payment', 'مبادلة متساوية دون دفع')
-                : quote.payable
-                  ? t('You pay', 'تدفع')
-                  : t('You receive', 'تستلم')}{' '}
-              {first !== second && qar(Math.abs(first - second) / 100)}
-            </p>
-          </>
-        )}
-      </div>
-      {!linked &&
-        legs.map((l, i) => (
-          <fieldset key={i} disabled={busy} className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <label>
-              {t('Account', 'الحساب')}
-              <select className={input} value={l.source} onChange={(e) => change(i, row(e.target.value))}>
-                {funding.accounts.map((a) => (
-                  <option value={a.source} key={a.source}>
-                    {a.name} · {a.currency}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('Amount', 'المبلغ')} · {account(l.source).currency}
-              <input
-                className={input}
-                type="number"
-                required
-                step={l.source === 'stock' ? 1e-8 : 0.01}
-                min={l.source === 'stock' ? 1e-8 : 0.01}
-                value={l.amount}
-                onChange={(e) => change(i, { amount: e.target.value })}
-              />
-            </label>
-            <label>
-              QAR / {account(l.source).currency}
-              <input
-                type="number"
-                className={input}
-                readOnly={account(l.source).currency === 'QAR'}
-                required
-                step="0.00000001"
-                min="0.00000001"
-                value={l.rate}
-                onChange={(e) => change(i, { rate: e.target.value })}
-              />
-            </label>
-            <label>
-              {t('Payment reference', 'مرجع الدفعة')}
-              <input
-                className={input}
-                required={book.bankSources.includes(l.source)}
-                value={l.reference}
-                onChange={(e) => change(i, { reference: e.target.value })}
-              />
-            </label>
-            <Button type="button" variant="outline" onClick={() => setLegs(legs.filter((_, n) => n !== i))}>
-              {t('Remove', 'حذف')}
-            </Button>
-          </fieldset>
-        ))}
-      {!linked && first !== second && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy || legs.length >= 24}
-            onClick={() => setLegs([...legs, row('stock')])}
-          >
-            {t('Add cleared payment', 'إضافة دفعة مؤكدة')}
-          </Button>
-          <span>
-            {t('Remaining', 'المتبقي')} {qar(quote.remaining / 100)}
-          </span>
+      {stage === 2 && (
+        <div className="lw-pair">
+          <div>
+            {locations.find((l) => l.id === review.origin)?.city}
+            <strong>{label(item)}</strong>
+            <bdi>
+              {out} {unit}
+            </bdi>
+          </div>
+          <div>
+            {locations.find((l) => l.id === review.destination)?.city}
+            <strong>
+              {String(review.brand)} {String(review.model)}
+            </strong>
+            <bdi>
+              {inc} {unit}
+            </bdi>
+          </div>
         </div>
       )}
-      {insufficient && <p role="alert">{t('Insufficient available balance', 'الرصيد المتاح غير كافٍ')}</p>}
-      <p>
-        {t(
-          'Only enter payments already made. Confirm each handover separately after saving.',
-          'سجّل المدفوعات المنفذة فقط. أكّد كل استلام وتسليم على حدة بعد الحفظ.',
+      <div hidden={stage !== 2}>
+        <div aria-live="polite" className="rounded-lg border bg-card p-3 font-semibold">
+          <h3>{t('Settlement preview', 'معاينة التسوية')}</h3>
+          {first > 0 && second > 0 && (
+            <>
+              <p>
+                {t('Outgoing', 'المسلّمة')}{' '}
+                <bdi>
+                  {fmt(Number(out))} {unit}
+                </bdi>{' '}
+                · {t('Incoming', 'الواردة')}{' '}
+                <bdi>
+                  {fmt(Number(inc))} {unit}
+                </bdi>
+              </p>
+              {purchase && (
+                <p>
+                  {t('Projected profit', 'الربح المتوقع')}{' '}
+                  <bdi>{qar(first / 100 - purchase.total_qar - purchase.fee_qar)}</bdi>
+                </p>
+              )}
+              {!linked && unit === 'USDT' && (
+                <p>
+                  {t('Difference', 'الفرق')} <bdi>{fmt(Math.abs(Number(out) - Number(inc)))} USDT</bdi>
+                </p>
+              )}
+              {funding.accounts.map((a) => {
+                const paid = legs
+                  .filter((l) => l.source === a.source)
+                  .reduce((sum, l) => sum + Number(l.amount), 0);
+                return paid > 0 ? (
+                  <p key={a.source}>
+                    {a.name} · {t('After payment', 'بعد الدفع')}{' '}
+                    <bdi>
+                      {fmt(a.balance - a.held + (quote.payable ? -paid : paid))} {a.currency}
+                    </bdi>
+                  </p>
+                ) : null;
+              })}
+            </>
+          )}
+          {linked ? (
+            <p>
+              {t('Collect', 'تحصيل')} {qar(first / 100)} · {t('Pay separately', 'دفع منفصل')}{' '}
+              {qar(second / 100)}
+            </p>
+          ) : (
+            <>
+              <p>
+                {t('Trade-in credit', 'قيمة المبادلة')} {qar(quote.credit / 100)}
+              </p>
+              <p>
+                {first === second
+                  ? t('Equal exchange · no payment', 'مبادلة متساوية دون دفع')
+                  : quote.payable
+                    ? t('You pay', 'تدفع')
+                    : t('You receive', 'تستلم')}{' '}
+                {first !== second && qar(Math.abs(first - second) / 100)}
+              </p>
+            </>
+          )}
+        </div>
+        {!linked &&
+          legs.map((l, i) => (
+            <fieldset key={i} disabled={busy} className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <label>
+                {t('Account', 'الحساب')}
+                <select className={input} value={l.source} onChange={(e) => change(i, row(e.target.value))}>
+                  {funding.accounts.map((a) => (
+                    <option value={a.source} key={a.source}>
+                      {a.name} · {a.currency}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('Amount', 'المبلغ')} · {account(l.source).currency}
+                <input
+                  className={input}
+                  type="number"
+                  required
+                  step={l.source === 'stock' ? 1e-8 : 0.01}
+                  min={l.source === 'stock' ? 1e-8 : 0.01}
+                  value={l.amount}
+                  onChange={(e) => change(i, { amount: e.target.value })}
+                />
+              </label>
+              <label>
+                QAR / {account(l.source).currency}
+                <input
+                  type="number"
+                  className={input}
+                  readOnly={account(l.source).currency === 'QAR'}
+                  required
+                  step="0.00000001"
+                  min="0.00000001"
+                  value={l.rate}
+                  onChange={(e) => change(i, { rate: e.target.value })}
+                />
+              </label>
+              <label>
+                {t('Payment reference', 'مرجع الدفعة')}
+                <input
+                  className={input}
+                  required={book.bankSources.includes(l.source)}
+                  value={l.reference}
+                  onChange={(e) => change(i, { reference: e.target.value })}
+                />
+              </label>
+              <Button type="button" variant="outline" onClick={() => setLegs(legs.filter((_, n) => n !== i))}>
+                {t('Remove', 'حذف')}
+              </Button>
+            </fieldset>
+          ))}
+        {!linked && first !== second && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || legs.length >= 24}
+              onClick={() => setLegs([...legs, row('stock')])}
+            >
+              {t('Add cleared payment', 'إضافة دفعة مؤكدة')}
+            </Button>
+            <span>
+              {t('Remaining', 'المتبقي')} {qar(quote.remaining / 100)}
+            </span>
+          </div>
         )}
-      </p>
-      {buttons(
+        {insufficient && <p role="alert">{t('Insufficient available balance', 'الرصيد المتاح غير كافٍ')}</p>}
+        <p>
+          {t(
+            'Only enter payments already made. Confirm each handover separately after saving.',
+            'سجّل المدفوعات المنفذة فقط. أكّد كل استلام وتسليم على حدة بعد الحفظ.',
+          )}
+        </p>
+      </div>
+      {controls(
         t('Save agreement', 'حفظ الاتفاق'),
-        first <= 0 ||
-          second <= 0 ||
-          quote.remaining < 0 ||
-          insufficient ||
-          legs.some((l) => !cents(l.amount, l.rate)),
+        stage === 0
+          ? first <= 0
+          : stage === 1
+            ? second <= 0
+            : first <= 0 ||
+              second <= 0 ||
+              !available.some((w) => w.id === item) ||
+              quote.remaining < 0 ||
+              insufficient ||
+              legs.some((l) => !cents(l.amount, l.rate)) ||
+              !canPost,
+        busy,
       )}
     </form>
   );

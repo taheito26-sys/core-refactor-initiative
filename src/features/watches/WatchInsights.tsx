@@ -130,7 +130,7 @@ export function SalesTotals({ rows }: { rows: Deal[] }) {
   const t = useLabels();
   const { count, revenue, profit, margin } = salesStats(rows);
   return (
-    <div className="wi-totals">
+    <div className="wi-totals lw-sales-summary">
       <div className="wd-line">
         <strong>
           {t('Delivered sales', 'مبيعات مسلّمة')} · {count}
@@ -190,8 +190,7 @@ export function StockTotals({
           </bdi>
         </div>
       </div>
-      {total > 0 && (
-        <div>
+      {total>0&&<details className="lw-split"><summary>{t('Capital by location','رأس المال حسب الموقع')}<ChevronDown size={16}/></summary>
           <div className="lw-segments" aria-label={t('Capital distribution', 'توزيع رأس المال')}>
             {rows.map(([site, value], i) => (
               <i
@@ -209,9 +208,7 @@ export function StockTotals({
               <bdi>{money(value / 100)}</bdi>
             </div>
           ))}
-        </div>
-      )}
-      {known.length < costs.length && (
+        </details>}{known.length < costs.length && (
         <small>
           {t('Missing costs excluded', 'التكاليف المفقودة مستبعدة')} · {costs.length - known.length}
         </small>
@@ -239,7 +236,7 @@ export function StockFigures({
   const days = ageDays(date);
   const share = percent(cost, total);
   return (
-    <span className="wi-record" data-aged={days != null && days >= 60}>
+    <span className="wi-record" data-aged={days!=null&&days>=60} data-old={days!=null&&days>=90}>
       <Metrics
         values={[
           [t('Cost · QAR', 'التكلفة · ر.ق'), money(cost)],

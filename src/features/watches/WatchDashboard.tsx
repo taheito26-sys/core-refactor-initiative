@@ -2,7 +2,15 @@ import { WatchAnalytics } from './WatchAnalytics';
 import { realized, percent, rateText } from './watch-insights';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Boxes, ShoppingBag, ReceiptText, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowUpRight,
+  Boxes,
+  ShoppingBag,
+  ReceiptText,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { fmt, qar, type Deal } from './watch-deals';
 import { reportingDay } from './watch-reports';
@@ -85,6 +93,64 @@ export function WatchDashboard({
             <bdi>{period.sold}</bdi>
           </div>
         </div>
+      </section>{' '}
+      <div className="wd-actions">
+        {items.some(
+          (w) =>
+            w.status === 'in_stock' &&
+            !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
+        ) && (
+          <Link to={base + '/orders?new=sell'}>
+            <ShoppingBag />
+            {t('Sell', 'بيع')}
+          </Link>
+        )}
+        <Link to={base + '/stock?new=buy'}>
+          <Boxes />
+          {t('Buy', 'شراء')}
+        </Link>
+        {items.some(
+          (w) =>
+            w.status === 'in_stock' &&
+            !deals.some((d) => d.watch_id === w.id && d.side === 'sell' && !d.reversed_at),
+        ) && (
+          <Link to={base + '/stock?new=swap'}>
+            <ArrowLeftRight />
+            {t('Swap', 'مبادلة')}
+          </Link>
+        )}
+      </div>
+      <section className="lw-business">
+        <div className="wd-stats">
+          {[
+            [t('Stock capital', 'رأس مال المخزون'), money(stockCost), 'stock'],
+
+            [t('Customer balances due', 'مستحقات العملاء'), money(outstanding), 'orders'],
+            [t('Awaiting handover', 'بانتظار التسليم'), awaiting, 'orders'],
+            [t('Supplier balances due', 'مستحقات الموردين'), money(payable), 'stock'],
+          ].map(([key, value, path]) => (
+            <Link key={key} to={base + '/' + path}>
+              {key}
+              <bdi dir="ltr">{value}</bdi>
+            </Link>
+          ))}
+        </div>
+        {!!unknown && (
+          <small>
+            {t('Watches without a recorded cost excluded', 'ساعات بلا تكلفة مسجلة مستبعدة')} · {unknown}
+          </small>
+        )}
+      </section>
+      <WatchAnalytics
+        deals={deals}
+        items={items}
+        locations={locations}
+        base={base}
+        month={month}
+        caption={label(month, true)}
+      />
+      <details className="lw-trend">
+        <summary>{t('Revenue breakdown', 'تفاصيل الإيرادات')}</summary>{' '}
         {!months.some((m) => m.sold || m.returns) ? (
           <p className="my-4 rounded-xl bg-white/10 p-3 text-sm">
             {t(
@@ -119,75 +185,24 @@ export function WatchDashboard({
             ))}
           </div>
         )}
-        <div className="wd-actions">
-          {items.some(
-            (w) =>
-              w.status === 'in_stock' &&
-              !deals.some((d) => d.side === 'sell' && !d.reversed_at && d.watch_id === w.id),
-          ) && (
-            <Link to={base + '/orders?new=sell'}>
-              <ShoppingBag />
-              {t('Sell watch', 'بيع ساعة')}
-            </Link>
+        {[
+          [t('Delivered sales', 'المبيعات المسلمة'), period.revenue + period.refundValue],
+          [t('Returns', 'المرتجعات'), period.refundValue],
+          [t('Net cost of goods sold', 'صافي تكلفة المبيعات'), period.cost],
+          [t('Selling fees', 'رسوم البيع'), period.fees],
+        ].map(([k, v]) => (
+          <div key={k} className="wd-line">
+            <span>{k}</span>
+            <bdi dir="ltr">{money(Number(v))}</bdi>
+          </div>
+        ))}
+        <p>
+          {t(
+            'Sales count at handover. Returns offset the month of return. Profit excludes shipping, fees on reversed deals and USDT trading gains.',
+            'تُحتسب المبيعات عند التسليم وتُخصم المرتجعات في شهر الإرجاع. الربح لا يشمل الشحن أو رسوم الصفقات المعكوسة أو أرباح تداول USDT.',
           )}
-          <Link to={base + '/stock?new=buy'}>
-            <Boxes />
-            {t('Buy stock', 'شراء مخزون')}
-          </Link>
-        </div>
-        <details>
-          <summary>{t('Revenue breakdown', 'تفاصيل الإيرادات')}</summary>
-          {[
-            [t('Delivered sales', 'المبيعات المسلمة'), period.revenue + period.refundValue],
-            [t('Returns', 'المرتجعات'), period.refundValue],
-            [t('Net cost of goods sold', 'صافي تكلفة المبيعات'), period.cost],
-            [t('Selling fees', 'رسوم البيع'), period.fees],
-          ].map(([k, v]) => (
-            <div key={k} className="wd-line">
-              <span>{k}</span>
-              <bdi dir="ltr">{money(Number(v))}</bdi>
-            </div>
-          ))}
-          <p>
-            {t(
-              'Sales count at handover. Returns offset the month of return. Profit excludes shipping, fees on reversed deals and USDT trading gains.',
-              'تُحتسب المبيعات عند التسليم وتُخصم المرتجعات في شهر الإرجاع. الربح لا يشمل الشحن أو رسوم الصفقات المعكوسة أو أرباح تداول USDT.',
-            )}
-          </p>
-        </details>
-      </section>
-      <WatchAnalytics
-        deals={deals}
-        items={items}
-        locations={locations}
-        base={base}
-        month={month}
-        caption={label(month, true)}
-      />
-      <section className="ch-card watch-panel">
-        <div className="wd-line">
-          <h2>{t('Business today', 'النشاط الحالي')}</h2>
-          <small>{t('All open deals', 'كل الصفقات المفتوحة')}</small>
-        </div>
-        <div className="wd-stats">
-          {[
-            [t('Stock at cost', 'قيمة المخزون بالتكلفة'), money(stockCost), 'stock'],
-            [t('Awaiting handover', 'بانتظار التسليم'), awaiting, 'orders'],
-            [t('Customer balances due', 'مستحقات العملاء'), money(outstanding), 'orders'],
-            [t('Supplier balances due', 'مستحقات الموردين'), money(payable), 'stock'],
-          ].map(([key, value, path]) => (
-            <Link key={key} to={base + '/' + path}>
-              {key}
-              <bdi dir="ltr">{value}</bdi>
-            </Link>
-          ))}
-        </div>
-        {!!unknown && (
-          <small>
-            {t('Watches without a recorded cost excluded', 'ساعات بلا تكلفة مسجلة مستبعدة')} · {unknown}
-          </small>
-        )}
-      </section>
+        </p>
+      </details>
       <section className="ch-card watch-panel">
         <div className="wd-line">
           <h2>{t('Latest orders', 'أحدث الطلبات')}</h2>

@@ -1,3 +1,4 @@
+import { useSwapSteps } from './SwapSteps';
 import { Watch } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/lib/i18n';
@@ -26,6 +27,7 @@ export function DemoSwap({
   const available = demoCycles(data).filter(
     (c) => !c.order && c.item.status === 'in_stock' && c.item.current_location_id,
   );
+  const { step, go, progress, controls } = useSwapSteps();
   const [id, setId] = useState(initial ?? '');
   const [from, setFrom] = useState('');
   const [destination, setDestination] = useState('');
@@ -65,6 +67,10 @@ export function DemoSwap({
       className="ch-card watch-panel wf-form space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (step < 2) {
+          go(step + 1);
+          return;
+        }
         if (!ready || !origin) return;
         save({
           action: 'swap',
@@ -87,7 +93,8 @@ export function DemoSwap({
           {t('Cancel', 'إلغاء')}
         </button>
       </div>
-      {example && locations.some((l) => l.id === 'Doha') && (
+      {progress}
+      {step === 0 && example && locations.some((l) => l.id === 'Doha') && (
         <button
           className="underline text-sm"
           type="button"
@@ -107,7 +114,7 @@ export function DemoSwap({
         </button>
       )}
       <div className="lw-trade">
-        <fieldset className="grid min-w-0 gap-3">
+        <fieldset hidden={step !== 0} disabled={step !== 0} className="grid min-w-0 gap-3">
           <strong>
             <Watch size={20} />
             {t('Outgoing watch', 'الساعة المسلّمة')}
@@ -178,7 +185,7 @@ export function DemoSwap({
             />
           </label>
         </fieldset>
-        <fieldset className="grid min-w-0 gap-3 border-t pt-3">
+        <fieldset hidden={step !== 1} disabled={step !== 1} className="grid min-w-0 gap-3">
           <strong>
             <Watch size={20} />
             {t('Watch you receive', 'الساعة المستلمة')}
@@ -231,73 +238,96 @@ export function DemoSwap({
           </label>
         </fieldset>
       </div>
-      {q.valid && (
-        <div className="wf-summary" aria-live="polite">
-          <h3>{t('Settlement', 'التسوية')}</h3>
-          <div className="wd-line">
-            {t('You give', 'تسلّم')}
-            <bdi dir="ltr">{fmt(Number(outgoing))} USDT</bdi>
-          </div>
-          <div className="wd-line">
-            {t('You take', 'تستلم')}
-            <bdi dir="ltr">{fmt(Number(incoming))} USDT</bdi>
-          </div>
-          <strong>
-            {q.delta < 0
-              ? t('You pay', 'تدفع')
-              : q.delta > 0
-                ? t('You receive', 'تستلم')
-                : t('Equal exchange', 'مبادلة متساوية')}{' '}
-            · <bdi>{fmt(Math.abs(q.delta))} USDT</bdi>
-          </strong>
-          <div className="wd-line">
-            {t('Demo USDT', 'رصيد تجريبي')}
-            <bdi dir="ltr">
-              {fmt(balance)} → {fmt(after)}
-            </bdi>
-          </div>
-          <div className="wd-line">
-            {t('Sale value', 'قيمة البيع')}
-            <bdi>{qar(q.sale / 100)}</bdi>
-          </div>
-          {selected && (
-            <div className="wd-line">
-              {t('Realized profit', 'الربح المحقق')}
-              <bdi>{qar(q.sale / 100 - cost)}</bdi>
+      {step === 1 && after < 0 && (
+        <p role="alert">{t('Insufficient demo USDT', 'الرصيد التجريبي غير كافٍ')}</p>
+      )}
+      {step === 2 && q.valid && (
+        <>
+          <div className="lw-pair">
+            <div>
+              {origin && place(origin)}
+              <strong>{selected && watchName(selected.item)}</strong>
+              <bdi>{fmt(Number(outgoing))} USDT</bdi>
             </div>
-          )}
-          <div className="wd-line">
-            {t('New stock cost', 'تكلفة المخزون الجديد')}
-            <bdi>{qar(q.cost / 100)}</bdi>
+            <div>
+              {place(destination)}
+              <strong>
+                {watch.brand} {watch.model}
+              </strong>
+              <bdi>{fmt(Number(incoming))} USDT</bdi>
+            </div>
           </div>
-          {selected && (
+          <p>
+            {party} · 1 USDT = {rate} QAR · {t('Original cost', 'التكلفة الأصلية')} {qar(cost)}
+          </p>
+          <div className="wf-summary" aria-live="polite">
+            <h3>{t('Settlement', 'التسوية')}</h3>
             <div className="wd-line">
-              {t('Stock at cost after', 'تكلفة المخزون بعد المبادلة')}
-              <bdi>
-                {qar(
-                  demoCycles(data).reduce(
-                    (n, c) =>
-                      n + (c.purchase.delivered_at && !c.order?.delivered_at ? costOf(c.purchase)! : 0),
-                    0,
-                  ) -
-                    cost +
-                    q.cost / 100,
-                )}
+              {t('You give', 'تسلّم')}
+              <bdi dir="ltr">{fmt(Number(outgoing))} USDT</bdi>
+            </div>
+            <div className="wd-line">
+              {t('You take', 'تستلم')}
+              <bdi dir="ltr">{fmt(Number(incoming))} USDT</bdi>
+            </div>
+            <strong>
+              {q.delta < 0
+                ? t('You pay', 'تدفع')
+                : q.delta > 0
+                  ? t('You receive', 'تستلم')
+                  : t('Equal exchange', 'مبادلة متساوية')}{' '}
+              · <bdi>{fmt(Math.abs(q.delta))} USDT</bdi>
+            </strong>
+            <div className="wd-line">
+              {t('Demo USDT', 'رصيد تجريبي')}
+              <bdi dir="ltr">
+                {fmt(balance)} → {fmt(after)}
               </bdi>
             </div>
-          )}
-          {after < 0 && <p role="alert">{t('Insufficient demo USDT', 'الرصيد التجريبي غير كافٍ')}</p>}
-        </div>
+            <div className="wd-line">
+              {t('Sale value', 'قيمة البيع')}
+              <bdi>{qar(q.sale / 100)}</bdi>
+            </div>
+            {selected && (
+              <div className="wd-line">
+                {t('Realized profit', 'الربح المحقق')}
+                <bdi>{qar(q.sale / 100 - cost)}</bdi>
+              </div>
+            )}
+            <div className="wd-line">
+              {t('New stock cost', 'تكلفة المخزون الجديد')}
+              <bdi>{qar(q.cost / 100)}</bdi>
+            </div>
+            {selected && (
+              <div className="wd-line">
+                {t('Stock at cost after', 'تكلفة المخزون بعد المبادلة')}
+                <bdi>
+                  {qar(
+                    demoCycles(data).reduce(
+                      (n, c) =>
+                        n + (c.purchase.delivered_at && !c.order?.delivered_at ? costOf(c.purchase)! : 0),
+                      0,
+                    ) -
+                      cost +
+                      q.cost / 100,
+                  )}
+                </bdi>
+              </div>
+            )}
+            {after < 0 && <p role="alert">{t('Insufficient demo USDT', 'الرصيد التجريبي غير كافٍ')}</p>}
+          </div>
+          <p>
+            {t(
+              'Confirming records both handovers and settles the difference in demo USDT.',
+              'التأكيد يسجل التسليم والاستلام ويسوّي الفرق بالرصيد التجريبي.',
+            )}
+          </p>
+        </>
       )}
-      <p>
-        {t(
-          'Confirming records both handovers and settles the difference in demo USDT.',
-          'التأكيد يسجل التسليم والاستلام ويسوّي الفرق بالرصيد التجريبي.',
-        )}
-      </p>
-      <button type="submit" disabled={!ready} className="wf-primary lw-confirm w-full disabled:opacity-50">
-        {t('Confirm demo swap', 'تأكيد المبادلة التجريبية')}
-      </button>
+      {controls(
+        t('Confirm demo swap', 'تأكيد المبادلة التجريبية'),
+        step === 0 ? !origin || !party.trim() || !Number(outgoing) : !ready,
+      )}
     </form>
   );
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Watch, type LucideIcon } from 'lucide-react';
 import { ZoomControls } from '@/components/shared/ZoomControls';
 import { Bell, ZoomIn } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 
 import { useT } from '@/lib/i18n';
 
@@ -12,6 +12,7 @@ import '@/styles/customer-theme.css';
 import '@/styles/customer-shipments.css';
 import '@/styles/customer-watches.css';
 import '@/styles/watch-desk.css';
+import '@/styles/dealer-console.css';
 
 export type WatchPortalProps = {
   name: string;
@@ -33,21 +34,10 @@ export function WatchPortal({
 }: WatchPortalProps) {
   const ar = useT().isRTL;
   const [profile, setProfile] = useState(false);
-  const [compact, setCompact] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const check = () => {
-      const y = root.current?.getBoundingClientRect().top ?? 0;
-      setCompact((current) => y < (current ? -8 : -70));
-    };
-    check();
-    window.addEventListener('scroll', check, true);
-    return () => window.removeEventListener('scroll', check, true);
-  }, []);
   const brand = ar ? 'الساعات الفاخرة' : 'Luxury Watches';
   return (
-    <div ref={root} className="ch-root co-root watch-portal" dir={ar ? 'rtl' : 'ltr'}>
-      <header data-compact={compact && !profile} className="lw-header">
+    <div className="ch-root co-root watch-portal dealer-console" dir={ar ? 'rtl' : 'ltr'}>
+      <header className="lw-header">
         <div className="lw-bar">
           <Watch size={26} strokeWidth={1.6} />
           <div className="lw-brand">
@@ -88,14 +78,16 @@ export function WatchPortal({
             {controls && <ZoomControls variant="hero" label={ar ? 'تكبير' : 'Zoom'} />}
           </div>
         )}
+      </header>
+      <div className="ch-gap watch-body">
         <div className="lw-title">
           <h2>{title === brand ? (ar ? 'الرئيسية' : 'Dashboard') : title}</h2>
           <span>
             <b>{count ?? '—'}</b> {countLabel}
           </span>
         </div>
-      </header>
-      <div className="ch-gap watch-body">{children}</div>
+        {children}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,139 @@
+/* The shared toolbar and demo safety strip stay visible while records scroll. */
+.ch-root.dealer-console{background:#f5f6f4;display:block;--dc-line:#dce4df;--dc-ink:#142822;--dc-muted:#586963;--dc-accent:#08785c;--dc-gold:#b89a60}
+.dealer-console .lw-header{margin:0;width:100%;border-radius:0;padding:6px max(12px,calc((100% - 896px)/2));z-index:21}
+.dealer-console .lw-bar{height:44px}
+.dealer-console .lw-brand h1{font-size:12px}
+.dealer-console .lw-brand span{font-size:14px}
+.dealer-console .lw-brand>*{line-height:1.35}
+.dealer-console .lw-bar button{font-size:13px}
+.dealer-console .watch-body{margin:0 auto;gap:8px;padding:0 12px calc(82px + env(safe-area-inset-bottom));color:var(--dc-ink)}
+.dealer-console .watch-body>.wd-demo-banner{order:-10;position:sticky;top:56px;z-index:15;margin:0 -12px;padding:0 12px;min-height:44px;border-radius:0;background:#fff3dc;border-bottom:1px solid #efdfc4}
+.dealer-console .watch-body>.lw-title{order:-8;color:var(--dc-ink);margin:0;padding:0;border:0;height:38px}
+.dealer-console .watch-body>.lw-title h2{font-weight:700;font-size:24px;letter-spacing:-.4px}
+.dealer-console .lw-title span{padding:4px 8px;background:#e7eeea;color:var(--dc-ink);border:0;border-radius:6px}
+.dealer-console .lw-title b{color:var(--dc-accent);font-size:13px}
+.dealer-console .watch-body :is(.lw-shared,.lw-balances){order:-9;margin:0;border:0;border-radius:0;border-bottom:1px solid var(--dc-line);box-shadow:none}
+.dealer-console .watch-body .lw-wallets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 16px;width:100%;padding:4px 6px;gap:0;min-height:48px;align-items:center;color:var(--dc-ink);line-height:1.3}
+.dealer-console .watch-body .lw-wallets>:not(:last-child){text-align:start;padding-inline:8px 3px}
+.dealer-console .lw-wallets>*+*:not(:last-child){border-inline-start:1px solid var(--dc-line)}
+.dealer-console .watch-body .lw-wallets small{font-size:11px;font-weight:500}
+.dealer-console .watch-body .lw-wallets strong{font-size:14px;overflow-wrap:anywhere}
+.dealer-console .lw-wallets>:last-child{font-size:17px;color:var(--dc-accent)}
+.dealer-console .watch-body>.wd-demo-entry{order:-7;margin:0;padding:0 10px;min-height:44px;font-size:12px}
+.dealer-console .watch-body :is(.ch-card,.wi-card,.wd-hero,.wi-totals,.watch-panel,.lw-actions a,.wf-primary){border-radius:10px;box-shadow:none}
+.dealer-console .watch-body .wd-hero{padding:10px 14px 12px;background:#142822;color:white;border:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.dealer-console .watch-body .wd-hero>.wd-line{color:#dfebe5;min-height:36px;line-height:1.1;flex-wrap:nowrap}
+.dealer-console .wd-month{margin-block:-5px;background:none;flex-wrap:nowrap;white-space:nowrap;font-weight:600;font-size:12px}
+.dealer-console .watch-body .wd-hero .wd-value{color:white;line-height:1.05;font-size:29px;letter-spacing:-.6px;margin:0 0 5px}
+.dealer-console .wd-hero .wd-totals{color:#c2d4cc;line-height:1.3}
+.dealer-console .watch-body .wd-hero .wd-totals>div bdi{color:white;font-size:16px;font-weight:650}
+.dealer-console .watch-body .wd-hero .wd-totals>div:first-child bdi{color:#74e5b6}
+.dealer-console .watch-body .wd-hero .wd-totals[data-loss=true]>div:first-child bdi{color:#ffb1a8}
+.dealer-console .watch-body .wd-actions,.dealer-console .lw-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.dealer-console .watch-body .wd-actions:has(a:nth-child(3)){grid-template-columns:repeat(3,1fr)}
+.dealer-console .watch-body .wd-actions a,.dealer-console .watch-body .lw-actions :is(a,button){min-height:44px;padding:6px;border-radius:9px;line-height:1.2}
+.dealer-console .watch-body .wd-actions a:nth-child(3){background:#f6f0e2;border:1px solid #ddcdac;color:#635028}
+.dealer-console .wd-actions svg{height:17px;width:17px}
+.dealer-console .wd-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:0;background:white;border-radius:10px;overflow:hidden;border:1px solid var(--dc-line)}
+.dealer-console .wd-stats a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:0;border-radius:0;background:white;color:var(--dc-muted);font-size:12px;padding:6px 10px;min-height:46px}
+.dealer-console .wd-stats a:nth-child(even){border-inline-start:1px solid var(--dc-line)}
+.dealer-console .wd-stats a:nth-child(n+3){border-top:1px solid var(--dc-line);flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dealer-console .wd-stats bdi{color:var(--dc-ink);font-weight:700;font-size:14px}
+.dealer-console .wd-stats a:nth-child(n+3) bdi{font-size:12px}
+.dealer-console .watch-body .wa,.dealer-console .lw-trend{padding:12px;background:white;gap:6px;border:0;border-bottom:1px solid var(--dc-line);border-radius:0}
+.dealer-console .watch-body .wa-row{min-height:48px;padding:6px 0;gap:8px}
+.dealer-console .wa-row strong{font-size:13px}
+.dealer-console .wa-row small{font-size:11px}
+.dealer-console .wa-row .wa-rank{background:#f6f0e2;color:#715828;border-radius:6px}
+.dealer-console .lw-trend{padding-block:0}
+.dealer-console .lw-trend summary{font-weight:650;line-height:44px;cursor:pointer}
+.dealer-console .lw-trend[open]{padding-bottom:12px}
+.dealer-console .lw-trend p{font-size:12px;color:var(--dc-muted)}
+.dealer-console .watch-body .lw-sales-summary{padding:6px 10px;display:flex;align-items:center;gap:6px;min-height:56px}
+.dealer-console .lw-sales-summary>.wd-line{font-size:11px;display:block;width:21%;line-height:1.2}
+.dealer-console .lw-sales-summary .wi-metrics{padding:0;flex:1;grid-template-columns:1fr 1fr .75fr}
+.dealer-console .lw-sales-summary .wi-metrics>span{padding:0}
+.dealer-console .watch-body .lw-sales-summary .wi-metrics :is(small,bdi){font-size:12px;line-height:1.4}
+.dealer-console .watch-body .lw-sales-summary .wi-metrics bdi{font-size:clamp(12px,3.65vw,16px)}
+.dealer-console .lw-sales-summary>.wd-line small{display:none}
+.dealer-console .watch-body .wi-tools{gap:6px}
+.dealer-console .watch-body .wi-tools :is(input,button){height:44px;min-height:44px;border-radius:8px;background:white}
+.dealer-console .watch-body .wi-tools button[data-active=true]{background:#142822}
+.dealer-console .watch-body .wi-card,.dealer-console .watch-body details.wc{padding:10px 12px;border:0;border-inline-start:3px solid #d6e3dc;background:white;border-radius:8px}
+.dealer-console .watch-body .wi-card:has([data-tone=gain]){border-inline-start-color:var(--dc-accent)}
+.dealer-console .watch-body .wi-card:has([data-tone=loss]){border-inline-start-color:var(--lw-loss)}
+.dealer-console .watch-body .wi-card:has([data-aged=true]){border-inline-start-color:var(--dc-gold)}
+.dealer-console .watch-body .wi-card .wi-summary,.dealer-console .watch-body details.wc .wc-summary{gap:3px;line-height:1.25;padding:0;margin:0}
+.dealer-console .watch-body .wi-card .wi-record{gap:0}
+.dealer-console .watch-body :is(.wi-card,.wc-summary) .wi-metrics{margin:2px 0 0;padding:5px 0 2px;gap:5px;border-color:#e7edea}
+.dealer-console .watch-body .wi-card .wi-metrics small{font-size:11px;line-height:1.3}
+.dealer-console .wi-card:not([open]) .wi-buyer,.dealer-console .wi-record>.wi-strip,.dealer-console .wi-summary>.wi-ratio>span:first-child,.dealer-console .wi-summary>.wi-ratio>.wi-strip{display:none}
+.dealer-console .watch-body .wi-card .wi-summary{position:relative}
+.dealer-console .wi-summary>.wi-ratio{position:absolute;inset-inline-end:0;bottom:0;display:block;font-size:12px}
+.dealer-console .wi-summary:has(.wi-ratio) .wi-foot{padding-inline-end:52px}
+.dealer-console .wi-summary:has(.wi-buyer) .wi-ratio{bottom:auto;top:0;inset-inline-end:22px}
+.dealer-console .wi-summary:has(.wi-buyer) .wi-top strong{padding-inline-end:55px}
+.dealer-console .wi-summary:has(.wi-buyer) .wi-foot{padding:0}
+.dealer-console .wi-summary .wi-foot,.dealer-console .wi-summary .wi-meta,.dealer-console .wc-summary small{font-size:12px}
+.dealer-console .wi-summary .wi-foot{min-height:20px}
+.dealer-console .watch-body .wi-card .wi-record .wi-metrics>span:nth-child(2) bdi{background:#e3f3eb;border-radius:5px;display:inline-block;padding:0 6px;width:fit-content}
+.dealer-console .watch-body .wi-record[data-aged=true] .wi-metrics>span:nth-child(2) bdi{background:#fff0d9}
+.dealer-console .watch-body .wi-record[data-old=true] .wi-metrics>span:nth-child(2) bdi{background:#ffe8e5;color:#ab3333}
+.dealer-console .watch-body .lw-capital{padding:8px 12px 0;gap:6px;display:grid;grid-template-columns:1.25fr 1fr;align-items:center}
+.dealer-console .lw-capital>.grid{display:flex;flex-direction:column;border:0;gap:2px;padding:0}
+.dealer-console .lw-capital>.grid>div{display:flex;flex-wrap:wrap;gap:2px;justify-content:space-between}
+.dealer-console .lw-capital strong{font-size:18px;line-height:1.3}
+.dealer-console .lw-capital .grid bdi{font-size:13px}
+.dealer-console .lw-split{grid-column:1/-1;border-top:1px solid var(--dc-line)}
+.dealer-console .lw-split summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:12px;font-weight:600}
+.dealer-console .lw-split[open]{padding-bottom:10px}
+.dealer-console .watch-body .lw-split[open] svg{transform:rotate(180deg)}
+.dealer-console .watch-body section.wc{background:transparent;box-shadow:none;border:0;padding:0;gap:8px}
+.dealer-console .watch-body .wc-tabs{background:transparent;gap:6px}
+.dealer-console .watch-body .wc-tabs button{height:58px;display:flex;flex-direction:column-reverse;gap:0;padding:0;background:white;color:var(--dc-muted);border-radius:8px;line-height:1.3}
+.dealer-console .watch-body .wc-tabs button svg{display:none}
+.dealer-console .watch-body .wc-tabs button small{position:static;font-size:18px;color:inherit;font-weight:700}
+.dealer-console .watch-body .wc-tabs button[aria-pressed=true]{background:#142822;color:white}
+.lw-lookup{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;gap:6px}
+.dealer-console .watch-body .lw-lookup :is(input,button){height:44px;min-height:44px;padding-inline:10px;border-radius:8px;font-size:12px}
+.dealer-console .watch-body .lw-lookup .lw-filter{padding:0;justify-content:center}
+.dealer-console .watch-body .wc .wi-totals{display:grid;grid-template-columns:1fr 1fr;background:white;border-radius:8px;padding:8px 12px}
+.dealer-console .wc .wi-totals .wd-line{display:grid;gap:1px;font-size:12px;color:var(--dc-muted)}
+.dealer-console .wc .wi-totals bdi{font-size:14px;color:var(--dc-ink);font-weight:700}
+.dealer-console .watch-body .watch-funds:has(.lw-sales:not([hidden]),.lw-purchases:not([hidden])),.dealer-console .watch-body .wf-inventory>.ch-card{border:0;background:transparent;padding:0}
+.dealer-console :is(.lw-sales,.lw-purchases){display:grid;gap:8px}
+.dealer-console [hidden]{display:none!important}
+.dealer-console .lw-sites{overflow:auto;padding-bottom:4px}
+.dealer-console .lw-sites button{flex:none}
+.dealer-console .watch-card>.watch-content,.dealer-console .watch-card>div:has(.lw-piece){padding:0}
+.dealer-console .wf-inventory .watch-card>div:has(.lw-piece)>.grid{gap:8px}
+.dealer-console .lw-panel .lw-review,.dealer-console .lw-panel .lw-confirm{position:sticky;bottom:12px;box-shadow:0 0 0 10px white;background:white;z-index:5}
+.dealer-console .lw-panel :is(.lw-review,.lw-confirm) button{min-height:48px}
+.dealer-console .lw-panel .wf-steps{position:sticky;top:44px;z-index:5;background:white;padding:5px 0;margin:0!important}
+.dealer-console .lw-panel .lw-content>.lw-mode{position:sticky;z-index:8;top:0;border-radius:0;margin:0 -12px;min-height:44px;display:flex;align-items:center}
+.dealer-console .lw-panel .lw-content{padding-top:0}
+.dealer-console .lw-panel .lw-trade{grid-template-columns:minmax(0,1fr)}
+.dealer-console .lw-panel form fieldset{padding:0;border:0}
+.dealer-console .lw-panel .lw-trade fieldset{padding:0;border:0}
+.dealer-console .lw-panel form :is(select,input){min-height:44px;border-radius:8px}
+.dealer-console .lw-panel form select{padding-inline-end:28px;text-overflow:ellipsis}
+.dealer-console .lw-panel form input[type=checkbox]{min-height:auto}
+.dealer-console .lw-panel .lw-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dealer-console .lw-pair>div{min-width:0;padding:10px;border-radius:8px;background:#eef4ef;font-size:12px;overflow-wrap:anywhere}
+.dealer-console .lw-pair strong,.dealer-console .lw-pair bdi{display:block;margin-top:4px;font-size:14px}
+.dealer-console .lw-panel .wf-form :is(input,select){scroll-margin:110px 0}
+.dealer-console bdi,.dealer-console time,.dealer-console input[type=number]{font-family:Inter,system-ui,sans-serif;unicode-bidi:isolate}
+body:has(.dealer-console) .ch-nav-in{height:60px}
+body:has(.dealer-console) .ch-nav-ic svg{height:22px;width:22px}
+@media(max-width:359px){
+.dealer-console .watch-body .wd-hero>.wd-line>span{max-width:none}
+.dealer-console .wd-month button{min-width:44px}
+.dealer-console .wd-month{font-size:10px}
+.dealer-console .watch-body .lw-lookup button span{display:none}
+.dealer-console .watch-body .lw-lookup{grid-template-columns:minmax(0,1fr) 44px 44px}
+.dealer-console .watch-body .wd-actions a{font-size:13px;gap:3px}
+.dealer-console .watch-body .lw-wallets strong{font-size:13px}
+.dealer-console .watch-body .lw-wallets small{font-size:10px}
+.dealer-console .lw-capital strong{font-size:16px}
+.dealer-console .watch-body .wi-card .wi-summary .wi-top strong{font-size:14px}
+}

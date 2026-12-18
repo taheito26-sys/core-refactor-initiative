@@ -341,28 +341,28 @@ export function WatchDemo({
         </p>
       )}
       <section className="lw-balances">
-        {page !== 'dashboard' && (
-          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <span>
-              {t('Demo balances', 'الأرصدة التجريبية')} {expanded ? '−' : '+'}
+        <button
+          className="lw-wallets"
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {funding.accounts.map((a) => (
+            <span key={a.source}>
+              <small>
+                {a.source === 'stock'
+                  ? 'USDT'
+                  : a.source === 'bank'
+                    ? t('Bank · QAR', 'بنك · ر.ق')
+                    : t('Cash · QAR', 'نقد · ر.ق')}
+              </small>
+              <strong dir="ltr">{fmt(a.balance)}</strong>
             </span>
-            <bdi dir="ltr">{fmt(funding.accounts[0].balance)} USDT</bdi>
-          </button>
-        )}
-        <div hidden={page !== 'dashboard' && !expanded}>
-          <div className="lw-wallets">
-            {funding.accounts.map((a) => (
-              <div key={a.source}>
-                <small>
-                  {a.source === 'stock' ? 'USDT' : a.source === 'cash' ? t('Cash', 'نقد') : t('Bank', 'بنك')}
-                </small>
-                <strong className="block text-sm break-all" dir="ltr">
-                  {fmt(a.balance)}
-                </strong>
-                <small>{a.currency}</small>
-              </div>
-            ))}
-          </div>
+          ))}
+          <span aria-hidden>{expanded ? '−' : '+'}</span>
+        </button>
+        <div hidden={!expanded}>
+          {' '}
           <small>
             {t(
               'Saved in this browser only. Use fictional details.',
