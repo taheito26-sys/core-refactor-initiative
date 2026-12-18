@@ -359,7 +359,7 @@ export function WatchDemo({
               <strong dir="ltr">{fmt(a.balance)}</strong>
             </span>
           ))}
-          <span aria-hidden>{expanded ? '−' : '+'}</span>
+          <span aria-hidden className="lw-wallet-chevron">{expanded ? '⌃' : '⌄'}</span>
         </button>
         <div hidden={!expanded}>
           {' '}

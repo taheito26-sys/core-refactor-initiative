@@ -19,6 +19,7 @@
 .dealer-console .watch-body .lw-wallets small{font-size:11px;font-weight:500}
 .dealer-console .watch-body .lw-wallets strong{font-size:14px;overflow-wrap:anywhere}
 .dealer-console .lw-wallets>:last-child{font-size:17px;color:var(--dc-accent)}
+.dealer-console .lw-wallet-chevron{font-size:18px!important;line-height:1;transform:translateY(-1px)}
 .dealer-console .watch-body>.wd-demo-entry{order:-7;margin:0;padding:0 10px;min-height:44px;font-size:12px}
 .dealer-console .watch-body :is(.ch-card,.wi-card,.wd-hero,.wi-totals,.watch-panel,.lw-actions a,.wf-primary){border-radius:10px;box-shadow:none}
 .dealer-console .watch-body .wd-hero{padding:10px 14px 12px;background:#142822;color:white;border:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
@@ -33,6 +34,7 @@
 .dealer-console .watch-body .wd-actions:has(a:nth-child(3)){grid-template-columns:repeat(3,1fr)}
 .dealer-console .watch-body .wd-actions a,.dealer-console .watch-body .lw-actions :is(a,button){min-height:44px;padding:6px;border-radius:9px;line-height:1.2}
 .dealer-console .watch-body .wd-actions a:nth-child(3){background:#f6f0e2;border:1px solid #ddcdac;color:#635028}
+.dealer-console .watch-body :is(.wd-chart,.wa,.lw-trend,.wi-card,.wc){font-variant-numeric:tabular-nums}
 .dealer-console .wd-actions svg{height:17px;width:17px}
 .dealer-console .wd-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:0;background:white;border-radius:10px;overflow:hidden;border:1px solid var(--dc-line)}
 .dealer-console .wd-stats a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:0;border-radius:0;background:white;color:var(--dc-muted);font-size:12px;padding:6px 10px;min-height:46px}
@@ -62,7 +64,8 @@
 .dealer-console .watch-body .wi-card,.dealer-console .watch-body details.wc{padding:10px 12px;border:0;border-inline-start:3px solid #d6e3dc;background:white;border-radius:8px}
 .dealer-console .watch-body .wi-card:has([data-tone=gain]){border-inline-start-color:var(--dc-accent)}
 .dealer-console .watch-body .wi-card:has([data-tone=loss]){border-inline-start-color:var(--lw-loss)}
-.dealer-console .watch-body .wi-card:has([data-aged=true]){border-inline-start-color:var(--dc-gold)}
+.dealer-console .watch-body .wi-card:has([data-aged=true]){border-inline-start-color:#d99b21}
+.dealer-console .watch-body .wi-card:has([data-old=true]){border-inline-start-color:#c24141}
 .dealer-console .watch-body .wi-card .wi-summary,.dealer-console .watch-body details.wc .wc-summary{gap:3px;line-height:1.25;padding:0;margin:0}
 .dealer-console .watch-body .wi-card .wi-record{gap:0}
 .dealer-console .watch-body :is(.wi-card,.wc-summary) .wi-metrics{margin:2px 0 0;padding:5px 0 2px;gap:5px;border-color:#e7edea}
@@ -79,6 +82,8 @@
 .dealer-console .watch-body .wi-card .wi-record .wi-metrics>span:nth-child(2) bdi{background:#e3f3eb;border-radius:5px;display:inline-block;padding:0 6px;width:fit-content}
 .dealer-console .watch-body .wi-record[data-aged=true] .wi-metrics>span:nth-child(2) bdi{background:#fff0d9}
 .dealer-console .watch-body .wi-record[data-old=true] .wi-metrics>span:nth-child(2) bdi{background:#ffe8e5;color:#ab3333}
+.dealer-console .watch-body .wi-record[data-aged=true] .wi-strip i{background:#d99b21!important}
+.dealer-console .watch-body .wi-record[data-old=true] .wi-strip i{background:#c24141!important}
 .dealer-console .watch-body .lw-capital{padding:8px 12px 0;gap:6px;display:grid;grid-template-columns:1.25fr 1fr;align-items:center}
 .dealer-console .lw-capital>.grid{display:flex;flex-direction:column;border:0;gap:2px;padding:0}
 .dealer-console .lw-capital>.grid>div{display:flex;flex-wrap:wrap;gap:2px;justify-content:space-between}
@@ -122,7 +127,9 @@
 .dealer-console .lw-pair>div{min-width:0;padding:10px;border-radius:8px;background:#eef4ef;font-size:12px;overflow-wrap:anywhere}
 .dealer-console .lw-pair strong,.dealer-console .lw-pair bdi{display:block;margin-top:4px;font-size:14px}
 .dealer-console .lw-panel .wf-form :is(input,select){scroll-margin:110px 0}
-.dealer-console bdi,.dealer-console time,.dealer-console input[type=number]{font-family:Inter,system-ui,sans-serif;unicode-bidi:isolate}
+.dealer-console bdi,.dealer-console time,.dealer-console input[type=number]{font-family:Inter,system-ui,sans-serif;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.dealer-console .watch-body{min-height:0}
+.dealer-console .watch-body .wi-card:last-child,.dealer-console .watch-body .wc:last-child{margin-bottom:0}
 body:has(.dealer-console) .ch-nav-in{height:60px}
 body:has(.dealer-console) .ch-nav-ic svg{height:22px;width:22px}
 @media(max-width:359px){

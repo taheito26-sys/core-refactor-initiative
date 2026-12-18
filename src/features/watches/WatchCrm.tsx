@@ -291,7 +291,7 @@ export function WatchCrm({
                     : customer
                       ? t('Revenue', 'الإيرادات')
                       : t('Purchases', 'المشتريات')}{' '}
-                  · {relevant.length}
+                  <small>{relevant.length} {t('orders', 'طلبات')}</small>
                 </span>
                 <bdi dir="ltr">{money(volume)} QAR</bdi>
               </div>
