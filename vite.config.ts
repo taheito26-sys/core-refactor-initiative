@@ -83,10 +83,10 @@ export default defineConfig(({ mode }) => {
           registerType: "autoUpdate",
           injectRegister: false,
           includeAssets: [
-            "favicon.ico?v=2",
-            "favicon.png?v=2",
-            "icon-192.png?v=2",
-            "icon-512.png?v=2",
+            "favicon.ico?v=3",
+            "favicon.png?v=3",
+            "icon-192.png?v=3",
+            "icon-512.png?v=3",
             "apple-touch-icon.png",
             "robots.txt",
           ],
@@ -171,19 +171,19 @@ export default defineConfig(({ mode }) => {
             start_url: "/?icon_v=2",
             icons: [
               {
-                src: "/icon-192.png?v=2",
+                src: "/icon-192.png?v=3",
                 sizes: "192x192",
                 type: "image/png",
                 purpose: "any",
               },
               {
-                src: "/icon-512.png?v=2",
+                src: "/icon-512.png?v=3",
                 sizes: "512x512",
                 type: "image/png",
                 purpose: "any",
               },
               {
-                src: "/icon-512.png?v=2",
+                src: "/icon-512.png?v=3",
                 sizes: "512x512",
                 type: "image/png",
                 purpose: "maskable",
