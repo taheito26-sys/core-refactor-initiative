@@ -7,7 +7,6 @@ import type { WatchItem, WatchLocation } from './watch-inventory';
 import { useFundingStatus } from './useFundingStatus';
 import { listShipments, postShipment } from './watch-exchanges';
 import { watchName, qar } from './watch-deals';
-import { fundingMatches } from './watch-funding';
 import type { loadWatchBalances } from './watch-balances';
 
 const input = 'mt-1 w-full min-w-0 rounded-lg border bg-background p-2 text-sm';
@@ -32,7 +31,7 @@ export function WatchShipments({
   const client = useQueryClient();
   const funding = useFundingStatus(merchantId);
   const charges =
-    balances && funding.isSuccess && funding.data.pilot && fundingMatches(balances, funding.data)
+    balances && funding.isSuccess && funding.data.pilot
       ? funding.data
       : null;
   const routes = useQuery({

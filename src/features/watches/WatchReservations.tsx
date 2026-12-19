@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
 import type { WatchItem } from './watch-inventory';
 import type { loadWatchBalances } from './watch-balances';
-import { changeFunding, fundingMatches, fundingSources, openFunding } from './watch-funding';
+import { changeFunding, fundingSources, openFunding } from './watch-funding';
 
 type Balances = Awaited<ReturnType<typeof loadWatchBalances>>;
 const amountText = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 8 });
@@ -128,7 +128,6 @@ export function WatchReservations({
         )}
       </div>
     );
-  const matches = fundingMatches(balances, book);
   const watches = items.filter((i) => !['sold', 'archived'].includes(i.status));
   const chosen = book.accounts.find((a) => a.source === source);
   const available = chosen ? chosen.balance - chosen.held : 0;
@@ -148,14 +147,7 @@ export function WatchReservations({
           </strong>
         </div>
       ))}
-      {!matches && (
-        <p role="alert">
-          {ar
-            ? 'تتم مزامنة الأرصدة تلقائياً…'
-            : 'Syncing balances automatically…'}
-        </p>
-      )}
-      {matches && book.pilot && (
+      {book.pilot && (
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {

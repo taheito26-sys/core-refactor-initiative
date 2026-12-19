@@ -9,7 +9,6 @@ import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
 import { useAuth } from '@/features/auth/auth-context';
 import { WatchLookup } from './WatchLookup';
 import { WatchPhoto } from './WatchPhoto';
-import { WatchScanButton } from './WatchScanButton';
 import { WatchDashboard } from './WatchDashboard';
 import { WatchDemo } from './WatchDemo';
 import { demoBase, isDemoPath } from './watch-demo';
@@ -1192,18 +1191,8 @@ function DealerInventory({
             </summary>
             <div>
               <form onSubmit={submitWatch} className="grid gap-4 sm:grid-cols-2">
-                <WatchScanButton
-                  onRead={(w) =>
-                    setWatchForm((f) => ({
-                      ...f,
-                      brand: w.brand || f.brand,
-                      model: w.model || f.model,
-                      reference: w.reference || f.reference,
-                      serialNumber: w.serialNumber || f.serialNumber,
-                    }))
-                  }
-                />
                 <WatchLookup
+                  onSerial={(serialNumber) => setWatchForm((f) => ({ ...f, serialNumber }))}
                   value={watchForm}
                   onChange={(values) => setWatchForm({ ...watchForm, ...values })}
                 />

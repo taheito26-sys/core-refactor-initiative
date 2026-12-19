@@ -2,6 +2,7 @@ import { useState, useEffect, useId, useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { findWatchPhoto } from './watch-photo';
+import { WatchScanButton } from './WatchScanButton';
 
 export type Selection = { brand: string; model: string; reference: string; photoUrl?: string };
 type Brand = { brand: string; file: string; count: number };
@@ -47,10 +48,12 @@ export function WatchLookup({
   value,
   onChange,
   referenceName = 'reference',
+  onSerial,
 }: {
   value?: Selection;
   onChange?: (v: Selection) => void;
   referenceName?: string;
+  onSerial?: (serial: string) => void;
 }) {
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
@@ -158,6 +161,12 @@ export function WatchLookup({
   }
   return (
     <>
+      <WatchScanButton
+        onRead={(w) => {
+          update({ brand: w.brand || current.brand, model: w.model || current.model, reference: w.reference || current.reference });
+          if (w.serialNumber) onSerial?.(w.serialNumber);
+        }}
+      />
       {(['brand', 'model', 'reference'] as const).map((key, i) => {
         const opened = focus === key;
         const title = [t('Brand', 'العلامة'), t('Model', 'الموديل'), t('Reference', 'المرجع')][i];

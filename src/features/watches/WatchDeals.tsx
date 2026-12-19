@@ -9,7 +9,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useT } from '@/lib/i18n';
 import type { WatchItem, WatchLocation } from './watch-inventory';
 import type { loadWatchBalances } from './watch-balances';
-import { fundingMatches, fundingSources } from './watch-funding';
+import { fundingSources } from './watch-funding';
 import { useFundingStatus } from './useFundingStatus';
 import { WatchExchangeForm, type ExchangeEditor } from './WatchExchangeForm';
 import { WatchDealForm, type Editor } from './WatchDealForm';
@@ -105,8 +105,7 @@ export function WatchDeals({
     !!status &&
     status.revision != null &&
     !funding.isError &&
-    status.pilot &&
-    fundingMatches(balances, status);
+    status.pilot;
   const formFunding =
     status?.revision != null
       ? status
@@ -157,7 +156,7 @@ export function WatchDeals({
           alertsOnly={tab !== 'dashboard'}
           merchantId={merchantId}
           revision={status.revision}
-          matches={fundingMatches(balances, status)}
+          matches
           profit={totals.profit}
           items={items}
           locations={locations}
@@ -207,7 +206,7 @@ export function WatchDeals({
                 ? t('Your balances are being set up automatically. This takes a moment.', 'يجري تجهيز أرصدتك تلقائياً. لحظات فقط.')
                 : status && !status.pilot
                   ? t('Watch payments are disabled for this merchant.', 'دفع الساعات غير مفعّل لهذا التاجر.')
-                  : t('Balances are refreshing. Try again in a moment.', 'تجري مزامنة الأرصدة. حاول بعد لحظات.')}
+                  : t('Balances could not be loaded. Reopen the page to retry.', 'تعذر تحميل الأرصدة. أعد فتح الصفحة للمحاولة.')}
             </div>
           )}
           {error && (

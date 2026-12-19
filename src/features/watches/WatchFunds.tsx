@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFundingStatus } from './useFundingStatus';
-import { fundingMatches } from './watch-funding';
 import { WatchShipments } from './WatchShipments';
 import { WatchDeals } from './WatchDeals';
 import { WatchReservations } from './WatchReservations';
@@ -47,8 +46,7 @@ export function WatchFunds({
     status?.pilot &&
     status.revision != null &&
     !funding.isError &&
-    funds.isSuccess &&
-    fundingMatches(funds.data, status);
+    funds.isSuccess;
   const setup =
     tab === 'dashboard' &&
     funds.isSuccess &&
