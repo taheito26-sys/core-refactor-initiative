@@ -4,6 +4,7 @@ import { DealSummary, StockTotals, StockFigures, WatchSort } from './WatchInsigh
 import { highest, ageDays, costOf, type SortKey } from './watch-insights';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WatchFunds } from './WatchFunds';
+import { WatchCash } from './WatchCash';
 import { useWatchAccess } from './useWatchAccess';
 import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
 import { useAuth } from '@/features/auth/auth-context';
@@ -15,7 +16,7 @@ import { demoBase, isDemoPath } from './watch-demo';
 import { watchPage } from './watch-dashboard';
 import { useQuery } from '@tanstack/react-query';
 import { readDeals, qar } from './watch-deals';
-import { Users, LayoutDashboard, ShoppingCart, Boxes } from 'lucide-react';
+import { Users, LayoutDashboard, ShoppingCart, Boxes, Wallet } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { ArrowRightLeft, FileText, MapPin, Plus, RefreshCw, Watch } from 'lucide-react';
@@ -742,7 +743,11 @@ function DealerInventory({
           ? ar
             ? 'الساعات الفاخرة'
             : 'Luxury Watches'
-          : tab === 'crm'
+          : tab === 'cash'
+            ? ar
+              ? 'إدارة النقد'
+              : 'Cash management'
+            : tab === 'crm'
             ? ar
               ? 'إدارة العلاقات'
               : 'CRM'
@@ -767,6 +772,7 @@ function DealerInventory({
             ['dashboard', ar ? 'الرئيسية' : 'Dashboard', LayoutDashboard],
             ['orders', ar ? 'الطلبات' : 'Orders', ShoppingCart],
             ['stock', ar ? 'المخزون' : 'Stock', Boxes],
+            ['cash', ar ? 'النقد' : 'Cash', Wallet],
             ['crm', ar ? 'العلاقات' : 'CRM', Users],
           ]}
         />
@@ -818,7 +824,9 @@ function DealerInventory({
           <button onClick={() => void directory.refetch()}>{tr('Refresh')}</button>
         </p>
       )}
-      {tab === 'crm' ? (
+      {tab === 'cash' ? (
+        <WatchCash key="cash" merchantId={merchantId} />
+      ) : tab === 'crm' ? (
         directory.data && book.data && !book.isError ? (
           <WatchCrm
             key={new URLSearchParams(route.search).get('kind') ?? 'customer'}

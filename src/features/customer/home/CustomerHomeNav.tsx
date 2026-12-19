@@ -8,7 +8,7 @@ function HomeSolid() {
 
 /** The phone pages' bottom bar: Home, Orders, Cash, Shipments, Notifications, Chat, More, matching PRIMARY_NAV in CustomerLayout. */
 export function CustomerHomeNav({ watchSection,lang, chatUnread, notificationsUnread = 0, onNavigate, onMore, activeKey = 'home' }: {
-  watchSection?: 'dashboard'|'orders'|'stock'|'crm';
+  watchSection?: 'dashboard'|'orders'|'stock'|'cash'|'crm';
   lang: 'en' | 'ar'; chatUnread: number; notificationsUnread?: number; onNavigate: (path: string) => void; onMore: () => void;
   /** Which of home / orders / notifications / chat is the current page. */
   activeKey?: 'home' | 'orders' | 'cash' | 'notifications' | 'chat' | 'shipments' | 'watches';
@@ -27,8 +27,9 @@ export function CustomerHomeNav({ watchSection,lang, chatUnread, notificationsUn
    {key:'dashboard',label:t('Dashboard','الرئيسية'),icon:<LayoutDashboard strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches'),on:watchSection==='dashboard',badge:0},
    {key:'orders',label:t('Orders','الطلبات'),icon:<ShoppingCart strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/orders'),on:watchSection==='orders',badge:0},
    {key:'stock',label:t('Stock','المخزون'),icon:<Boxes strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/stock'),on:watchSection==='stock',badge:0},
+   {key:'wcash',label:t('Cash','النقد'),icon:<Wallet strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/cash'),on:watchSection==='cash',badge:0},
    {key:'crm',label:t('CRM','العلاقات'),icon:<Users strokeWidth={1.7}/>,go:()=>onNavigate('/c/watches/crm'),on:watchSection==='crm',badge:0},
-   ...items.filter(item=>['chat','more'].includes(item.key))
+   ...items.filter(item=>item.key==='more')
   ]:items;
   return (
     <nav className="ch-nav" dir={lang === 'ar' ? 'rtl' : 'ltr'} aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}>

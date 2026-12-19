@@ -1,10 +1,10 @@
 import type { Deal } from './watch-deals';
 import { reportingDay } from './watch-reports';
 
-export type WatchPage = 'dashboard' | 'orders' | 'stock' | 'crm';
+export type WatchPage = 'dashboard' | 'orders' | 'stock' | 'cash' | 'crm';
 export function watchPage(path: string): WatchPage {
   const last = path.replace(/\/$/, '').split('/').pop();
-  return last === 'orders' || last === 'stock' || last === 'crm' ? last : 'dashboard';
+  return last === 'orders' || last === 'stock' || last === 'cash' || last === 'crm' ? last : 'dashboard';
 }
 
 const cents = (n: number) => Math.round(n * 100);

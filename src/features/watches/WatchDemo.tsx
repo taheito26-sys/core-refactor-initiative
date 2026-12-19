@@ -24,7 +24,8 @@ export function WatchDemo({
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const route = useLocation(),
     navigate = useNavigate();
-  const page = watchPage(route.pathname);
+  const routed = watchPage(route.pathname);
+  const page: WatchPage = routed === 'cash' ? 'dashboard' : routed;
   const { data, save } = useDemoLedger(scope);
   const [error, setError] = useState('');
   const [filter, onFilter] = useState('');
