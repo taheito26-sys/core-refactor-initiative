@@ -286,6 +286,7 @@ export function WatchLookup({
                     tabIndex={-1}
                     key={o.key}
                     role="option"
+                    aria-label={o.label + ' ' + o.detail}
                     id={id + 'opt' + n}
                     aria-selected={highlight === n}
                     onMouseDown={(e) => e.preventDefault()}
