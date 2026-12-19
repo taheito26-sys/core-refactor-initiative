@@ -30,6 +30,17 @@ export function isSmsReconcileEntry(entry: { id: string; accountId: string }, ac
 }
 
 /**
+ * Ledger after dropping the SMS adjustments of the given accounts so they can be rebuilt. Books on the shared
+ * funds system never lose a ledger entry (a correction is a new entry), so there the old adjustments stay and
+ * the next reconciliation adds the difference.
+ */
+export function ledgerWithoutSmsEntries<T extends { id: string; accountId: string }>(
+  ledger: T[], accountIds: Set<string>, keepEnrolled: boolean,
+): T[] {
+  return keepEnrolled ? ledger : ledger.filter(e => !(accountIds.has(e.accountId) && isSmsReconcileEntry(e, e.accountId)));
+}
+
+/**
  * One bank, one balance. The digits a bank SMS mentions (card, reference,
  * masked account) change from message to message, so they are not part of the
  * identity: every balance from the same sender and currency is the same account.

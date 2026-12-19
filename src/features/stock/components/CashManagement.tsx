@@ -57,7 +57,7 @@ import { avatarTone, initialOf } from '@/features/orders/v2/orders-v2-model';
 import { useCashDesign, usesNewLayout } from '@/features/orders/v2/design';
 import '@/styles/orders-v2.css';
 import { BankSmsBalancesPanel, type SmsLinkTarget } from '@/features/bank-sms/BankSmsBalancesPanel';
-import { isSmsReconcileEntry, officialBankName, planSmsReconciliation, smsLinkKey, SMS_LINK_RULE } from '@/features/bank-sms/links';
+import { isSmsReconcileEntry, ledgerWithoutSmsEntries, officialBankName, planSmsReconciliation, smsLinkKey, SMS_LINK_RULE } from '@/features/bank-sms/links';
 import { isSmsBalanceSupported } from '@/features/bank-sms/native';
 import type { ParsedBalance } from '@/features/bank-sms/parser';
 import { txTitle, type BankTransaction } from '@/features/bank-sms/transactions';
@@ -3242,7 +3242,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     const stale = isSmsBalanceSupported() ? accounts.filter(a => a.smsLink && (a.smsLink.rule ?? 1) < SMS_LINK_RULE) : [];
     if (stale.length) {
       const ids = new Set(stale.map(a => a.id));
-      const nextLedger = ledger.filter(e => !(ids.has(e.accountId) && isSmsReconcileEntry(e, e.accountId)));
+      const nextLedger = ledgerWithoutSmsEntries(ledger, ids, state.watchFundingCursor != null);
       const nextAccounts = accounts.map(a => ids.has(a.id) ? { ...a, smsLink: { ...a.smsLink!, rule: SMS_LINK_RULE, appliedSmsAt: undefined } } : a);
       applyState({ ...state, cashAccounts: nextAccounts, cashLedger: nextLedger, cashQAR: deriveCashQAR(nextAccounts, nextLedger) });
       return;
