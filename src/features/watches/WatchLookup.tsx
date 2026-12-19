@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useMemo } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { findWatchPhoto } from './watch-photo';
 import { WatchScanButton } from './WatchScanButton';
@@ -26,6 +26,19 @@ const normalize = (value: string) =>
     .replace(/[\u0300-\u036f\u064b-\u065f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+/** Bolds the part of an option that the merchant has typed. */
+function marked(text: string, query: string) {
+  const q = query.trim();
+  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + q.length)}</mark>
+      {text.slice(at + q.length)}
+    </>
+  );
+}
 const cache = new Map<string, Promise<unknown>>();
 function lookup<T>(file: string) {
   if (!cache.has(file))
@@ -173,8 +186,11 @@ export function WatchLookup({
         const title = [t('Brand', 'العلامة'), t('Model', 'الموديل'), t('Reference', 'المرجع')][i];
         const loading = !error && (key === 'brand' ? !brands.length : file && catalog?.file !== file);
         return (
-          <div className="wl-field" key={key}>
-            <label htmlFor={id + key}>{title}</label>
+          <div className="wl-field" key={key} data-field={key} data-filled={current[key].trim() ? 'true' : 'false'}>
+            <label htmlFor={id + key}>
+              {title}
+              {current[key].trim() && <Check size={13} aria-hidden className="wl-tick" />}
+            </label>
             <div className="relative">
               <input
                 role="combobox"
@@ -229,11 +245,15 @@ export function WatchLookup({
                   );
                 }}
               />
-              <ChevronDown
-                size={15}
-                aria-hidden
-                className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2"
-              />
+              {current[key].trim() ? (
+                <Check size={16} aria-hidden className="wl-done pointer-events-none absolute end-2 top-1/2 -translate-y-1/2" />
+              ) : (
+                <ChevronDown
+                  size={15}
+                  aria-hidden
+                  className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2"
+                />
+              )}
             </div>
             {opened && (
               <div
@@ -246,6 +266,11 @@ export function WatchLookup({
                   if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) setLimit((l) => l + 30);
                 }}
               >
+                {!!options.length && (
+                  <div className="wl-head">
+                    {options.length} {t('results', 'نتيجة')}
+                  </div>
+                )}
                 {!options.length && (
                   <p>
                     {loading
@@ -266,8 +291,14 @@ export function WatchLookup({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => choose(o)}
                   >
-                    <bdi>{o.label}</bdi>
-                    <small>{o.detail}</small>
+                    <span className="wl-badge" aria-hidden>
+                      {o.value.reference ? '#' : (o.label.trim()[0] ?? '?').toUpperCase()}
+                    </span>
+                    <span className="wl-text">
+                      <bdi>{marked(o.label, current[key])}</bdi>
+                      <small>{o.detail}</small>
+                    </span>
+                    {normalize(o.label) === normalize(current[key]) && <Check size={15} aria-hidden className="wl-picked" />}
                   </button>
                 ))}
               </div>

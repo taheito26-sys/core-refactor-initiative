@@ -529,35 +529,113 @@
 .watch-body .wl-field input[role='combobox'] {
   padding-inline-end: 30px;
 }
+.wl-field {
+  --wl-hue: 160;
+}
+.wl-field[data-field='model'] {
+  --wl-hue: 215;
+}
+.wl-field[data-field='reference'] {
+  --wl-hue: 32;
+}
+.wl-field label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.wl-field[data-filled='true'] label {
+  color: hsl(var(--wl-hue) 60% 28%);
+  font-weight: 700;
+}
+.wl-tick {
+  flex: none;
+  padding: 2px;
+  border-radius: 999px;
+  color: white;
+  background: hsl(var(--wl-hue) 60% 38%);
+}
+.wl-field[data-filled='true'] input[role='combobox'],
+.watch-body .wl-field[data-filled='true'] input[role='combobox'] {
+  border-color: hsl(var(--wl-hue) 55% 42%);
+  background: hsl(var(--wl-hue) 70% 96%);
+  box-shadow: inset 3px 0 0 hsl(var(--wl-hue) 55% 42%);
+  font-weight: 600;
+}
+.wl-done {
+  color: hsl(var(--wl-hue) 60% 36%);
+}
 .wl-options {
-  max-height: 210px;
+  max-height: 280px;
   overflow: auto;
   overscroll-behavior: contain;
-  box-shadow: 0 5px 12px #10332610;
-  border: 1px solid var(--watch-line);
-  border-radius: 12px;
-  margin-top: 4px;
+  box-shadow: 0 10px 28px #10332622;
+  border: 1px solid hsl(var(--wl-hue) 35% 78%);
+  border-radius: 14px;
+  margin-top: 6px;
   background: white;
+}
+.wl-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: hsl(var(--wl-hue) 45% 30%);
+  background: hsl(var(--wl-hue) 60% 95%);
+  border-bottom: 1px solid hsl(var(--wl-hue) 35% 85%);
 }
 .wl-options button,
 .wl-options p {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 10px 12px;
   text-align: start;
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+.wl-options p {
+  display: block;
+}
 .wl-options button + button {
   border-top: 1px solid var(--watch-line);
 }
 .wl-options button:hover,
 .wl-options button[aria-selected='true'] {
-  background: var(--th-all);
-  color: var(--th-ad);
+  background: hsl(var(--wl-hue) 70% 95%);
+  color: inherit;
+}
+.wl-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 800;
+  color: hsl(var(--wl-hue) 60% 28%);
+  background: hsl(var(--wl-hue) 65% 90%);
+}
+.wl-text {
+  flex: 1;
+  min-width: 0;
 }
 .wl-options bdi {
   font-weight: 700;
+}
+.wl-options mark {
+  background: hsl(var(--wl-hue) 90% 80%);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.wl-picked {
+  flex: none;
+  color: hsl(var(--wl-hue) 60% 36%);
 }
 .wd-stock {
   display: flex;
