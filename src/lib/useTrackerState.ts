@@ -4,6 +4,7 @@ import { assertSavedOrderBuyers } from '@/features/orders/utils/order-buyer';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { computeFIFO, type TrackerState, type DerivedState } from './tracker-helpers';
 import { createEmptyState, buildStateFrom } from './tracker-state';
+import { rebaseChange } from './tracker-rebase';
 import { saveTrackerState, saveTrackerStateNow, loadTrackerStateFromCloud } from './tracker-sync';
 import { isTrackerDataCleared, liftTrackerClearBarrier, clearTrackerClearGuard } from './tracker-backup';
 import { useAuth } from '@/features/auth/auth-context';
@@ -81,7 +82,6 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   const stateRef = useRef(state);
   const cloudLoadedRef = useRef(cloudLoaded);
   cloudLoadedRef.current = cloudLoaded;
-  const commitRef = useRef<(next: TrackerState) => Promise<void>>(async () => undefined);
   const activeTrackerCommits = useRef(0);
   const mutationRevision = useRef(0);
   const cashSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,24 +97,15 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   }, []);
 
 
-  /**
-   * Waits out the first cloud sync and any save already running, then lays a change made against `base` onto
-   * the newest state key by key, so a change made during a sync is applied instead of refused and never
-   * overwrites what the sync or the other save wrote. Only a clash on the same key is refused.
-   */
-  const settleAfterSync = useCallback(async (base: TrackerState, next: TrackerState): Promise<TrackerState> => {
-    const deadline = Date.now() + 30000;
-    while ((activeTrackerCommits.current > 0 || !cloudLoadedRef.current || navigator.onLine === false) && Date.now() < deadline)
+  // Shared-funds saves run one at a time. Each waits for the first cloud load, then lays only its own
+  // change onto the newest state, so a refresh or an earlier save is never overwritten and never refused.
+  const commitQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const waitForCloud = useCallback(async () => {
+    const deadline = Date.now() + 60000;
+    while ((!cloudLoadedRef.current || navigator.onLine === false) && Date.now() < deadline)
       await new Promise(resolve => setTimeout(resolve, 200));
-    if (activeTrackerCommits.current > 0 || !cloudLoadedRef.current || navigator.onLine === false)
-      throw new Error('Could not sync with the server. Check the connection and repeat the change.');
-    const latest = stateRef.current;
-    if (latest === base) return next;
-    const keys = (Object.keys(next) as (keyof TrackerState)[]).filter(k => next[k] !== base[k]);
-    if (keys.some(k => latest[k] !== base[k])) throw new Error('Tracker updated while saving. Please repeat the change.');
-    const merged = { ...latest } as Record<string, unknown>;
-    for (const k of keys) merged[k] = next[k];
-    return merged as TrackerState;
+    if (!cloudLoadedRef.current || navigator.onLine === false)
+      throw new Error('No connection to the server. The change was not saved; repeat it when you are back online.');
   }, []);
 
   /**
@@ -127,7 +118,7 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
    * trade) where "done" must mean "durable on the server," not "saved
    * locally and maybe uploaded later."
    */
-  const applyStateAndCommit = useCallback(async (next: TrackerState, selection: { restoreBuyerIds?: string[] } = {}): Promise<void> => {
+  const commitNow = useCallback(async (next: TrackerState, selection: { restoreBuyerIds?: string[] } = {}): Promise<void> => {
     if (selection.restoreBuyerIds?.length) {
       next = { ...next, deletedCustomerIds: (next.deletedCustomerIds ?? []).filter(id => !selection.restoreBuyerIds!.includes(id)) };
     }
@@ -139,9 +130,6 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
       return;
     }
     if (stateRef.current.watchFundingCursor != null) {
-      if (activeTrackerCommits.current || !cloudLoadedRef.current || navigator.onLine === false) {
-        next = await settleAfterSync(stateRef.current, next);
-      }
       const ids = new Set(next.cashLedger?.map(e => e.id));
       if (stateRef.current.cashLedger?.some(e => !ids.has(e.id))) {
         throw new Error('Use an offsetting entry to correct enrolled cash movements.');
@@ -178,8 +166,19 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     stateRef.current = next;
     setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
     triggerVaultBackup(diffTrackerReason(prev, next));
-  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite, settleAfterSync]);
-  commitRef.current = (next) => applyStateAndCommit(next);
+  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite]);
+
+  const applyStateAndCommit = useCallback((next: TrackerState, selection: { restoreBuyerIds?: string[] } = {}): Promise<void> => {
+    if (adminMode || options.preloadedState || stateRef.current.watchFundingCursor == null) return commitNow(next, selection);
+    const base = stateRef.current;
+    const run = async () => {
+      await waitForCloud();
+      await commitNow(rebaseChange(base, next, stateRef.current), selection);
+    };
+    const result = commitQueue.current.then(run, run);
+    commitQueue.current = result.catch(() => undefined);
+    return result;
+  }, [adminMode, options.preloadedState, commitNow, waitForCloud]);
 
   const applyState = useCallback((next: TrackerState) => {
     assertSavedOrderBuyers(stateRef.current, next);
@@ -192,12 +191,7 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     }
     // In the pilot a separate cash debounce could beat the stock commit.
     if (stateRef.current.watchFundingCursor != null) {
-      const base = stateRef.current;
-      const run = async () => {
-        if (activeTrackerCommits.current === 0 && cloudLoadedRef.current && navigator.onLine !== false) return commitRef.current(next);
-        await commitRef.current(await settleAfterSync(base, next));
-      };
-      void run().catch(error => toast.error(error.message || 'Reload balances before saving.'));
+      void applyStateAndCommit(next).catch(error => toast.error(error.message || 'Reload balances before saving.'));
       return;
     }
     mutationRevision.current += 1;

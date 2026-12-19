@@ -42,6 +42,7 @@ describe('shared-funds merchant saving while another save is running', () => {
     const buyer = { id: 'b1', name: 'Buyer', phone: '', tier: 'C', dailyLimitUSDT: 0, notes: '', createdAt: 1 };
     act(() => result.current.applyState({ ...base, customers: [buyer] } as typeof base));
     act(() => result.current.applyState({ ...base, lowStockThreshold: 77 }));
+    await waitFor(() => expect(saveNow).toHaveBeenCalledTimes(1));
     await act(async () => { release(); });
     await waitFor(() => expect(saveNow).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.state.lowStockThreshold).toBe(77));
