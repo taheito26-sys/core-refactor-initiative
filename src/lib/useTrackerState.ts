@@ -79,6 +79,9 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   const [state, setState] = useState<TrackerState>(initial.state);
   const [derived, setDerived] = useState<DerivedState>(initial.derived);
   const stateRef = useRef(state);
+  const cloudLoadedRef = useRef(cloudLoaded);
+  cloudLoadedRef.current = cloudLoaded;
+  const commitRef = useRef<(next: TrackerState) => Promise<void>>(async () => undefined);
   const activeTrackerCommits = useRef(0);
   const mutationRevision = useRef(0);
   const cashSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,6 +96,26 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     clearedStateLoadedRef.current = false;
   }, []);
 
+
+  /**
+   * Waits out the first cloud sync and any save already running, then lays a change made against `base` onto
+   * the newest state key by key, so a change made during a sync is applied instead of refused and never
+   * overwrites what the sync or the other save wrote. Only a clash on the same key is refused.
+   */
+  const settleAfterSync = useCallback(async (base: TrackerState, next: TrackerState): Promise<TrackerState> => {
+    const deadline = Date.now() + 30000;
+    while ((activeTrackerCommits.current > 0 || !cloudLoadedRef.current || navigator.onLine === false) && Date.now() < deadline)
+      await new Promise(resolve => setTimeout(resolve, 200));
+    if (activeTrackerCommits.current > 0 || !cloudLoadedRef.current || navigator.onLine === false)
+      throw new Error('Could not sync with the server. Check the connection and repeat the change.');
+    const latest = stateRef.current;
+    if (latest === base) return next;
+    const keys = (Object.keys(next) as (keyof TrackerState)[]).filter(k => next[k] !== base[k]);
+    if (keys.some(k => latest[k] !== base[k])) throw new Error('Tracker updated while saving. Please repeat the change.');
+    const merged = { ...latest } as Record<string, unknown>;
+    for (const k of keys) merged[k] = next[k];
+    return merged as TrackerState;
+  }, []);
 
   /**
    * Commit-first variant: writes to the DB synchronously (tracker_snapshots
@@ -116,8 +139,8 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
       return;
     }
     if (stateRef.current.watchFundingCursor != null) {
-      if (activeTrackerCommits.current || !cloudLoaded || navigator.onLine === false) {
-        throw new Error('Wait for Tracker to sync before changing shared funds.');
+      if (activeTrackerCommits.current || !cloudLoadedRef.current || navigator.onLine === false) {
+        next = await settleAfterSync(stateRef.current, next);
       }
       const ids = new Set(next.cashLedger?.map(e => e.id));
       if (stateRef.current.cashLedger?.some(e => !ids.has(e.id))) {
@@ -155,7 +178,8 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     stateRef.current = next;
     setDerived(computeFIFO(next.batches, next.trades, next.usdtTransfers));
     triggerVaultBackup(diffTrackerReason(prev, next));
-  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite, cloudLoaded]);
+  }, [adminMode, options.preloadedState, options.isCashAuthority, prepareTrackerWrite, settleAfterSync]);
+  commitRef.current = (next) => applyStateAndCommit(next);
 
   const applyState = useCallback((next: TrackerState) => {
     assertSavedOrderBuyers(stateRef.current, next);
@@ -168,7 +192,12 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     }
     // In the pilot a separate cash debounce could beat the stock commit.
     if (stateRef.current.watchFundingCursor != null) {
-      void applyStateAndCommit(next).catch(error => toast.error(error.message || 'Reload balances before saving.'));
+      const base = stateRef.current;
+      const run = async () => {
+        if (activeTrackerCommits.current === 0 && cloudLoadedRef.current && navigator.onLine !== false) return commitRef.current(next);
+        await commitRef.current(await settleAfterSync(base, next));
+      };
+      void run().catch(error => toast.error(error.message || 'Reload balances before saving.'));
       return;
     }
     mutationRevision.current += 1;
