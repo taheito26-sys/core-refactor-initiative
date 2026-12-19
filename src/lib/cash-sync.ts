@@ -4,7 +4,7 @@ import { encodeOverdraftFlag, decodeOverdraftFlag } from '@/features/cash/accoun
 import { trackAppSave } from './app-update-saves';
 import { supabase } from '@/integrations/supabase/client';
 import type { CashAccount, CashLedgerEntry } from './tracker-helpers';
-import { isTrackerClearInProgress, isTrackerDataCleared, getTrackerWriteGeneration } from './tracker-backup';
+import { isTrackerClearInProgress, isTrackerDataCleared, getTrackerWriteGeneration, writeGenerationSuperseded } from './tracker-backup';
 
 const DISABLE_CASH_CLOUD_SYNC = false;
 
@@ -293,7 +293,7 @@ async function persistCashToCloud(
   if (DISABLE_CASH_CLOUD_SYNC || (!replacementUserId && (isTrackerClearInProgress() || isTrackerDataCleared()))) return;
   const epoch = _cashSyncEpoch;
   const generation = getTrackerWriteGeneration();
-  const cancelled = () => epoch !== _cashSyncEpoch || generation !== getTrackerWriteGeneration()
+  const cancelled = () => epoch !== _cashSyncEpoch || writeGenerationSuperseded(generation)
     || _cashClearInProgress || (!replacementUserId && (isTrackerClearInProgress() || isTrackerDataCleared()));
   const {
     data: { user }, error: authError,
@@ -501,7 +501,7 @@ export async function loadCashFromCloud(): Promise<{
   }
 
   // Cloud has been observed — reconcile-delete is now safe.
-  if (epoch !== _cashSyncEpoch || generation !== getTrackerWriteGeneration() || isTrackerDataCleared() || isTrackerClearInProgress()) return null;
+  if (epoch !== _cashSyncEpoch || writeGenerationSuperseded(generation) || isTrackerDataCleared() || isTrackerClearInProgress()) return null;
   _cashLoadedUserId = user.id;
 
   return {

@@ -205,9 +205,19 @@ export function syncTrackerWriteGenerationToAtLeast(
   const current = readWriteGeneration(storage);
   if (value > current) {
     writeGeneration(storage, value);
+    syncedGeneration = value;
     return value;
   }
   return current;
+}
+
+// The newest value a cloud load raised the counter to. That raise only catches this device up with the
+// server, so a save that began earlier is not cancelled by it. A clear or a replace moves the counter by a
+// plain bump, which never equals this value, so those still cancel every earlier write.
+let syncedGeneration = -1;
+export function writeGenerationSuperseded(captured: number, storage: Storage = localStorage): boolean {
+  const now = readWriteGeneration(storage);
+  return now !== captured && now !== syncedGeneration;
 }
 
 export function isTrackerDataCleared(storage: Storage = localStorage): boolean {

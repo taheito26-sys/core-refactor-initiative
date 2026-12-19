@@ -3,7 +3,7 @@ import { resetAppUpdateSaves, trackAppSave } from './app-update-saves';
 import { assertSavedOrderBuyers, hasSavedOrderBuyer } from '@/features/orders/utils/order-buyer';
 // Cross-device tracker state & preferences sync via Supabase
 import { supabase } from '@/integrations/supabase/client';
-import { findTrackerStorageKey, getTrackerWriteGeneration, isTrackerDataCleared, isTrackerClearInProgress,
+import { findTrackerStorageKey, getTrackerWriteGeneration, writeGenerationSuperseded, isTrackerDataCleared, isTrackerClearInProgress,
   syncTrackerWriteGenerationToAtLeast, bumpTrackerWriteGeneration, liftTrackerClearBarrier, clearTrackerClearGuard } from './tracker-backup';
 import { entryToRow, clearCashStateFromCloud, saveCashToCloud, resetCashSyncSession } from './cash-sync';
 import { hasMeaningfulTrackerData } from './tracker-backup';
@@ -316,7 +316,7 @@ function isEmptyClearState(state: TrackerState): boolean {
 async function persistToCloud(state: TrackerState, options: TrackerSaveOptions = {}, generation = getTrackerWriteGeneration()): Promise<void> {
   const epoch = _sessionEpoch;
   const assertCurrent = () => {
-    if (epoch !== _sessionEpoch || generation !== getTrackerWriteGeneration() || (writesBlocked() && !options.allowDuringClear)) {
+    if (epoch !== _sessionEpoch || writeGenerationSuperseded(generation) || (writesBlocked() && !options.allowDuringClear)) {
       throw new Error('Tracker write cancelled by a clear or session change. Reload before saving.');
     }
   };
@@ -380,6 +380,8 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
   if (readError) throw new Error(`Tracker read failed: ${readError.message}`);
   assertCurrent();
   const serverGeneration = Number((latestRow as unknown as TrackerSnapshotRow | null)?.write_generation ?? 0);
+  // A cloud load that finished while this save was running only caught the counter up with the server.
+  if (!options.replaceExisting) generation = getTrackerWriteGeneration();
   if (options.replaceExisting) {
     syncTrackerWriteGenerationToAtLeast(serverGeneration);
     generation = bumpTrackerWriteGeneration();
