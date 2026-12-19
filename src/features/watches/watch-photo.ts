@@ -17,7 +17,7 @@ export function findWatchPhoto(brand: string, model: string, reference?: string)
   if (!query) return Promise.resolve(null);
   if (!cache.has(query)) {
     const url =
-      'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json&origin=*' +
+      'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json&origin=*' +
       '&gsrsearch=' + encodeURIComponent(query + ' watch');
     cache.set(
       query,
@@ -33,9 +33,9 @@ export function findWatchPhoto(brand: string, model: string, reference?: string)
   return cache.get(query)!;
 }
 
-/** Wikimedia originals can be several megabytes and are often refused; the 480px thumbnail of the same file is not. */
+/** Wikimedia originals can be several megabytes and are often refused; the 1200px thumbnail of the same file is not. */
 export function thumbnailUrl(url?: string | null) {
   if (!url) return null;
   const match = url.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(?!thumb\/)([0-9a-f]\/[0-9a-f]{2})\/([^/]+)$/i);
-  return match ? `${match[1]}/thumb/${match[2]}/${match[3]}/480px-${match[3]}` : url;
+  return match ? `${match[1]}/thumb/${match[2]}/${match[3]}/1200px-${match[3]}` : url;
 }

@@ -4,9 +4,9 @@ import { thumbnailUrl } from './watch-photo';
 import { WatchPhoto } from './WatchPhoto';
 
 describe('watch photos', () => {
-  it('turns a Commons original into a 480px thumbnail', () => {
+  it('turns a Commons original into a 1200px thumbnail', () => {
     expect(thumbnailUrl('https://upload.wikimedia.org/wikipedia/commons/a/ab/Rolex.jpg')).toBe(
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Rolex.jpg/480px-Rolex.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Rolex.jpg/1200px-Rolex.jpg',
     );
     expect(thumbnailUrl('/watch-photos/x.jpg')).toBe('/watch-photos/x.jpg');
     expect(thumbnailUrl(null)).toBeNull();
