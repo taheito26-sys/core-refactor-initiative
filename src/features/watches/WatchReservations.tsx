@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFundingStatus } from './useFundingStatus';
 import { useT } from '@/lib/i18n';
@@ -49,9 +49,23 @@ export function WatchReservations({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef<{ key: string; op: string } | null>(null);
-  const [verified, setVerified] = useState('');
   const signature = JSON.stringify([balances.generation, fundingSources(balances)]);
   const book = status.data;
+  const opened = useRef('');
+  // The funding book opens by itself from the synced balances. Nobody has to review or confirm amounts.
+  useEffect(() => {
+    if (!book || !book.pilot || book.revision !== null || balances.generation == null) return;
+    if (opened.current === signature) return;
+    opened.current = signature;
+    setError('');
+    setBusy(true);
+    openFunding(balances, balances.generation)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Refresh and retry'))
+      .finally(() => {
+        void Promise.all(['watch-funds', 'funding-status'].map((q) => client.invalidateQueries({ queryKey: [q] })));
+        setBusy(false);
+      });
+  }, [book, signature, balances, client]);
   if (status.isError)
     return (
       <p className="p-4 text-sm" role="alert">
@@ -89,45 +103,29 @@ export function WatchReservations({
 
   if (book.revision === null)
     return (
-      <div className="wf-open">
-        <h2>{ar ? 'راجع الأرصدة المشتركة' : 'Check your shared balances'}</h2>
+      <div className="wf-open" role="status">
         <p>
-          {ar
-            ? 'طابق هذه الأرصدة مع حساب التاجر قبل شراء أول ساعة. لن تُنقل أي أموال.'
-            : 'Match these amounts with your merchant portal before buying. This step moves no money.'}
+          {busy || !error
+            ? ar
+              ? 'جارٍ تجهيز الأرصدة تلقائياً…'
+              : 'Setting up your balances automatically…'
+            : null}
         </p>
-        <div className="wf-summary">
-          {fundingSources(balances).map((s) => (
-            <div className="wd-line" key={s.source}>
-              <span>{s.name}</span>
-              <bdi dir="ltr">
-                {amountText(s.balance)} {s.currency}
-              </bdi>
-            </div>
-          ))}
-        </div>
-        <p>
-          {ar
-            ? 'بعد التأكيد تُقفل الحسابات والأرصدة السابقة. أي تصحيح يتطلب قيداً عكسياً.'
-            : 'Confirmation locks the account list and past balances. Corrections require a reversing entry.'}
-        </p>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={verified === signature}
-            onChange={(e) => setVerified(e.target.checked ? signature : '')}
-          />
-          {ar ? 'تطابق الأرصدة حساب التاجر' : 'These balances match my merchant portal'}
-        </label>
-        <Button
-          className="w-full"
-          disabled={verified !== signature || busy || balances.generation == null}
-          onClick={() => void submit('open' + signature, () => openFunding(balances, balances.generation))}
-        >
-          {ar ? 'تأكيد الأرصدة' : 'Confirm balances'}
-        </Button>
         {balances.generation == null && <p>{ar ? 'زامن المخزون أولاً' : 'Sync merchant stock first.'}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && !busy && (
+          <>
+            <p role="alert">{error}</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                opened.current = '';
+                void client.invalidateQueries({ queryKey: ['funding-status'] });
+              }}
+            >
+              {ar ? 'إعادة المحاولة' : 'Try again'}
+            </Button>
+          </>
+        )}
       </div>
     );
   const matches = fundingMatches(balances, book);

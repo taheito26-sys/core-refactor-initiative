@@ -57,11 +57,9 @@ export async function readFunding() {
   return fundingRpc<FundingStatus>('watch_funding_status', {});
 }
 
-export function openFunding(data: Balances, generation: number) {
-  return fundingRpc<number>('open_watch_funding', {
-    expected_generation: generation,
-    expected_balances: Object.fromEntries(fundingSources(data).map(a => [a.source, a.balance])),
-  });
+// The server computes the opening balances itself. Nobody reviews them, so none are asserted.
+export function openFunding(_data: Balances, generation: number) {
+  return fundingRpc<number>('open_watch_funding', { expected_generation: generation, expected_balances: null });
 }
 
 type Movement = { op: string; revision: number; watchId: string; source: string; amount: number } & (

@@ -204,11 +204,10 @@ export function WatchDeals({
           {!enabled && !funding.isLoading && (
             <div className="wf-notice">
               {status?.pilot && status.revision === null
-                ? t('Confirm your balances before saving a transaction.', 'أكد أرصدتك قبل حفظ العملية.')
+                ? t('Your balances are being set up automatically. This takes a moment.', 'يجري تجهيز أرصدتك تلقائياً. لحظات فقط.')
                 : status && !status.pilot
                   ? t('Watch payments are disabled for this merchant.', 'دفع الساعات غير مفعّل لهذا التاجر.')
-                  : t('Review your shared balances before saving.', 'راجع الأرصدة المشتركة قبل الحفظ.')}{' '}
-              <Link to="/c/watches">{t('Review balances', 'مراجعة الأرصدة')}</Link>
+                  : t('Balances are refreshing. Try again in a moment.', 'تجري مزامنة الأرصدة. حاول بعد لحظات.')}
             </div>
           )}
           {error && (
