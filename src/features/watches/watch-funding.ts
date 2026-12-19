@@ -19,10 +19,15 @@ export function fundingSources(data: Balances) {
   ];
 }
 
+/** USDT received from another merchant lives in its own enrolled account, never in Stock or the cash ledger totals. */
+export const isMerchantTransferAccount = (account: { source: string; currency: string }) =>
+  account.source !== 'stock' && account.currency === 'USDT';
+
 export function fundingMatches(data: Balances, status: FundingStatus) {
   const sources = fundingSources(data);
-  return status.revision !== null && sources.length === status.accounts.length &&
-    status.accounts.every(account => sources.some(s => s.source === account.source &&
+  const accounts = status.accounts.filter(account => !isMerchantTransferAccount(account));
+  return status.revision !== null && sources.length === accounts.length &&
+    accounts.every(account => sources.some(s => s.source === account.source &&
       s.currency === account.currency && s.balance === account.balance &&
       account.held >= 0 && account.balance >= account.held));
 }
@@ -34,7 +39,21 @@ async function fundingRpc<T>(name: string, args: Record<string, unknown>) {
   return data as T;
 }
 
-export function readFunding() {
+/**
+ * Credits any USDT a merchant has sent since the last look. The server writes each transfer once,
+ * keyed by its request id, so calling this on every refresh, device or tab is safe. A failed sync
+ * must never hide the balances that are already correct.
+ */
+export async function syncMerchantUsdt() {
+  try {
+    await fundingRpc('watch_sync_merchant_usdt', {});
+  } catch {
+    /* The next refresh tries again. */
+  }
+}
+
+export async function readFunding() {
+  await syncMerchantUsdt();
   return fundingRpc<FundingStatus>('watch_funding_status', {});
 }
 
