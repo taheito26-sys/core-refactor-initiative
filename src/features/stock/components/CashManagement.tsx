@@ -400,7 +400,7 @@ function AddAccountModal({ existingAccount, existingAccounts = [], currentBalanc
 interface DepositWithdrawModalProps {
   account: CashAccount;
   currentBalance: number;
-  mode: 'deposit' | 'withdrawal' | 'funding' | 'proceeds' | 'settlement';
+  mode: 'deposit' | 'withdrawal' | 'funding' | 'proceeds' | 'settlement' | 'watch_purchase';
   onSave: (entry: CashLedgerEntry) => void;
   onClose: () => void;
   isMobile?: boolean;
@@ -455,7 +455,8 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     proceeds: t('recordProceeds' as any) || 'Record Proceeds',
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    settlement: t('settleBack' as any) || 'Settle Back'
+    settlement: t('settleBack' as any) || 'Settle Back',
+    watch_purchase: 'Deduct for watch purchase',
   };
 
   const LEDGER_TYPES: Record<string, LedgerEntryType> = {
@@ -463,7 +464,8 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
     withdrawal: 'withdrawal',
     funding: 'merchant_funding_out',
     proceeds: 'merchant_sale_proceeds',
-    settlement: 'merchant_settlement_out'
+    settlement: 'merchant_settlement_out',
+    watch_purchase: 'withdrawal',
   };
 
   const DIRECTIONS: Record<string, 'in' | 'out'> = {
@@ -473,9 +475,12 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
   const handle = () => {
     if (submitting) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if (isMobile && !confirmChecked) { setErr(t('confirmBeforeSubmit' as any)); return; }
+    if ((isMobile || mode === 'watch_purchase') && !confirmChecked) {
+      setErr(mode === 'watch_purchase' ? 'Confirm the watch purchase deduction first.' : t('confirmBeforeSubmit' as any));
+      return;
+    }
     if (!(amtNum > 0)) { setErr(t('enterValidAmount')); return; }
-    if (!canSpendFromAccount(account, currentBalance, amtNum) && (mode === 'withdrawal' || mode === 'settlement')) {
+    if (!canSpendFromAccount(account, currentBalance, amtNum) && (mode === 'withdrawal' || mode === 'settlement' || mode === 'watch_purchase')) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setErr(`${t('insufficientBalMsg' as any)} ${fmtTotal(currentBalance)} ${account.currency}`);
       return;
@@ -494,7 +499,7 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
       direction: DIRECTIONS[mode],
       amount: amtNum,
       currency: account.currency,
-      note: note.trim() || undefined,
+      note: note.trim() || (mode === 'watch_purchase' ? 'Luxury watch purchase deduction' : undefined),
       ...(mode === 'withdrawal' && expenseCategory ? { expenseCategory } : {}),
       merchantId: account.merchantId,
       relationshipId: account.relationshipId,
@@ -605,11 +610,11 @@ function DepositWithdrawModal({ account, currentBalance, mode, onSave, onClose, 
           <div className="lbl">{t('noteOptional')}</div>
           <div className="inputBox"><input value={note} onChange={e => setNote(e.target.value)} placeholder={t('sourceReasonPh')} /></div>
         </div>
-        {isMobile && (
+        {(isMobile || mode === 'watch_purchase') && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 11, color: 'var(--muted)' }}>
             <input type="checkbox" checked={confirmChecked} onChange={e => setConfirmChecked(e.target.checked)} />
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-            {mode === 'deposit' ? t('confirmDeposit' as any) : t('confirmWithdrawal' as any)}
+            {mode === 'watch_purchase' ? 'I confirm this amount will be deducted for the watch purchase.' : mode === 'deposit' ? t('confirmDeposit' as any) : t('confirmWithdrawal' as any)}
           </label>
         )}
         {err && <div style={{ color: 'var(--bad)', fontSize: 11, marginBottom: 10 }}>⚠ {err}</div>}
@@ -3147,17 +3152,19 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   const [editingAccount, setEditingAccount] = useState<CashAccount | undefined>();
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferFromId, setTransferFromId] = useState<string | undefined>();
-  const [showDeposit, setShowDeposit] = useState<{ account: CashAccount; mode: 'deposit' | 'withdrawal' | 'funding' | 'proceeds' | 'settlement' } | null>(null);
+  const [showDeposit, setShowDeposit] = useState<{ account: CashAccount; mode: 'deposit' | 'withdrawal' | 'funding' | 'proceeds' | 'settlement' | 'watch_purchase' } | null>(null);
   const [usdtSettlementAccount, setUsdtSettlementAccount] = useState<CashAccount | null>(null);
   const [showNotesDetails, setShowNotesDetails] = useState<CashAccount | null>(null);
   const [clearLedgerPromptId, setClearLedgerPromptId] = useState<string | null>(null);
   const [showCashCounter, setShowCashCounter] = useState(false);
   const [deleteAccountPromptId, setDeleteAccountPromptId] = useState<string | null>(null);
   const [showMerchantCustody, setShowMerchantCustody] = useState(false);
+  const autoSyncedCustodyRequests = useRef(new Set<string>());
 
   const [counterparties, setCounterparties] = useState<NormalizedCounterparty[]>([]);
 
   const {
+    requests,
     pendingIncoming,
     pendingOutgoing,
     createRequest,
@@ -3363,6 +3370,81 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     committedState.current = next;
     return true;
   };
+
+  /**
+   * Incoming USDT custody is a balance synchronization, not a second approval
+   * step. The request id is written into the ledger note so a refresh or a
+   * realtime event cannot credit the same transfer twice.
+   */
+  useEffect(() => {
+    if (!cloudLoaded || !myUserId) return;
+    const incoming = requests.filter(req => (
+      req.status === 'pending'
+      && req.custodianUserId === myUserId
+      && req.currency === 'USDT'
+    ));
+
+    for (const req of incoming) {
+      if (autoSyncedCustodyRequests.current.has(req.id)) continue;
+      autoSyncedCustodyRequests.current.add(req.id);
+      void (async () => {
+        const marker = `[custody-request:${req.id}]`;
+        if (ledger.some(entry => entry.note?.includes(marker))) {
+          try { await respondRequest.mutateAsync({ id: req.id, action: 'accept' }); } catch { /* retry on the next realtime refresh */ }
+          return;
+        }
+
+        const existing = accounts.find(account => (
+          account.type === 'merchant_custody'
+          && account.status === 'active'
+          && account.currency === 'USDT'
+          && ((req.relationshipId && account.relationshipId === req.relationshipId)
+            || account.merchantId === req.requesterMerchantId)
+        ));
+        const accountId = existing?.id ?? uid();
+        const nextAccounts = existing ? accounts : [...accounts, {
+          id: accountId,
+          name: `Custody — ${req.requesterMerchantId}`,
+          type: 'merchant_custody' as CashAccountType,
+          currency: 'USDT' as CashCurrency,
+          status: 'active' as const,
+          merchantId: req.requesterMerchantId,
+          relationshipId: req.relationshipId,
+          isMerchantAccount: true,
+          purpose: 'custody' as const,
+          createdAt: Date.now(),
+        }];
+        const nextLedger = [...ledger, {
+          id: uid(),
+          ts: Date.now(),
+          type: 'transfer_in' as LedgerEntryType,
+          accountId,
+          direction: 'in' as const,
+          amount: req.amount,
+          currency: 'USDT' as CashCurrency,
+          note: `Automatic merchant USDT sync from ${req.requesterMerchantId} ${marker}`,
+          merchantId: req.requesterMerchantId,
+          relationshipId: req.relationshipId,
+        }];
+
+        const ok = await commit({
+          ...state,
+          cashAccounts: nextAccounts,
+          cashLedger: nextLedger,
+          cashQAR: deriveCashQAR(nextAccounts, nextLedger),
+        });
+        if (!ok) {
+          autoSyncedCustodyRequests.current.delete(req.id);
+          return;
+        }
+        try {
+          await respondRequest.mutateAsync({ id: req.id, action: 'accept' });
+        } catch (err) {
+          console.warn('[CashManagement] USDT sync saved but request acknowledgement failed:', err);
+        }
+      })();
+    }
+  }, [accounts, cloudLoaded, commit, ledger, myUserId, requests, respondRequest, state]);
 
   const addAccount = async (account: CashAccount, openingBalance: number) => {
     // Guards against duplicate accounts from a slow commit being clicked twice, and from the
@@ -4612,6 +4694,10 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
                               onClick={() => setShowDeposit({ account: acc, mode: 'settlement' })}>
                               <span className="cash-emoji">📤</span> {t('settleBack') || 'Settle'}
                             </button>
+                            <button className="rowBtn" style={{ fontSize: 10, minHeight: isMobile ? 38 : undefined, display: 'flex', gap: 5, alignItems: 'center', justifyContent: 'center', color: 'var(--warn)' }}
+                              onClick={() => setShowDeposit({ account: acc, mode: 'watch_purchase' })}>
+                              <IconMinus /> Deduct for watch
+                            </button>
                           </>
                         ) : (
                           <>
@@ -4623,6 +4709,10 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
                             <button className="rowBtn" style={{ fontSize: 10, minHeight: isMobile ? 38 : undefined, display: 'flex', gap: 5, alignItems: 'center', justifyContent: 'center' }}
                               onClick={() => setShowDeposit({ account: acc, mode: 'withdrawal' })}>
                               <IconMinus /> {t('withdrawTitle')}
+                            </button>
+                            <button className="rowBtn" style={{ fontSize: 10, minHeight: isMobile ? 38 : undefined, display: 'flex', gap: 5, alignItems: 'center', justifyContent: 'center', color: 'var(--warn)' }}
+                              onClick={() => setShowDeposit({ account: acc, mode: 'watch_purchase' })}>
+                              <IconMinus /> Deduct for watch
                             </button>
                           </>
                         )}
