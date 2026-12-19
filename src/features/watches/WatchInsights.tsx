@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { ChevronDown, Clock3, ArrowUpDown } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import type { WatchItem } from './watch-inventory';
-import { knownWatchPhoto } from './watch-photo';
+import { WatchPhoto } from './WatchPhoto';
 import { fmt, type Deal } from './watch-deals';
 import { ageDays, costOf, percent, rateText, realized, salesStats, type SortKey } from './watch-insights';
 
@@ -269,7 +269,6 @@ export function DealSummary({
   received?: string | null;
 }) {
   const t = useLabels();
-  const photo = item ? item.photo_url ?? knownWatchPhoto(item.brand, item.model) : null;
   const sale = d.side === 'sell';
   const gain = realized(d);
   const margin = percent(gain, d.total_qar);
@@ -312,7 +311,7 @@ export function DealSummary({
   return (
     <summary className="wi-summary" data-tone={tone}>
       <span className="wi-top">
-        {photo && <img className="wi-photo" src={photo} alt={`${item!.brand} ${item!.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
+        {item && <WatchPhoto item={item} />}
         <strong>
           <bdi>{item ? item.brand + ' ' + item.model : d.watch_id}</bdi>
         </strong>

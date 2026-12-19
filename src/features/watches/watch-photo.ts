@@ -25,10 +25,17 @@ export function findWatchPhoto(brand: string, model: string, reference?: string)
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => {
           const page = data?.query?.pages ? Object.values(data.query.pages)[0] as { imageinfo?: { thumburl?: string; url?: string }[] } : null;
-          return page?.imageinfo?.[0]?.url ?? page?.imageinfo?.[0]?.thumburl ?? null;
+          return page?.imageinfo?.[0]?.thumburl ?? page?.imageinfo?.[0]?.url ?? null;
         })
         .catch(() => null),
     );
   }
   return cache.get(query)!;
+}
+
+/** Wikimedia originals can be several megabytes and are often refused; the 480px thumbnail of the same file is not. */
+export function thumbnailUrl(url?: string | null) {
+  if (!url) return null;
+  const match = url.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(?!thumb\/)([0-9a-f]\/[0-9a-f]{2})\/([^/]+)$/i);
+  return match ? `${match[1]}/thumb/${match[2]}/${match[3]}/480px-${match[3]}` : url;
 }

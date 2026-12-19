@@ -8,7 +8,7 @@ import { useWatchAccess } from './useWatchAccess';
 import { WatchPortal, WatchTabs, type WatchPortalProps } from './WatchPortal';
 import { useAuth } from '@/features/auth/auth-context';
 import { WatchLookup } from './WatchLookup';
-import { knownWatchPhoto } from './watch-photo';
+import { WatchPhoto } from './WatchPhoto';
 import { WatchDashboard } from './WatchDashboard';
 import { WatchDemo } from './WatchDemo';
 import { demoBase, isDemoPath } from './watch-demo';
@@ -972,7 +972,7 @@ function DealerInventory({
                         />
                       ) : (
                         <summary className="wi-summary">
-                          {(item.photo_url ?? knownWatchPhoto(item.brand, item.model)) && <img className="wi-photo" src={item.photo_url ?? knownWatchPhoto(item.brand, item.model)!} alt={`${item.brand} ${item.model} reference photo`} title="Reference photo · Wikimedia Commons" loading="lazy" />}
+                          <WatchPhoto item={item} />
                           <strong>
                             {item.brand} {item.model}
                           </strong>

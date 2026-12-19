@@ -151,8 +151,8 @@ export function WatchReservations({
       {!matches && (
         <p role="alert">
           {ar
-            ? 'الأرصدة غير متطابقة. حدّث البيانات.'
-            : 'Tracker and journal differ. Refresh to reconcile before reserving.'}
+            ? 'تتم مزامنة الأرصدة تلقائياً…'
+            : 'Syncing balances automatically…'}
         </p>
       )}
       {matches && book.pilot && (
