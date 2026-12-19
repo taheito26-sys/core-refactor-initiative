@@ -196,7 +196,7 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
   }, [state.customerLoans, state.deletedLoanIds]);
 
   const trackerKpiOptions = useMemo<KpiOption[]>(() => {
-    const g = t.lang === 'ar' ? 'التراكر' : 'Tracker';
+    const g = t.lang === 'ar' ? 'التداول' : 'Trading';
     const orders = (label: string, d: { count: number }, id: string): KpiOption => ({ id, group: g, label, value: String(d.count), sub: 'trades' });
     return [
       orders('Trades · 7 days', d7, 'tracker:trades7'),

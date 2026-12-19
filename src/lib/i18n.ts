@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   i18n — Arabic / English translation system for Tracker
+   i18n — Arabic / English translation system for Raseed
    ═══════════════════════════════════════════════════════════════ */
 
 import { useTheme } from './theme-context';
@@ -353,7 +353,7 @@ const translations = {
   customerSetupDesc: { en: 'Tell us a bit about yourself to get started.', ar: 'أخبرنا قليلاً عن نفسك للبدء.' },
   customerWelcomeReady: { en: 'Welcome! Your account is ready.', ar: 'مرحباً! حسابك جاهز.' },
   customerSignupTitle: { en: 'Create Account', ar: 'إنشاء حساب' },
-  customerSignupDesc: { en: 'Join the TRACKER platform', ar: 'انضم إلى منصة TRACKER' },
+  customerSignupDesc: { en: 'Join the Raseed platform', ar: 'انضم إلى منصة رصيد' },
   customerCreateAccount: { en: 'Create Account', ar: 'إنشاء حساب' },
   customerRoleLabel: { en: 'I am a', ar: 'أنا' },
   or: { en: 'or', ar: 'أو' },
@@ -1520,7 +1520,7 @@ const translations = {
   vaultSub: { en: 'Backup & cloud', ar: 'النسخ الاحتياطي والسحابة' },
   settingsTitle: { en: 'Settings', ar: 'الإعدادات' },
   settingsSub: { en: 'Layout · themes', ar: 'التخطيط · السمات' },
-  trackerTitle: { en: 'Tracker', ar: 'المتتبع' },
+  trackerTitle: { en: 'Raseed', ar: 'رصيد' },
   trackerSub: { en: 'FIFO · trading workspace', ar: 'FIFO · مساحة التداول' },
 
   // ── Analytics ──
@@ -1732,7 +1732,7 @@ const translations = {
   markAllRead: { en: 'Mark All Read', ar: 'تحديد الكل كمقروء' },
   noNotifications: { en: 'No notifications', ar: 'لا توجد إشعارات' },
   onboardingTitle: { en: 'Create Your Merchant Portfolio', ar: 'إنشاء محفظتك التجارية' },
-  onboardingDesc: { en: 'Set up your identity on the TRACKER platform', ar: 'أنشئ هويتك على منصة المتتبع' },
+  onboardingDesc: { en: 'Set up your identity on the Raseed platform', ar: 'أنشئ هويتك على منصة رصيد' },
   displayName: { en: 'Display Name', ar: 'الاسم المعروض' },
   publicNickname: { en: 'Public Nickname', ar: 'الاسم المستعار العام' },
   nicknameHint: { en: 'Lowercase, numbers, dots, underscores, dashes. 3-32 chars.', ar: 'أحرف صغيرة، أرقام، نقاط، شرطات سفلية. 3-32 حرف.' },
@@ -2390,7 +2390,7 @@ const translations = {
 
   // ── Onboarding ──
   onboardTitle: { en: 'Set Up Your Merchant Profile', ar: 'إعداد ملفك التجاري' },
-  onboardDesc: { en: 'Complete your profile to start trading on the TRACKER platform.', ar: 'أكمل ملفك الشخصي لبدء التداول على منصة المتتبع.' },
+  onboardDesc: { en: 'Complete your profile to start trading on the Raseed platform.', ar: 'أكمل ملفك الشخصي لبدء التداول على منصة رصيد.' },
   onboardDisplayName: { en: 'Display Name', ar: 'الاسم المعروض' },
   onboardDisplayNamePh: { en: 'Your display name', ar: 'اسمك المعروض' },
   onboardNickname: { en: 'Public Nickname', ar: 'الاسم المستعار العام' },

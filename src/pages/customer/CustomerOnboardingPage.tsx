@@ -45,7 +45,7 @@ export default function CustomerOnboardingPage() {
       <div className="w-full max-w-sm space-y-6">
         {/* Logo */}
         <div className="text-center">
-          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Tracker</p>
+          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Raseed</p>
           <h1 className="mt-1 text-2xl font-black text-foreground">Set up your account</h1>
           <p className="mt-1 text-sm text-muted-foreground">Takes 30 seconds</p>
         </div>

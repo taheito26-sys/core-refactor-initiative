@@ -209,7 +209,7 @@ export async function removeDevicePasskey(passkeyId: string): Promise<void> {
 
 /** A short, human label for the credential created on this device. */
 export function passkeyDeviceName(): string {
-  if (typeof navigator === 'undefined') return 'TRACKER';
+  if (typeof navigator === 'undefined') return 'Raseed';
   const ua = navigator.userAgent;
   if (/iPhone/i.test(ua)) return 'iPhone (Face ID)';
   if (/iPad/i.test(ua)) return 'iPad (Face ID / Touch ID)';

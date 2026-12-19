@@ -169,9 +169,9 @@ export default function LoginPage() {
         }} />
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-3">
-            <img src="/favicon.png?v=3" alt="Tracker" className="h-12 w-12 rounded-xl shadow-lg" />
+            <img src="/favicon.png?v=3" alt="Raseed" className="h-12 w-12 rounded-xl shadow-lg" />
             <div>
-              <div className="text-white font-black text-lg tracking-tight">TRACKER</div>
+              <div className="text-white font-black text-lg tracking-tight">RASEED</div>
               <div className="text-[#d4af37] text-[10px] font-semibold uppercase tracking-[0.2em]">P2P Intelligence</div>
             </div>
           </div>
@@ -253,9 +253,9 @@ export default function LoginPage() {
               <div className="w-full max-w-sm space-y-5 lg:space-y-8">
                 {/* Mobile: Logo + Branding */}
                 <div className="lg:hidden flex flex-col items-center gap-3">
-                  <img src="/favicon.png?v=3" alt="Tracker" className="h-16 w-16 rounded-2xl shadow-2xl shadow-[#d4af37]/20" />
+                  <img src="/favicon.png?v=3" alt="Raseed" className="h-16 w-16 rounded-2xl shadow-2xl shadow-[#d4af37]/20" />
                   <div className="text-center">
-                    <div className="text-xl font-black text-white tracking-tight">TRACKER</div>
+                    <div className="text-xl font-black text-white tracking-tight">RASEED</div>
                     <div className="text-[9px] text-[#d4af37] font-semibold uppercase tracking-[0.25em] mt-1">P2P Intelligence</div>
                   </div>
                   <h1 className="text-sm font-bold text-white/70 text-center mt-1 leading-snug">

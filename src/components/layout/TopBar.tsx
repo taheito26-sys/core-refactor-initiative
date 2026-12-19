@@ -68,7 +68,7 @@ export function TopBar({ isMobile = false, loansReference = false, onMenuClick }
     <header className="loans-topbar" dir="ltr">
       <button type="button" className="loans-brand" onClick={() => setProfileOpen(true)}>
         <span className="loans-brand-avatar">{merchantProfile?.display_name?.split(/\s+/).slice(0, 2).map(part => part[0]).join('') || 'MA'}<i /></span>
-        <span><b>The Tracker</b><small>P2P Operations</small></span>
+        <span><b>Raseed</b><small>P2P Operations</small></span>
       </button>
       <Link className="loans-top-icon" to="/notes" aria-label={t('notebook')} title={t('notebook')}><NotebookPen /></Link>
       <a className="loans-top-icon" href="/trading/orders" aria-label={t('search')}><Search /></a>

@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
     body: payload.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: data.notification_id ? `notif-${data.notification_id}` : 'tracker-notification',
+    tag: data.notification_id ? `notif-${data.notification_id}` : 'raseed-notification',
     renotify: Boolean(data.notification_id),
     data,
     timestamp: Date.now(),
