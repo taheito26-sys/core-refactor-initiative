@@ -1192,7 +1192,6 @@ function DealerInventory({
             <div>
               <form onSubmit={submitWatch} className="grid gap-4 sm:grid-cols-2">
                 <WatchLookup
-                  onSerial={(serialNumber) => setWatchForm((f) => ({ ...f, serialNumber }))}
                   value={watchForm}
                   onChange={(values) => setWatchForm({ ...watchForm, ...values })}
                 />

@@ -48,12 +48,10 @@ export function WatchLookup({
   value,
   onChange,
   referenceName = 'reference',
-  onSerial,
 }: {
   value?: Selection;
   onChange?: (v: Selection) => void;
   referenceName?: string;
-  onSerial?: (serial: string) => void;
 }) {
   const ar = useT().isRTL;
   const t = (en: string, arabic: string) => (ar ? arabic : en);
@@ -162,10 +160,13 @@ export function WatchLookup({
   return (
     <>
       <WatchScanButton
-        onRead={(w) => {
-          update({ brand: w.brand || current.brand, model: w.model || current.model, reference: w.reference || current.reference });
-          if (w.serialNumber) onSerial?.(w.serialNumber);
-        }}
+        onRead={(w) =>
+          update({
+            brand: w.brand || current.brand,
+            model: w.found ? w.model : w.brand ? w.model : current.model,
+            reference: w.reference,
+          })
+        }
       />
       {(['brand', 'model', 'reference'] as const).map((key, i) => {
         const opened = focus === key;

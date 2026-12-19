@@ -19,7 +19,7 @@ const markOff = () => {
 };
 
 /** A small JPEG of the photo, as base64: enough to read big digits, light enough for a weak signal. */
-export async function toSmallBase64(photo: Blob): Promise<string> {
+async function toSmallBase64(photo: Blob): Promise<string> {
   const bitmap = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
