@@ -126,4 +126,155 @@ const page = await call({
 });
 assert.equal(page.items[0].kind, "registered");
 console.log("idempotency, approval, atomic import and polling passed");
+// Exercise the actual Vercel entry point with a disposable transport to PostgreSQL.
+// Never read production settings, call a remote project, or print any credential.
+const { default: handler } = await import("../api/agent.js");
+process.env.RASEED_AGENT_GATEWAY = gw;
+process.env.VITE_SUPABASE_URL = "https://test.invalid";
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "fixture";
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  assert.equal(url.hostname, "test.invalid");
+  await set("request.headers", JSON.stringify(options.headers));
+  return Response.json(await call(JSON.parse(options.body).p));
+};
+const bearer = "rsd_" + randomBytes(32).toString("hex");
+async function request(path, body, key, auth = bearer) {
+  const h = { "content-type": "application/json", "idempotency-key": key };
+  if (auth) h.authorization = "Bearer " + auth;
+  let status, reply;
+  await handler(
+    {
+      url: "/api/agent/" + path,
+      method: body ? "POST" : "GET",
+      headers: h,
+      body,
+    },
+    {
+      writeHead(s) {
+        status = s;
+      },
+      end(s) {
+        reply = JSON.parse(s);
+      },
+    },
+  );
+  return { status, ...reply };
+}
+const orderNumber = "98765432109472";
+const admin = { op: "rotate", digest: hash(bearer) };
+const reason = { reason: "approval fixture", requestedBy: "owner" };
+const payload = { ...reason, buyerId: "buyer", orderNumber };
+const date = "2026-12-20T12:00:00Z";
+const sample = {
+  orderNumberEnding: "9472",
+  fiatAmount: 6000,
+  fiatCurrency: "QAR",
+  usdtQuantity: 1600,
+  markedPaidAt: date,
+};
+const seed = {
+  batches: [{ id: "stock", ts: 1000, buyPriceQAR: 3.5, initialUSDT: 5000 }],
+  trades: [],
+  customers: [{ id: "buyer", name: "Demo Buyer" }],
+  customerLoans: [],
+};
+await db.query("update tracker_snapshots set state=$1 where user_id=$2", [
+  JSON.stringify(seed),
+  uid,
+]);
+await db.query(
+  "update exchange_p2p_orders set order_number=$1,linked_entity_id=null,price=3.75 where id=$2",
+  [orderNumber, eid],
+);
+await db.exec("delete from exchange_p2p_order_links");
+await owner(admin);
+assert.equal((await request("health", null, null, null)).status, 401);
+assert.equal((await request("health")).status, 200);
+assert.equal(
+  (await request("orders/register", payload, "register-sample")).status,
+  403,
+);
+assert.equal((await request("orders/foreign")).status, 404);
+assert.equal((await request("orders/check", sample)).status, "missing");
+const writer = "rsd_" + randomBytes(32).toString("hex");
+await owner({ ...admin, digest: hash(writer), write: true });
+assert.equal((await request("health")).status, 401);
+const post = (path, data, k) => request(path, data, k, writer);
+const submit = () => post("orders/register", payload, "register-sample");
+const pending = await submit();
+assert.equal(pending.status, "pending_owner_approval");
+assert.equal((await submit()).requestId, pending.requestId);
+await owner({ op: "apply", id: pending.requestId });
+const sale = await submit();
+assert.equal(sale.status, "applied");
+assert.equal((await post("orders/check", sample)).status, "matched");
+assert.equal(
+  (await request("orders?search=9472", null, null, writer)).items.length,
+  1,
+);
+const tradeId = sale.order.id;
+const loan = {
+  tradeId,
+  id: "loan",
+  customerId: "buyer",
+  principal: 500,
+  currency: "QAR",
+  ts: 1000,
+  repayments: [],
+};
+await db.query(
+  "update tracker_snapshots set state=jsonb_set(state,'{customerLoans}',$1) where user_id=$2",
+  [JSON.stringify([loan]), uid],
+);
+const repay = () =>
+  post(
+    "orders/" + tradeId + "/repayment",
+    {
+      ...reason,
+      amount: 100,
+      currency: "QAR",
+      paidAt: date,
+      creditCash: false,
+    },
+    "payment-sample",
+  );
+const payment = await repay();
+await owner({ op: "apply", id: payment.requestId });
+assert.equal((await repay()).order.loans[0].due, 400);
+const cancel = () => post("orders/" + tradeId + "/void", reason, "void-sample");
+assert.equal((await cancel()).status, 409);
+await db.query(
+  "update tracker_snapshots set state=jsonb_set(state,'{customerLoans}','[]') where user_id=$1",
+  [uid],
+);
+await owner({ op: "apply", id: (await cancel()).requestId });
+assert.equal((await cancel()).order.status, "voided");
+assert.equal((await post("orders/check", sample)).status, "voided");
+const since = "2000-01-01T00:00:00Z";
+let next = "",
+  kinds = [];
+do {
+  const page = await request(
+    "changes?since=" + since + "&limit=1" + next,
+    null,
+    null,
+    writer,
+  );
+  kinds.push(...page.items.map((e) => e.kind));
+  next = page.nextCursor ? "&cursor=" + page.nextCursor : "";
+} while (next);
+assert.ok(
+  kinds.includes("registered") &&
+    kinds.includes("voided") &&
+    kinds.includes("repayment_changed"),
+);
+await db.exec(
+  "update raseed_agent.buckets set hits=60,minute=floor(extract(epoch from clock_timestamp())/60)",
+);
+assert.equal((await request("health", null, null, writer)).status, 429);
+globalThis.fetch = realFetch;
+console.log(
+  "HTTP entry point, read-only, review, replay, repayment, void, pagination and throttling passed",
+);
 await db.close();
