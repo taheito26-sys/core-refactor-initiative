@@ -1,30 +1,36 @@
-# Raseed API v1 and Cosmo
+# Cosmo and Raseed
 
-Cosmo initiates calls. No inbound WhatsApp webhook, Meta login, Google session, exchange credentials or trading capability is needed. Production base after approval is `https://qtrp2ptracker.vercel.app/api/v1`. For a preview replace the origin with the specific preview URL and use an isolated Supabase project with synthetic data. Never use production secrets on previews. The same routes are available under `/api/agent`.
+Cosmo calls Raseed over HTTPS. There is no callback or Binance control. After production approval use `https://qtrp2ptracker.vercel.app/api/agent`. Preview uses the preview host and a separate test database. Send `Authorization: Bearer <TOKEN_FROM_SECURE_VAULT>`. Never put credentials in URLs. Use JSON for POST. The server accepts no account selector.
 
 ## Contract
 
-Send `Authorization: Bearer <TOKEN_FROM_SECURE_VAULT>` only over HTTPS. Never pass tokens in URLs. Use application/json for POST. A dedicated token is bound to one configured owner. No user or merchant identifier is accepted. Limit lists with `limit` (1–100, default 25) and use the returned opaque `nextCursor` as `cursor`. Refresh from page one for a current view.
+All endpoints require `orders:read`. Writes also require `orders:write`. Dates are ISO 8601 with an offset. IDs and exchange numbers are strings. Responses are JSON. Errors use `{"error":{"code":"ambiguous_order"}}`. Treat all HTTP errors, timeouts, stale or unavailable data as blocked. Do not retry a financial action with a new key automatically.
 
-| Method and path | Permission | Meaning |
-|---|---|---|
-| GET /health | Any valid token | Connection and granted permissions |
-| GET /orders?search=9472 | orders:read | Registered sales, including voids. Search by exact number or suffix, at least four digits |
-| GET /orders/{id} | orders:read | Tracker sale ID, counterparty, exchange reference, fiat, rate, quantity, net profit and repayment |
-| POST /orders/check | orders:read | Reconcile Binance USDT sales |
-| GET /exchange/orders | exchange:read | Locally synchronized exchange orders, no live trading |
-| GET /dashboard | dashboard:read | Current month owner sales and FIFO stock |
-| GET /stock | stock:read | Remaining quantities and batch costs |
-| GET /cash | cash:read | Account balances by currency |
-| GET /customers | customers:read | Customer directory |
-| GET /loans | loans:read | Principal, repaid and due by loan |
-| GET /merchants | merchants:read | Deals created by this user |
-| GET /watches, /watches/deals, /watches/contacts, /watches/shipments | watches:read | Single-owner inventory, trades, CRM and logistics |
-| GET /shipments | shipments:read | Shipments owned by this login |
-| GET /reports | reports:read | Monthly sales totals, export as JSON |
-| GET /events | events:read | Poll for changes to registered sales and loan balances |
-| POST /orders/register, /orders/{id}/void, /orders/{id}/repayment | orders:write plus orders:read | Request owner review only |
+| Endpoint | Result |
+|---|---|
+| GET /health | Connection and scopes |
+| GET /orders?search=9472&limit=25 | Registered sales including voids. Omit search for all, or use 4–40 digits of a Binance number |
+| GET /orders/{id} | One tracker sale by Raseed ID |
+| POST /orders/check | Reconcile a Binance sale, including split registrations |
+| GET /changes?since=2026-12-20T00:00:00Z | Changes recorded since activation. Keep since fixed during pagination |
+| POST /orders/register | Preview a complete QAR Binance USDT sale using a saved buyer |
+| POST /orders/{id}/void | Preview cancellation of a simple sale |
+| POST /orders/{id}/repayment | Preview adding a repayment with no cash credit |
 
-## Confirmation boundary
+Lists return items and nextCursor. Pass cursor unchanged with the same filters. Limit is 1–100. Use the final changes page's watermark for the next poll and deduplicate by event ID. No historical backfill.
 
-Write permission is disabled initially. A token cannot execute a financial mutation. An enabled token may submit a review request only after you ask Cosmo. An API acknowledgement never means that stock, cash or a sale changed. Use Raseed's existing authenticated screens for final execution. This preserves partner approvals, split allocations, tombstones, FIFO, funded tracker generation checks and repayment ledger entries. An email, a model assertion or the requestedBy field cannot prove owner approval.
+Example check with fictitious data:
+
+```json
+{"orderNumberEnding":"9472","fiatAmount":6000,"fiatCurrency":"QAR","usdtQuantity":1600,"markedPaidAt":"2026-12-20T12:30:00+03:00"}
+```
+
+Example response excerpt:
+
+```json
+{"status":"matched","order":{"id":"example1","fiatAmount":6000,"fiatCurrency":"QAR","usdtQuantity":1605},"differences":[]}
+```
+
+A synchronized exchange row alone is missing. Compare fiat to the recorded receipt, separately from net profit in QAR. Allow 0 through +8 USDT above the supplied quantity. No automatic resolution of ambiguous numbers. Alert on missing, voided, mismatch or blocked. Never release funds.
+
+Every write requires a unique Idempotency-Key header, reason and requestedBy. A first request returns 202 pending owner review. Only the owner can apply the exact stored preview in Raseed. Retry with the identical key and body to retrieve the resulting state. Never report a pending action as completed.
