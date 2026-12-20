@@ -6,6 +6,7 @@ create table raseed_agent.config (
  singleton boolean primary key default true check(singleton),
  owner_id uuid not null references auth.users(id) on delete cascade,
  gateway_hash text not null check(gateway_hash ~ '^[0-9a-f]{64}$'),
+ journal_gap boolean not null default false,
  allow_writes boolean not null default false
 );
 create table raseed_agent.tokens (
@@ -56,6 +57,10 @@ begin
      and coalesce(x->'repayments','[]') is distinct from coalesce(y->'repayments','[]');
  end if;
  return new;
+exception when others then
+ -- A malformed legacy record must not stop the tracker from saving.
+ update config set journal_gap=true where owner_id=new.user_id;
+ return new;
 end $$;
 create trigger raseed_order_events after insert or update of state on public.tracker_snapshots
  for each row execute function raseed_agent.journal();
@@ -76,7 +81,7 @@ declare
  s public.tracker_snapshots; mid text; result jsonb; watermark timestamptz;
 begin
  select * into cfg from config;
- if not found or encode(sha256(convert_to(coalesce(current_setting('request.headers',true)::jsonb->>'x-raseed-gateway',''),'UTF8')),'hex')
+ if not found or length(coalesce(current_setting('request.headers',true)::jsonb->>'x-raseed-gateway',''))<32 or encode(sha256(convert_to(coalesce(current_setting('request.headers',true)::jsonb->>'x-raseed-gateway',''),'UTF8')),'hex')
    is distinct from cfg.gateway_hash then raise exception 'disabled'; end if;
  u:=cfg.owner_id;
  select * into t from tokens where owner_id=u and digest=p->>'digest' and revoked_at is null and expires_at>clock_timestamp() for share;
@@ -109,14 +114,15 @@ begin
        then 'expired' else act.status end,'id',act.id,'preview',act.preview);
    end if;
    if op='stage' then
-     insert into actions(owner_id,token_id,request_key,fingerprint,preview,patch,version)
-     values(u,t.id,a.request_key,p->>'fingerprint',p->'preview',p->'patch',p->>'version') returning * into act;
-     return jsonb_build_object('action','pending','id',act.id,'preview',act.preview);
+     insert into actions(owner_id,token_id,request_key,fingerprint,preview,patch,version,status)
+     values(u,t.id,a.request_key,p->>'fingerprint',p->'preview',p->'patch',p->>'version',case when p->'patch'->>'kind'='already_registered' then 'already_registered' else 'pending' end) returning * into act;
+     return jsonb_build_object('action',act.status,'id',act.id,'preview',act.preview);
    end if;
  end if;
  select * into s from public.tracker_snapshots where user_id=u for share;
  if not found or s.is_cleared then return '{"status":409}'; end if;
  if op='changes' then
+   if cfg.journal_gap then return '{"status":409}'; end if;
    watermark:=coalesce((p->>'until')::timestamptz,clock_timestamp());
    return jsonb_build_object('watermark',watermark,'items',coalesce((select jsonb_agg(row_to_json(e)) from
      (select id::text as id,at,kind,trade_id as "orderId",reference from events
@@ -178,12 +184,16 @@ begin
        then raise exception 'refresh required'; end if;
      updated:=s.state;
      item:=act.patch->'item';
+     if exists(select from public.customer_merchant_connections c
+       join public.merchant_profiles m on m.merchant_id=c.merchant_id
+       where m.user_id=u and c.merchant_customer_id=act.preview->'order'->>'buyerId' and c.status<>'blocked')
+       then raise exception 'connected buyer requires app'; end if;
      if act.patch->>'kind'='register' then
        eid:=(act.patch->>'exchangeId')::uuid;
        ref:=item->>'exchangeOrderNumber';
        perform from public.exchange_p2p_orders where user_id=u and exchange='binance' and id=eid and order_number=ref
         and side='sell' and asset='USDT' and fiat='QAR' and dismissed_at is null
-        and status=act.patch->>'exchangeStatus' and amount=(item->>'amountUSDT')::numeric
+        and counterparty is not distinct from (item->>'exchangeCounterparty') and status=act.patch->>'exchangeStatus' and amount=(item->>'amountUSDT')::numeric
         and total=(act.patch->>'total')::numeric and order_time=(act.patch->>'time')::timestamptz for update;
        if not found or exists(select from jsonb_array_elements(updated->'trades') tr
           where tr->>'exchangeOrderNumber'=ref and tr->>'voided' is distinct from 'true'

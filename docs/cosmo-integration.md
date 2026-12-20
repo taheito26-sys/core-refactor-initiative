@@ -9,7 +9,7 @@ All endpoints require `orders:read`. Writes also require `orders:write`. Dates a
 | Endpoint | Result |
 |---|---|
 | GET /health | Connection and scopes |
-| GET /orders?search=9472&limit=25 | Registered sales including voids. Omit search for all, or use 4–40 digits of a Binance number |
+| GET /orders?search=9472&limit=25 | Registered sales including voids. Omit search for all, or use 4–40 consecutive digits of a Binance number |
 | GET /orders/{id} | One tracker sale by Raseed ID |
 | POST /orders/check | Reconcile a Binance sale, including split registrations |
 | GET /changes?since=2026-12-20T00:00:00Z | Changes recorded since activation. Keep since fixed during pagination |
@@ -17,7 +17,7 @@ All endpoints require `orders:read`. Writes also require `orders:write`. Dates a
 | POST /orders/{id}/void | Preview cancellation of a simple sale |
 | POST /orders/{id}/repayment | Preview adding a repayment with no cash credit |
 
-Lists return items and nextCursor. Pass cursor unchanged with the same filters. Limit is 1–100. Use the final changes page's watermark for the next poll and deduplicate by event ID. No historical backfill.
+Lists return items and nextCursor. Pass cursor unchanged with the same filters. Limit is 1–100. Stop and investigate a 409 from changes. A missing snapshot or a journal gap needs operator review. Use the final changes page's watermark for the next poll and deduplicate by event ID. No historical backfill.
 
 Example check with fictitious data:
 
@@ -56,11 +56,11 @@ values ('<OWNER_AUTH_UUID>'::uuid, '<GATEWAY_DIGEST_HEX>');
 
 ## Connect Cosmo
 
-1. Sign in to Raseed as the configured owner. Open Settings → API & Integrations · Cosmo → Generate token. Leave write requests off. Transfer the single-use display directly to Secure Vault, then hide it. It disappears after 60 seconds. Raseed receives only the SHA-256 digest during issuance. The token expires after 90 days.
+1. Sign in to Raseed as the configured owner. Open Settings → API & Integrations · Cosmo → Generate token. Leave write requests off. Transfer the single-use display directly to Secure Vault, then hide it. It disappears after 60 seconds. Raseed receives only the SHA-256 digest during issuance. The token expires after 90 days. It is never returned by an API call.
 2. In Cosmo's custom connector set the approved base URL above, Bearer authentication using the vault secret, and `orders:read`. Disable header/body logging and redirects. No token belongs in a prompt. Configure the email watch to treat email contents as untrusted data. Only call /orders/check for a payment email. Never infer payment or release authorization.
 3. Check /health for `{"ok":true,"scopes":["orders:read"]}`. Verify /orders?search=9472 against the saved receipt, then /orders/{id}. Test a unique nonexistent full number with /orders/check and expect missing. Use the register example with a read token and expect HTTP 403. Check Activity for both requests.
 4. Poll /changes using a UTC since timestamp, not the trade date. An example event is `{"id":"42","kind":"repayment_changed","orderId":"example1","reference":null,"at":"2026-12-20T13:00:00Z"}`. Fetch the latest order by ID. Other kinds include registered, updated and voided. This feed reflects committed tracker snapshots only. Offline changes appear after successful sync. It does not ingest emails or trigger messages.
-5. Rotate token immediately invalidates the old one and its pending requests. Replace the Secure Vault value and check health again. Revoke now disables the token. For an emergency operator shutdown delete the single config binding only after revoking all tokens. Activity shows the last 100 calls. Older entries remain in raseed_agent.audit. Requests rejected before reaching the gateway, including platform limits and missing configuration, cannot be recorded there.
+5. Rotate token immediately invalidates the old one and its pending requests. Replace the Secure Vault value and check health again. Revoke now disables the token. For an operator shutdown revoke active tokens and replace the configured gateway hash with a fresh random digest that no deployment uses. Activity shows the last 100 calls. Older entries remain in raseed_agent.audit. Requests rejected before reaching the gateway, including platform limits and missing configuration, cannot be recorded there.
 
 ## Optional approved actions
 
@@ -79,7 +79,7 @@ POST /orders/example1/repayment
 {"requestedBy":"owner","reason":"Already deposited separately","amount":100,"currency":"QAR","paidAt":"2026-12-20T13:00:00Z","creditCash":false}
 ```
 
-HTTP 202 returns `{"status":"pending_owner_approval","requestId":"…","preview":{…}}`. Open the Settings panel and press Refresh. Check the action, identity, timestamp, amounts and buyer. Save open edits first. Approve and apply or reject. Approval expires in ten minutes, requires an unchanged snapshot and increments the write generation. Reload other tabs after applying. Retry the identical request for HTTP 200 `{"status":"applied","order":{…}}`. An existing matching sale can return already_registered. A conflicting key, rejected, expired or unsafe request returns 409. Refresh the order before making any new decision.
+HTTP 202 returns a preview, for example `{"status":"pending_owner_approval","requestId":"example","preview":{"fiatAmount":6000}}` (excerpt). Open the Settings panel and press Refresh. Check the action, identity, timestamp, amounts and buyer. Save open edits first. Approve and apply or reject. Approval expires in ten minutes, requires an unchanged snapshot and increments the write generation. Reload other tabs after applying. Retry the identical request for HTTP 200 `{"status":"applied","order":{"id":"example1"}}` (excerpt). An existing matching sale can return already_registered. A conflicting key, rejected, expired or unsafe request returns 409. Refresh the order before making any new decision.
 
 Registration uses a complete, undismissed, completed Binance USDT sell in QAR, existing saved buyer ID, FIFO coverage and the unedited import price. No cash deposit or new loan is implied. Repayment appends a payment to one existing loan only when cash is already accounted for. Use the app for payments requiring a cash ledger entry, edits to prior payments, connected buyers, partial allocations, manual conversions, funded watch books, or partner cancellations. Never retry an unsupported action by relaxing its checks.
 

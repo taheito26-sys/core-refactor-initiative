@@ -91,6 +91,13 @@ export function book(data: Data) {
       );
       linked.set(id, e);
     }
+  const buyerById = new Map(customers.map((c) => [c.id, c]));
+  const dealsById = new Map((data.deals ?? []).map((d) => [d.id, d]));
+  const partners = new Map<string, NonNullable<Data["deals"]>>();
+  for (const d of data.deals ?? []) {
+    const tradeId = parseDealMeta(d.notes).local_trade;
+    if (tradeId) partners.set(tradeId, [...(partners.get(tradeId) ?? []), d]);
+  }
   const rows = trades
     .filter((t) => !t.transferFeeOf)
     .map((t) => {
@@ -105,13 +112,11 @@ export function book(data: Data) {
         reg?.exchange === "okx"
           ? null
           : (reg?.reference ?? link?.order_number ?? null);
-      const buyer = customers.find((c) => c.id === t.customerId);
+      const buyer = buyerById.get(t.customerId);
       const credits = loans.filter((l) => l.tradeId === t.id);
-      const deals = (data.deals ?? []).filter(
-        (d) =>
-          d.id === t.linkedDealId ||
-          parseDealMeta(d.notes).local_trade === t.id,
-      );
+      const deals = [...(partners.get(t.id) ?? [])];
+      const direct = t.linkedDealId && dealsById.get(t.linkedDealId);
+      if (direct && !deals.includes(direct)) deals.push(direct);
       const cancelled =
         inactive(t) ||
         deals.some((d) =>
@@ -180,7 +185,8 @@ export function book(data: Data) {
         feeQar: t.feeQAR,
         status: cancelled
           ? "voided"
-          : t.approvalStatus === "pending_approval"
+          : t.approvalStatus === "pending_approval" ||
+              t.approvalStatus === "cancellation_pending"
             ? "pending"
             : credits.length
               ? credits.some((l) => getLoanRemaining(l) > 0)
@@ -247,6 +253,8 @@ export function check(data: Data, input: Check) {
     "time_conflict",
   );
   const differences: string[] = [];
+  // Never offset an incorrect receipt with a matching exchange sync.
+
   if (
     live.some((r) => r.fiatCurrency !== input.fiatCurrency) ||
     (source && source.fiat !== input.fiatCurrency)
@@ -260,7 +268,8 @@ export function check(data: Data, input: Check) {
     differences.push("fiatAmount");
   const qty = live.reduce((n, r) => n + r.usdtQuantity, 0);
   const delta = Math.round((qty - input.usdtQuantity) * 1e8);
-  if (delta < 0 || delta > 8e8) differences.push("usdtQuantity");
+  if (!Number.isFinite(delta) || delta < 0 || delta > 8e8)
+    differences.push("usdtQuantity");
   return {
     status: differences.length ? "mismatch" : "matched",
     order: live[0],
@@ -395,6 +404,7 @@ export function prepare(data: Data, action: Action) {
       !row.shared &&
       !row.cancelled &&
       !t.connectedCustomerId &&
+      !customers.find((c) => c.id === t.customerId)?.portalUserId &&
       !t.approvalStatus &&
       !t.usdtTransferKind &&
       !t.consignment &&

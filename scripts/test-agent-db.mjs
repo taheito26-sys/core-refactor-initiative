@@ -13,6 +13,7 @@ const uid = randomUUID(),
 await db.exec(`create role anon; create role authenticated; create schema auth;create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql as $$select current_setting('request.sub')::uuid$$;
 create table profiles(user_id uuid,status text);
+create table customer_merchant_connections(merchant_id text,merchant_customer_id text,status text);
 create table merchant_profiles(user_id uuid,merchant_id text,status text);
 create table tracker_snapshots(user_id uuid primary key,state jsonb,updated_at timestamptz default now());
 create table exchange_p2p_orders(id uuid primary key,user_id uuid,exchange text,order_number text,side text,asset text,fiat text, amount numeric,price numeric,total numeric,status text,counterparty text,order_time timestamptz,linked_entity_id text,linked_entity_type text,linked_at timestamptz,dismissed_at timestamptz);
@@ -214,6 +215,14 @@ assert.equal(
   1,
 );
 const tradeId = sale.order.id;
+const noOp = () => post("orders/register", payload, "second-register");
+assert.equal((await noOp()).status, "already_registered");
+const stale = await post(
+  "orders/" + tradeId + "/void",
+  reason,
+  "stale-preview",
+);
+
 const loan = {
   tradeId,
   id: "loan",
@@ -239,6 +248,7 @@ const repay = () =>
     },
     "payment-sample",
   );
+await assert.rejects(owner({ op: "apply", id: stale.requestId }));
 const payment = await repay();
 await owner({ op: "apply", id: payment.requestId });
 assert.equal((await repay()).order.loans[0].due, 400);
@@ -250,6 +260,18 @@ await db.query(
 );
 await owner({ op: "apply", id: (await cancel()).requestId });
 assert.equal((await cancel()).order.status, "voided");
+assert.equal((await noOp()).status, "already_registered");
+assert.equal(
+  (
+    await post(
+      "orders/register",
+      { ...payload, reason: "different" },
+      "second-register",
+    )
+  ).status,
+  409,
+);
+
 assert.equal((await post("orders/check", sample)).status, "voided");
 const since = "2000-01-01T00:00:00Z";
 let next = "",

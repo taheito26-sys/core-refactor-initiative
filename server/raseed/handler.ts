@@ -49,7 +49,10 @@ const page = z
   .strict();
 const list = page.extend({ search: ending.optional() });
 const changes = page.extend({ since: date });
-const key = z.string().regex(/^[a-zA-Z0-9_.:-]{8,100}$/);
+const key = z
+  .string()
+  .regex(/^[a-zA-Z0-9_.:-]{8,100}$/)
+  .refine((k) => !k.includes("rsd_"));
 const routes = [
   ["GET", "health", /^health$/],
   ["GET", "orders", /^orders$/],
@@ -105,12 +108,46 @@ export async function dispatch(req: Input, rpc: Rpc) {
   const digest = token ? hash(token) : null;
   const validKey = key.safeParse(req.key);
   const search = ending.safeParse(req.query.search);
-  let reference = search.success ? search.data : undefined;
+  let reference = search.success
+    ? search.data
+    : target && !target.includes("rsd_")
+      ? target
+      : undefined;
+  // Limit and sanitize before extracting the numeric audit hint. Authentication
+  // still precedes validation and any access to the owner's orders.
+  let raw: unknown, bodyError: unknown;
+  if (req.method === "POST" && req.json && req.size <= 8192 && route) {
+    try {
+      raw = await req.read();
+      if (raw && typeof raw === "object") {
+        const candidate =
+          name === "check" && "orderNumberEnding" in raw
+            ? raw.orderNumberEnding
+            : name === "register" && "orderNumber" in raw
+              ? raw.orderNumber
+              : undefined;
+        const hint = ending.safeParse(candidate);
+        if (hint.success) reference = hint.data;
+      }
+    } catch (e) {
+      bodyError = e;
+    }
+  }
   try {
     const gate = await rpc({
       op: "begin",
       digest,
-      endpoint: req.method + " " + name,
+      endpoint: route
+        ? route[0] +
+          " " +
+          (name === "detail"
+            ? "orders/:id"
+            : name === "check" || name === "register"
+              ? "orders/" + name
+              : write
+                ? "orders/:id/" + name
+                : name)
+        : "unknown",
       scope: write ? "orders:write" : "orders:read",
       bucket: hash(req.ip ?? "unknown").slice(0, 4),
       key: validKey.success ? validKey.data : null,
@@ -125,6 +162,7 @@ export async function dispatch(req: Input, rpc: Rpc) {
     }
     async function run() {
       if (!route) throw new Failure(404, "not_found");
+      if (bodyError) throw bodyError;
       if (req.size > 8192) throw new Failure(413, "too_large");
       if (req.method === "GET" && req.size)
         throw new Failure(400, "unexpected_body");
@@ -178,9 +216,7 @@ export async function dispatch(req: Input, rpc: Rpc) {
       if (req.method === "POST" && !req.json)
         throw new Failure(415, "json_required");
       if (name === "check") {
-        const input = checkBody.parse(await req.read()) as Parameters<
-          typeof check
-        >[1];
+        const input = checkBody.parse(raw) as Parameters<typeof check>[1];
         reference = input.orderNumberEnding;
         const out = check(await invoke("read", { suffix: reference }), input);
         reference = out.order?.orderNumber ?? reference;
@@ -189,13 +225,15 @@ export async function dispatch(req: Input, rpc: Rpc) {
       if (write) {
         if (!validKey.success)
           throw new Failure(400, "idempotency_key_required");
-        const raw = await req.read();
+
         const input =
           name === "register"
             ? register.parse(raw)
             : name === "repayment"
               ? payment.parse(raw)
               : cause.parse(raw);
+        if (input.reason.includes("rsd_") || input.requestedBy.includes("rsd_"))
+          throw new Failure(400, "invalid_request");
         const action =
           name === "register"
             ? { kind: "register" as const, ...register.parse(input) }
@@ -210,10 +248,10 @@ export async function dispatch(req: Input, rpc: Rpc) {
         const fingerprint = hash(JSON.stringify({ action, input }));
         const respond = (v: any) => {
           reference = v.preview.order.orderNumber ?? reference;
-          if (v.action === "applied")
+          if (v.action === "applied" || v.action === "already_registered")
             return {
               status: 200,
-              body: { status: "applied", order: v.preview.order },
+              body: { status: v.action, order: v.preview.order },
             };
           if (v.action !== "pending") throw new Failure(409, v.action);
           return {
@@ -228,12 +266,10 @@ export async function dispatch(req: Input, rpc: Rpc) {
         const data = await invoke("read", { fingerprint });
         if (data.action) return respond(data);
         const prepared = prepare(data, action as Parameters<typeof prepare>[1]);
-        if (prepared.existing)
-          return {
-            status: 200,
-            body: { status: "already_registered", order: prepared.existing },
-          };
-        const { order, patch } = prepared;
+        const order = prepared.existing ?? prepared.order;
+        const patch = prepared.existing
+          ? { kind: "already_registered" }
+          : prepared.patch;
         reference = order.orderNumber ?? reference;
         const preview = {
           action: name,
