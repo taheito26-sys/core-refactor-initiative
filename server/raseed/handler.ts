@@ -350,8 +350,8 @@ export async function dispatch(req: Input, rpc: Rpc) {
 
 async function rpc(p: Record<string, unknown>) {
   const secret = process.env.RASEED_AGENT_GATEWAY;
-  const url = process.env.VITE_SUPABASE_URL;
-  const apikey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  const apikey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!secret || secret.length < 32 || !url?.startsWith("https://") || !apikey)
     throw new Error("disabled");
   const r = await fetch(new URL("/rest/v1/rpc/raseed_agent_call", url), {

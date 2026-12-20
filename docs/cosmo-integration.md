@@ -38,7 +38,7 @@ Every write requires a unique Idempotency-Key header, reason and requestedBy. A 
 ## Provision once per environment
 
 1. Use an isolated staging copy of the existing Raseed schema with synthetic records. Apply `supabase/migrations/20261221100000_cosmo_orders.sql` through the normal reviewed Supabase migration process. It creates a private schema, a journal trigger and two functions. It never backfills or rewrites orders. Use the production project only after release approval.
-2. Keep the existing Vercel environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` pointed at the appropriate project. Create a **sensitive, server-only** variable named `RASEED_AGENT_GATEWAY` using 32 random bytes encoded as 64 lower-case hex characters. Generate it in a password manager. Never use a VITE_ prefix for this secret. Do not share it with Cosmo. No service-role key is needed.
+2. Keep the existing Vercel environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` pointed at the appropriate project. The server also accepts the Vercel integration names `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as fallbacks. Create a **sensitive, server-only** variable named `RASEED_AGENT_GATEWAY` using 32 random bytes encoded as 64 lower-case hex characters. Generate it in a password manager. Never use a VITE_ prefix for this secret. Do not share it with Cosmo. No service-role key is needed.
 3. Compute the SHA-256 hex digest of the gateway secret text locally. This command reads hidden input and prints only the digest. Do not use the agent token here.
 
 ```sh
