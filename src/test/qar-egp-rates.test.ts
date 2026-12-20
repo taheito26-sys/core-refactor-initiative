@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CACHE_KEY, CACHE_TTL_MS, loadRates, midMarketProvider, readCache, type RateProvider } from '@/lib/fx/qarEgpRates';
+
+const memory = () => {
+  const data = new Map<string, string>();
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+};
+const ok: RateProvider = { name: 'test', fetch: async () => [{ id: 'mid_market', rate: 14.87, updatedAt: '2026-12-20T00:00:00Z', provider: 'test' }] };
+const down: RateProvider = { name: 'down', fetch: async () => { throw new Error('offline'); } };
+
+describe('QAR to EGP rate loading', () => {
+  it('fetches, caches and serves the cache while fresh', async () => {
+    const store = memory();
+    const spy = vi.fn(ok.fetch);
+    const first = await loadRates({ providers: [{ name: 'test', fetch: spy }], store, now: 1_000 });
+    expect(first.quotes.mid_market?.rate).toBe(14.87);
+    expect(first.error).toBeUndefined();
+    await loadRates({ providers: [{ name: 'test', fetch: spy }], store, now: 1_000 + CACHE_TTL_MS - 1 });
+    expect(spy).toHaveBeenCalledTimes(1);
+    await loadRates({ providers: [{ name: 'test', fetch: spy }], store, now: 1_000 + CACHE_TTL_MS + 1 });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+  it('refreshes on demand even when fresh', async () => {
+    const store = memory();
+    const spy = vi.fn(ok.fetch);
+    await loadRates({ providers: [{ name: 'test', fetch: spy }], store, now: 1 });
+    await loadRates({ providers: [{ name: 'test', fetch: spy }], store, now: 2, force: true });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+  it('keeps the last cached quotes and reports the error when a refresh fails', async () => {
+    const store = memory();
+    await loadRates({ providers: [ok], store, now: 1 });
+    const later = await loadRates({ providers: [down], store, now: 1 + CACHE_TTL_MS + 5 });
+    expect(later.quotes.mid_market?.rate).toBe(14.87);
+    expect(later.fetchedAt).toBe(1);
+    expect(later.error).toContain('offline');
+  });
+  it('returns an empty snapshot with the error when nothing is cached', async () => {
+    const result = await loadRates({ providers: [down], store: memory(), now: 5 });
+    expect(result.quotes).toEqual({});
+    expect(result.error).toContain('offline');
+  });
+  it('ignores a corrupt cache', () => {
+    const store = memory();
+    store.setItem(CACHE_KEY, '{not json');
+    expect(readCache(store)).toBeNull();
+    store.setItem(CACHE_KEY, JSON.stringify({ fetchedAt: 1, quotes: { mid_market: { rate: -3, updatedAt: 'x' } } }));
+    expect(readCache(store)?.quotes.mid_market).toBeUndefined();
+  });
+});
+
+describe('mid-market provider', () => {
+  const answer = (body: unknown, status = 200) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: status === 200, status, json: async () => body })));
+  it('reads EGP per QAR and the publisher time', async () => {
+    answer({ result: 'success', time_last_update_unix: 1797724951, rates: { EGP: 14.875285 } });
+    const [q] = await midMarketProvider.fetch();
+    expect(q).toMatchObject({ id: 'mid_market', rate: 14.875285, provider: 'open.er-api.com' });
+    expect(q.updatedAt.startsWith('2026-12-20')).toBe(true);
+  });
+  it('rejects an implausible or failed answer', async () => {
+    answer({ result: 'success', rates: { EGP: 0.07 } });
+    await expect(midMarketProvider.fetch()).rejects.toThrow();
+    answer({}, 500);
+    await expect(midMarketProvider.fetch()).rejects.toThrow('500');
+  });
+});
