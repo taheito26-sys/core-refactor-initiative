@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BellRing, ChevronDown, Music, Play, Square } from 'lucide-react';
+import { AlertTriangle, BellRing, ChevronDown, History, Music, Play, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -14,7 +14,8 @@ import {
 } from '@/lib/native-p2p-alert';
 import { isAndroid } from '@/platform/runtime';
 import { useExchangeCredentials } from '../hooks/useExchangeCredentials';
-import { useP2POrderWatch, useSetP2POrderWatch } from '../hooks/useP2POrderAlerts';
+import { useP2POrderHistory, useP2POrderWatch, useSetP2POrderWatch } from '../hooks/useP2POrderAlerts';
+import { P2POrderHistoryList } from './P2POrderHistory';
 import { p2pWatchHealth } from '../p2p-order-alerts';
 import { clearAlarmSound, loadAlarmSound, MAX_ALARM_SOUND_BYTES, saveAlarmSound } from '../p2p-alarm-sound';
 import { unlockP2PAlarmAudio, useAlarm } from '../p2p-alarm-sound';
@@ -29,7 +30,9 @@ export function P2POrderAlertsToggle() {
   const [soundName, setSoundName] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [nativePermissions, setNativePermissions] = useState<P2PAlertPermissions | null>(null);
+  const { data: history } = useP2POrderHistory();
   const [open, setOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   useAlarm(testing);
 
@@ -85,7 +88,8 @@ export function P2POrderAlertsToggle() {
   }, [watch?.enabled]);
 
   const hasBinance = (creds ?? []).some((c) => c.exchange === 'binance');
-  if (!hasBinance && !watch?.enabled) return null;
+  const historyCount = history?.length ?? 0;
+  if (!hasBinance && !watch?.enabled && historyCount === 0) return null;
 
   const blocked = Boolean(watch?.enabled && isAndroid() && nativePermissions
     && (!nativePermissions.overlay || !nativePermissions.fullScreenIntent));
@@ -124,6 +128,18 @@ export function P2POrderAlertsToggle() {
           {status}
         </span>
       </div>
+      {historyCount > 0 && (
+        <button
+          type="button"
+          className="flex shrink-0 items-center gap-1 rounded p-1 text-xs text-muted-foreground hover:bg-muted"
+          aria-expanded={historyOpen}
+          aria-label={t('p2pHistoryTitle')}
+          onClick={() => setHistoryOpen((v) => !v)}
+        >
+          <History className="h-4 w-4" />
+          <span>{historyCount}</span>
+        </button>
+      )}
       {watch?.enabled && (
         <button
           type="button"
@@ -219,6 +235,7 @@ export function P2POrderAlertsToggle() {
         </Button>
       </div>
     )}
+    {historyOpen && history && <P2POrderHistoryList rows={history} />}
     </div>
   );
 }

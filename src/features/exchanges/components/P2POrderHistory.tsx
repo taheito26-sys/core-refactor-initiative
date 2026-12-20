@@ -24,7 +24,15 @@ export function P2POrderHistory() {
         <span className="flex-1 text-start">{t('p2pHistoryTitle')} ({rows.length})</span>
         <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
-      {expanded && (
+      {expanded && <P2POrderHistoryList rows={rows} />}
+    </div>
+  );
+}
+
+/** The scrollable list of seen Binance P2P orders. */
+export function P2POrderHistoryList({ rows }: { rows: NonNullable<ReturnType<typeof useP2POrderHistory>['data']> }) {
+  const t = useT();
+  return (
         <div className="mt-2 flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
           {rows.map((r) => {
             const state = r.resolved_at ? t('p2pHistoryClosed') : r.acknowledged_at ? t('p2pHistoryAcknowledged') : t('p2pHistoryOpen');
@@ -55,7 +63,5 @@ export function P2POrderHistory() {
             );
           })}
         </div>
-      )}
-    </div>
   );
 }
