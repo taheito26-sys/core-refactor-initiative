@@ -35,7 +35,7 @@ const Row = ({ k, v, tone }: { k: string; v: string; tone?: 'good' | 'bad' }) =>
  */
 export function TaheitoDashboard(props: Props) {
   const t = useT();
-  const { lang, points, allPoints, win, rangeText, now, tiles, moreTiles, parts, money, fees, cash, onGo, isAdminView, children, visible = () => true } = props;
+  const { lang, points, allPoints, win, rangeText, now, tiles, moreTiles, parts, money, fees, cash, onGo, isAdminView, children } = props;
   const [metric, setMetric] = useState<'profit' | 'volume'>('profit');
   const [netHidden] = useHiddenNetProfit();
   const hideNet = (v: string) => (netHidden ? MASK : v);
@@ -77,32 +77,31 @@ export function TaheitoDashboard(props: Props) {
       value: netHidden ? MASK : parts(net).n, unit: netHidden ? undefined : parts(net).u, tone: netHidden ? undefined : net < 0 ? 'bad' : 'good',
       action: <NetProfitToggle className="th-eye" />,
     },
+    ...tiles.map((x, i) => toTile(x, i)),
   ];
-  const shown = [...headline.filter(x => visible(x.key === 'month-volume' ? 'total' : 'net')), ...tiles.map(toTile)];
   const cashOpen = go('/trading/cash');
 
   return (
     <ThRoot lang={lang} className="th-dash">
       <MerchantHero
         lang={lang} icon={<LayoutDashboard className="co-ttl-ic" strokeWidth={1.7} />} title={t('dashboard')} subtitle={t('thDashSub')}
-        trendDown={visible('net') && !netHidden && net < 0} trendTitle={!visible('net') ? '' : netHidden ? MASK : `${parts(net).n} ${parts(net).u}`}
-        trendText={!visible('net') ? '' : netHidden || netPct == null ? t('dhMyNetProfit') : `${netPct >= 0 ? '+' : ''}${netPct.toFixed(1)}% · ${t('dhMyNetProfit')}`}
+        trendDown={!netHidden && net < 0} trendTitle={netHidden ? MASK : `${parts(net).n} ${parts(net).u}`}
+        trendText={netHidden || netPct == null ? t('dhMyNetProfit') : `${netPct >= 0 ? '+' : ''}${netPct.toFixed(1)}% · ${t('dhMyNetProfit')}`}
       />
-      <div className="dh th-dh">{children}</div>
-      {(shown.length > 0 || moreTiles.length > 0) && <ThMain label={t('dashboard')}>
-        {shown.length > 0 && <ThTiles tiles={shown} />}
-        {moreTiles.length > 0 && <ThTiles tiles={moreTiles.map((x, i) => toTile(x, i + 2))} />}
-      </ThMain>}
+      <ThMain label={t('dashboard')}>
+        <ThTiles tiles={headline} />
+        <ThTiles tiles={moreTiles.map((x, i) => toTile(x, i + 2))} />
+      </ThMain>
 
       <div className="th-dg">
-        {visible('trend') && <div className="dh th-dh th-g-trend">
+        <div className="dh th-dh th-g-trend">
           <ProfitTrendCard
             points={allPoints} now={now} lang={lang} money={money} profitHidden={netHidden}
             labels={{ title: t('dhProfitTrend'), profit: t('dhProfit'), volume: t('dhVolume'), monthly: t('dhMonthly'), weekly: t('dhWeekly'), daily: t('dhDaily') }}
           />
-        </div>}
+        </div>
 
-        {visible('cash') && <Card icon={Wallet} title={t('dhCash')} className="th-g-cash" action={cashOpen && <button type="button" className="th-dc-link" onClick={cashOpen}>{t('dhOpenCash')}<ArrowRight aria-hidden="true" /></button>}>
+        <Card icon={Wallet} title={t('dhCash')} className="th-g-cash" action={cashOpen && <button type="button" className="th-dc-link" onClick={cashOpen}>{t('dhOpenCash')}<ArrowRight aria-hidden="true" /></button>}>
           <div className="th-dc-big"><b>{cash.total}</b><small>{cash.unit}</small></div>
           <div className="th-dc-sub">{cash.counted} {t('kpiOf')} {cash.active} {cash.counted === 1 ? t('kpiAccountUnit') : t('kpiAccountsUnit')}</div>
           <ul className="th-dc-accts">
@@ -114,9 +113,9 @@ export function TaheitoDashboard(props: Props) {
               </li>
             ))}
           </ul>
-        </Card>}
+        </Card>
 
-        {visible('clients') && <Card icon={Crown} title={`${t('top5Clients')} · ${monthName(monthly.window.from)}`} className="th-g-clients" action={
+        <Card icon={Crown} title={`${t('top5Clients')} · ${monthName(monthly.window.from)}`} className="th-g-clients" action={
           <span className="th-dc-seg">
             {metric === 'profit' && <NetProfitToggle className="inline" />}
             <button type="button" className={metric === 'profit' ? 'on' : ''} onClick={() => setMetric('profit')}>{t('dhNetProfitTab')}</button>
@@ -140,18 +139,18 @@ export function TaheitoDashboard(props: Props) {
               ))}
             </ol>
           )}
-        </Card>}
+        </Card>
 
-        {visible('period') && <Card icon={ListChecks} title={t('dhPeriodStats')} className="th-g-period" action={<><NetProfitToggle className="inline" /><small className="th-dc-range">{rangeText}</small></>}>
+        <Card icon={ListChecks} title={t('dhPeriodStats')} className="th-g-period" action={<><NetProfitToggle className="inline" /><small className="th-dc-range">{rangeText}</small></>}>
           <Row k={t('dhVolume')} v={money(cur.vol)} />
           <Row k={t('dhCost')} v={hideNet(money(cur.vol - cur.net - fees))} />
           {fees > 0 && <Row k={t('dhFees')} v={money(fees)} />}
           <Row k={t('dhNetProfitTab')} v={hideNet(money(cur.net))} tone={netHidden ? undefined : cur.net >= 0 ? 'good' : 'bad'} />
           <Row k={t('dhAvgMargin')} v={hideNet(`${margin.toFixed(2)}%`)} />
           <Row k={t('dhTrades')} v={String(cur.orders)} />
-        </Card>}
+        </Card>
 
-        {visible('months') && <Card icon={CalendarDays} title={t('dhThisVsLast')} className="th-g-months" action={<NetProfitToggle className="inline" />}>
+        <Card icon={CalendarDays} title={t('dhThisVsLast')} className="th-g-months" action={<NetProfitToggle className="inline" />}>
           <div className="th-dc-months">
             {months.map(m => (
               <div key={m.label}>
@@ -162,8 +161,9 @@ export function TaheitoDashboard(props: Props) {
               </div>
             ))}
           </div>
-        </Card>}
+        </Card>
 
+        <div className="dh th-dh th-g-kpis">{children}</div>
       </div>
       <div className="dh th-dh"><DashboardFilterSheet /><DashboardSearchSheet points={scopePoints(allPoints, 'all')} /></div>
     </ThRoot>

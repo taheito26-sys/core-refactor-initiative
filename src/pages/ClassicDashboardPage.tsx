@@ -1,5 +1,3 @@
-import { useKpiLayout } from '@/features/dashboard/useKpiLayout';
-import { trackerKpis } from '@/features/dashboard/tracker-kpis';
 import { useDashboardNow } from '@/features/dashboard/hooks/useDashboardNow';
 import { useMemo, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,6 +24,7 @@ import { buildDealRowModel } from '@/features/orders/utils/dealRowModel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { TopClientsKPI } from '@/components/dashboard/TopClientsKPI';
 import { CustomKpis, type KpiPeriod } from '@/features/dashboard/components/CustomKpis';
+import type { KpiOption } from '@/features/dashboard/kpi-catalog';
 import { BanqueMisrInstaPayKPI } from '@/components/dashboard/BanqueMisrInstaPayKPI';
 import {
   AreaChart, Area, XAxis, YAxis,
@@ -196,9 +195,24 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
     };
   }, [state.customerLoans, state.deletedLoanIds]);
 
-  const { current, save, saving, visible } = useKpiLayout(t.lang === 'ar');
-  const trackerKpiOptions = trackerKpis(t.lang === 'ar', fmtDashboardAmount, netHidden,
-    d7, dM, d30, stk, stCost, liveCashQAR, loansUnpaid);
+  const trackerKpiOptions = useMemo<KpiOption[]>(() => {
+    const g = t.lang === 'ar' ? 'التداول' : 'Trading';
+    const orders = (label: string, d: { count: number }, id: string): KpiOption => ({ id, group: g, label, value: String(d.count), sub: 'trades' });
+    return [
+      orders('Trades · 7 days', d7, 'tracker:trades7'),
+      orders('Trades · 30 days', d30, 'tracker:trades30'),
+      orders('Trades · this month', dM, 'tracker:tradesMonth'),
+      { id: 'tracker:profit7', group: g, label: 'Net profit · 7 days', value: netHidden ? MASK : fmtDashboardAmount(d7.net) },
+      { id: 'tracker:profit30', group: g, label: 'Net profit · 30 days', value: netHidden ? MASK : fmtDashboardAmount(d30.net) },
+      { id: 'tracker:profitMonth', group: g, label: 'Net profit · this month', value: netHidden ? MASK : fmtDashboardAmount(dM.net) },
+      { id: 'tracker:volume30', group: g, label: 'USDT sold · 30 days', value: fmtTotal(d30.qty), sub: 'USDT' },
+      { id: 'tracker:margin30', group: g, label: 'Avg margin · 30 days', value: netHidden ? MASK : `${fmtPrice(d30.avgMgn)}%` },
+      { id: 'tracker:stock', group: g, label: 'USDT in stock', value: fmtTotal(stk), sub: 'USDT' },
+      { id: 'tracker:stockCost', group: g, label: 'Stock cost', value: fmtDashboardAmount(stCost) },
+      { id: 'tracker:cash', group: g, label: 'Cash (QAR accounts)', value: fmtDashboardAmount(liveCashQAR) },
+      { id: 'tracker:loans', group: g, label: 'Customer loans owed', value: loansUnpaid.lead ? `${fmtTotal(loansUnpaid.totalRemaining)}` : '0', sub: `${loansUnpaid.debtorCount} debtors` },
+    ];
+  }, [d7, d30, dM, stk, stCost, liveCashQAR, loansUnpaid, fmtDashboardAmount, netHidden]);
 
   const cycleHours = useMemo(() => {
     const tradesSorted = [...allTrades].sort((a, b) => a.ts - b.ts);
@@ -635,25 +649,8 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
   return (
     <div className={`tracker-root${isMobile ? ' dashboard-mobile-root' : ''}`} dir={t.isRTL ? 'rtl' : 'ltr'} style={{ padding: isMobile ? '6px 0' : 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: '100%' }}>
       {topSlot}
-      <div className="dh">
-        <CustomKpis key={user?.id} layout={current} save={save} saving={saving}
-          overview={[
-            { key: 'total', label: t('dhTotalVolume') },
-            { key: 'net', label: t('dhMyNetProfit') },
-            { key: 'cash', label: t('dhCash') },
-            { key: 'clients', label: t('top5Clients') },
-            { key: 'period', label: t('dhPeriodStats') },
-            { key: 'profit', label: t('kpiNetProfitShort') },
-            { key: 'rate', label: t('dhQarEgp') },
-            { key: 'unpaid', label: t('loansUnpaid') },
-            { key: 'usdt', label: t('availableUsdt') },
-            { key: 'exchange', label: t('binanceBalanceLbl') },
-            { key: 'avg', label: t('kpiAvgCostShort') },
-          ]}
-          trackerOptions={trackerKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />
-      </div>
       <div className="kpi-band-grid">
-        {visible('total') && <div className="kpi-band">
+        <div className="kpi-band">
           <div className="kpi-band-title">{t('tradingVolume')}</div>
           <div className="kpi-band-cols">
             <div>
@@ -691,8 +688,8 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
               </div>
             </div>
           </div>
-        </div>}
-        {visible('net') && <div className="kpi-band">
+        </div>
+        <div className="kpi-band">
           <div className="kpi-band-title">{t('myNetProfit')}<NetProfitToggle className="inline" /></div>
           <div className="kpi-band-cols">
             {/* Current Month */}
@@ -736,17 +733,17 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
               </div>
             </div>
           </div>
-        </div>}
+        </div>
       </div>
 
       <div className="kpis kpis-dashboard">
-        {visible('profit') && <div className="kpi-card">
+        <div className="kpi-card">
           <div className="kpi-lbl" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>{t('kpiNetProfitShort')}<NetProfitToggle className="inline" /></div>
           <div className={`kpi-val ${netHidden ? '' : segmentedProfit.range.total >= 0 ? 'good' : 'bad'}`}>{netHidden ? MASK : fmtDashboardAmount(segmentedProfit.range.total)}</div>
           <div className="kpi-sub">{t('ownOrdersLabel')} {netHidden ? MASK : fmtDashboardAmount(segmentedProfit.range.ownNet)}</div>
-        </div>}
-        {visible('rate') && <BanqueMisrInstaPayKPI />}
-        {visible('unpaid') && <div className="kpi-card" style={{ cursor: !isAdminView ? 'pointer' : 'default' }} onClick={!isAdminView ? () => navigate('/trading/cash') : undefined}>
+        </div>
+        <BanqueMisrInstaPayKPI />
+        <div className="kpi-card" style={{ cursor: !isAdminView ? 'pointer' : 'default' }} onClick={!isAdminView ? () => navigate('/trading/cash') : undefined}>
           <div className="kpi-lbl">{t('loansUnpaid')}</div>
           <div className={`kpi-val ${loansUnpaid.totalRemaining > 0 ? 'bad' : 'good'}`}>
             {!loansUnpaid.lead
@@ -765,18 +762,18 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
               <span key={r.currency}> · {fmtTotal(r.remaining)} {localCur(r.currency, t.lang)}</span>
             ))}
           </div>
-        </div>}
-        {visible('usdt') && <div className="kpi-card">
+        </div>
+        <div className="kpi-card">
           <div className="kpi-lbl">{t('availableUsdt')}</div>
           <div className={`kpi-val ${isLow ? 'bad' : 'good'}`} style={isLow ? { animation: 'tracker-blink 1.5s infinite' } : undefined}>{fmtU(stk, 0)}</div>
           <div className="kpi-sub">{t('liquidUsdt')}</div>
-        </div>}
-        {visible('exchange') && <div className="kpi-card" style={{ cursor: !isAdminView ? 'pointer' : 'default' }} onClick={!isAdminView ? () => navigate('/trading/stock') : undefined}>
+        </div>
+        <div className="kpi-card" style={{ cursor: !isAdminView ? 'pointer' : 'default' }} onClick={!isAdminView ? () => navigate('/trading/stock') : undefined}>
           <div className="kpi-lbl">{t('binanceBalanceLbl')}</div>
           <div className="kpi-val">{fmtU(binanceUsdt, 0)}</div>
           <div className="kpi-sub">{t('binanceBalanceSub')}</div>
-        </div>}
-        {visible('avg') && <div className="kpi-card">
+        </div>
+        <div className="kpi-card">
           <div className="kpi-lbl">{t('kpiAvgCostShort')}</div>
           <div className="kpi-val" style={{ fontSize: 16, color: 'var(--t2)' }}>{averageStockPrice ? fmtDashboardPrice(averageStockPrice) : t('noStock')}</div>
           <div className="kpi-sub">
@@ -787,9 +784,9 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
                 : t('sellAboveAvPrice');
             })()}
           </div>
-        </div>}
+        </div>
 
-        {visible('cash') && (() => {
+        {(() => {
           const cashAccounts = state.cashAccounts || [];
           const cashLedger = state.cashLedger || [];
           const hasAccounts = cashAccounts.length > 0;
@@ -817,16 +814,16 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
 
       </div>
 
-
+      <CustomKpis trackerOptions={trackerKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />
 
       <div className="dash-bottom">
-        {visible('clients') && <TopClientsKPI
+        <TopClientsKPI
           top5ClientsByProfit={top5ClientsByProfit}
           top5ClientsByVolume={top5ClientsByVolume}
           allTrades={allTrades}
           tradeNet={tradeNet}
-        />}
-        {visible('period') && <div className="panel">
+        />
+        <div className="panel">
           <div className="panel-head"><h2>{t('periodStats')}<NetProfitToggle className="inline" /></h2><span className="pill">{rLabel}</span></div>
           <div className="panel-body">
             <div className="prev-row"><span className="muted">{t('volume')}</span><strong className="mono t1v">{fmtDashboardAmount(dR.rev)}</strong></div>
@@ -836,7 +833,7 @@ export default function ClassicDashboardPage({ adminUserId, adminMerchantId, adm
             <div className="prev-row"><span className="muted">{t('avgMargin')}</span><strong className="mono" style={{ color: 'var(--t3)' }}>{netHidden ? MASK : fmtPct(avgM)}</strong></div>
             <div className="prev-row"><span className="muted">{t('trades')}</span><strong className="mono">{dR.count}</strong></div>
           </div>
-        </div>}
+        </div>
       </div>
 
       {showCashBox && !isAdminView && (

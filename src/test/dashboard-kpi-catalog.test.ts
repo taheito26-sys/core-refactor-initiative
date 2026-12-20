@@ -25,6 +25,6 @@ describe('dashboard KPI catalog', () => {
 
 describe('dashboardDefaultPinned', () => {
   it('starts with the four boxes of the dashboard home', () => {
-    expect(dashboardDefaultPinned()).toEqual(['tracker:feesMonth', 'tracker:debtors', 'tracker:volume30', 'tracker:tradesMonth']);
+    expect(dashboardDefaultPinned()).toEqual(['tracker:newOrders', 'tracker:lastOnline', 'tracker:conversion', 'tracker:activeClients']);
   });
 });

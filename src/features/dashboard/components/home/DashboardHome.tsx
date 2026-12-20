@@ -59,7 +59,6 @@ interface DashboardHomeProps {
   isAdminView?: boolean;
   money: (qar: number) => string;
   parts: (qar: number) => { n: string; u: string };
-  visible?: (key: string) => boolean;
   tiles: HomeTile[];
   /** Extra figures shown under the main ones. */
   moreTiles: HomeTile[];
@@ -101,7 +100,7 @@ function Delta({ pct, label }: { pct: number | null; label: string }) {
 
 /** The merchant dashboard home: every colour comes from the active theme's variables. */
 export function DashboardHome({
-  points, allPoints, win, rangeText, comparisonText, now, lang, isAdminView, money, parts, tiles, moreTiles, fees, cash, onGo, children, visible = () => true,
+  points, allPoints, win, rangeText, comparisonText, now, lang, isAdminView, money, parts, tiles, moreTiles, fees, cash, onGo, children,
 }: DashboardHomeProps) {
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -175,9 +174,9 @@ export function DashboardHome({
 
   return (
     <div className="dh" ref={rootRef} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      {children}
+      {/* Three headline figures */}
       <div className="dh-stats">
-        {stats.filter(s => visible(s.key)).map(s => {
+        {stats.map(s => {
           const p = parts(s.value);
           // The net profit can be masked; while hidden nothing that reveals it is drawn.
           const masked = s.key === 'net' && netHidden;
@@ -202,19 +201,20 @@ export function DashboardHome({
         })}
       </div>
 
-      {visible('trend') && <ProfitTrendCard
+      <ProfitTrendCard
         points={allPoints}
         now={now}
         lang={lang}
         money={money}
         profitHidden={netHidden}
         labels={{ title: t('dhProfitTrend'), profit: t('dhProfit'), volume: t('dhVolume'), monthly: t('dhMonthly'), weekly: t('dhWeekly'), daily: t('dhDaily') }}
-      />}
+      />
 
+      {/* Six figures */}
       <div className="dh-tiles">{tiles.map(renderTile)}</div>
 
       {/* Cash */}
-      {visible('cash') && <section className="dh-card dh-cash" style={{ ['--tone' as string]: 'var(--dh-cash, var(--warn))' }}>
+      <section className="dh-card dh-cash" style={{ ['--tone' as string]: 'var(--dh-cash, var(--warn))' }}>
         <div className="dh-cash-l">
           <span className="dh-ic big solid"><Wallet /></span>
           <div>
@@ -238,11 +238,12 @@ export function DashboardHome({
         {!isAdminView && (
           <button type="button" className="dh-btn out" onClick={() => onGo('/trading/cash')}>{t('dhOpenCash')}<ArrowRight /></button>
         )}
-      </section>}
+      </section>
 
+      {children}
 
       {/* Top clients */}
-      {visible('clients') && <section className="dh-card dh-top">
+      <section className="dh-card dh-top">
         <header className="dh-top-head">
           <h2><Crown />{t('top5Clients')} · {monthLabel}{clientMetric === 'profit' && <NetProfitToggle className="inline" />}</h2>
           <div className="dh-seg sm">
@@ -274,16 +275,16 @@ export function DashboardHome({
             </tbody>
           </table>
         )}
-      </section>}
+      </section>
 
       {/* More metrics */}
-      {moreTiles.length > 0 && <section className="dh-more">
+      <section className="dh-more">
         <h2 className="dh-sec-t">{t('dhMoreMetrics')}</h2>
         <div className="dh-tiles">{moreTiles.map(renderTile)}</div>
-      </section>}
+      </section>
 
       <div className="dh-pair">
-        {visible('period') && <section className="dh-card dh-stats-list">
+        <section className="dh-card dh-stats-list">
           <h2 className="dh-sec-t">{t('dhPeriodStats')}<NetProfitToggle className="inline" /><span>{rangeText}</span></h2>
           {[
             { k: t('dhVolume'), v: money(cur.vol) },
@@ -295,8 +296,8 @@ export function DashboardHome({
           ].map(r => (
             <div key={r.k} className="dh-row"><span>{r.k}</span><b className={r.tone ? `dh-${r.tone}` : ''}>{r.v}</b></div>
           ))}
-        </section>}
-        {visible('months') && <section className="dh-card dh-stats-list">
+        </section>
+        <section className="dh-card dh-stats-list">
           <h2 className="dh-sec-t">{t('dhThisVsLast')}<NetProfitToggle className="inline" /></h2>
           <div className="dh-months">
             {monthStats.map(m => (
@@ -308,7 +309,7 @@ export function DashboardHome({
               </div>
             ))}
           </div>
-        </section>}
+        </section>
       </div>
 
       <DashboardFilterSheet />

@@ -1,6 +1,3 @@
-import { TaheitoDashboard } from '@/features/dashboard/components/home/TaheitoDashboard';
-vi.mock('@/lib/theme-context', () => ({ useTheme: () => ({ update: vi.fn() }) }));
-vi.mock('@/features/customer/components/PortalHero', () => ({ PortalHero: () => null }));
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardHome } from '@/features/dashboard/components/home/DashboardHome';
@@ -74,21 +71,4 @@ describe('monthly headline KPI rendering', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'dhShowNetProfit' })[0]);
     expect(net().textContent).toContain('685');
   });
-});
-
-it.each([DashboardHome, TaheitoDashboard])('can hide the fixed dashboard panels independently while keeping the customization controls', (View) => {
-  const now = Date.now();
-  const { container } = render(
-    <View points={[]} allPoints={[]} now={now} win={rangeWindow('30d', now, null)}
-      rangeText="30 days" comparisonText="previous" lang="ar" money={String}
-      parts={n => ({ n: String(n), u: 'QAR' })} tiles={[]} moreTiles={[]} fees={0}
-      cash={{ total: '0', unit: 'QAR', counted: 0, active: 0, accounts: [] }}
-      onGo={() => {}} visible={key => key === 'total'}>
-      <button>Customize KPIs</button>
-    </View>
-  );
-  expect(screen.queryByText('dhMyNetProfit')).toBeNull();
-  expect(screen.getByText('dhTotalVolume')).toBeTruthy();
-  expect(container.querySelector('.dh-top, .dh-cash, .dh-stats-list, .dh-more, .th-dc')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Customize KPIs' })).toBeTruthy();
 });
