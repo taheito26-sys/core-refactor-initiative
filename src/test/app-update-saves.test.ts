@@ -73,4 +73,16 @@ describe('automatic update save protection', () => {
     expect(retry).not.toHaveBeenCalled();
   });
 
+
+  it('does not hold an update for a write the server refused as stale funding', async () => {
+    const retry = vi.fn().mockRejectedValue(new Error('Funding changed. Reload the latest balances before saving.'));
+    await trackAppSave(Promise.reject(new Error('Funding changed. Reload before saving')), 'tracker', retry).catch(() => {});
+    expect(hasPendingAppSaves()).toBe(false);
+    await expect(waitForAppSaves()).resolves.toBeUndefined();
+    expect(retry).not.toHaveBeenCalled();
+  });
+  it('still holds an update for any other failed write', async () => {
+    await trackAppSave(Promise.reject(new Error('Stock does not reconcile')), 'tracker').catch(() => {});
+    expect(hasPendingAppSaves()).toBe(true);
+  });
 });
