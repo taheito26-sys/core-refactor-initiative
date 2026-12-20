@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CACHE_KEY, CACHE_TTL_MS, loadRates, midMarketProvider, readCache, type RateProvider } from '@/lib/fx/qarEgpRates';
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+import { CACHE_KEY, CACHE_TTL_MS, loadRates, midMarketProvider, quotesFromEdge, readCache, type RateProvider } from '@/lib/fx/qarEgpRates';
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -62,5 +63,23 @@ describe('mid-market provider', () => {
     await expect(midMarketProvider.fetch()).rejects.toThrow();
     answer({}, 500);
     await expect(midMarketProvider.fetch()).rejects.toThrow('500');
+  });
+});
+
+describe('Edge Function answer', () => {
+  const bank = (name: string, buy: number) => ({ name, buy, sell: buy + 1, updatedAt: '2026-12-20T09:39:00.000Z' });
+  it('derives average and best bank buy, the central bank and the Doha bank', () => {
+    const q = quotesFromEdge({ fetchedAt: '2026-12-20T09:40:00Z', banks: [bank('NBE', 13.72), bank('KFH', 14.81), bank('CIB', 13.8)], cbe: bank('CBE', 14.8), dohaBank: { name: 'QIIB', egpPerQarSell: 14.1 } });
+    const by = Object.fromEntries(q.map((x) => [x.id, x]));
+    expect(by.egypt_bank_buy.rate).toBeCloseTo((13.72 + 14.81 + 13.8) / 3, 6);
+    expect(by.egypt_bank_best.rate).toBe(14.81);
+    expect(by.egypt_bank_best.provider).toContain('KFH');
+    expect(by.cbe_buy.rate).toBe(14.8);
+    expect(by.doha_bank.rate).toBe(14.1);
+    expect(by.egypt_bank_buy.breakdown).toHaveLength(3);
+  });
+  it('drops implausible figures and returns nothing for an empty answer', () => {
+    expect(quotesFromEdge({ banks: [bank('X', 0.07)], cbe: bank('CBE', 99999) })).toEqual([]);
+    expect(quotesFromEdge({})).toEqual([]);
   });
 });

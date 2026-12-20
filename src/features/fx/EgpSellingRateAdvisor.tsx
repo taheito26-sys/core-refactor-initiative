@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 import { getCurrentTrackerState } from '@/lib/tracker-backup';
 import { computeFIFO, getWACOP, type TrackerState } from '@/lib/tracker-helpers';
-import { loadRates, UNCONNECTED_SOURCES, type RateSnapshot } from '@/lib/fx/qarEgpRates';
+import { loadRates, type RateQuote, type RateSnapshot } from '@/lib/fx/qarEgpRates';
+import type { P2POffer } from '@/features/p2p/types';
 import {
-  checkPrice, compareEffectiveRate, isPositive, profitFigures, requiredEgpPrice, resolveReference, sensitivity, SOURCE_IDS, TARGET_MAX, TARGET_MIN,
-  TARGET_PRESETS, type SourceId,
+  checkPrice, compareEffectiveRate, compareToMarket, houseSummary, MAX_HOUSES, misrMarket, profitFigures, requiredEgpPrice, resolveReference, sensitivity,
+  SOURCE_IDS, TARGET_MAX, TARGET_MIN, TARGET_PRESETS, type SourceId,
 } from '@/lib/fx/sellingRate';
 import { useAdvisorSettings } from './useAdvisorSettings';
 
@@ -31,7 +32,9 @@ function stockAverageCost(): number | null {
   }
 }
 
-export function EgpSellingRateAdvisor() {
+type Snapshotish = { ts: number; banqueMisrSellOffers?: P2POffer[]; buyOffers: P2POffer[] } | null | undefined;
+
+export function EgpSellingRateAdvisor({ snapshot: market }: { snapshot?: Snapshotish }) {
   const t = useT();
   const L = (en: string, ar: string) => (t.lang === 'ar' ? ar : en);
   const client = useQueryClient();
@@ -42,6 +45,8 @@ export function EgpSellingRateAdvisor() {
   const [offerText, setOfferText] = useState('');
   const [qtyText, setQtyText] = useState('1000');
   const [refreshing, setRefreshing] = useState(false);
+  const [houseName, setHouseName] = useState('');
+  const [houseRate, setHouseRate] = useState('');
 
   const rates = useQuery<RateSnapshot>({ queryKey: ['qar-egp-rates'], queryFn: () => loadRates(), staleTime: 45 * 60 * 1000, refetchOnWindowFocus: false });
   const snapshot = rates.data;
@@ -60,15 +65,26 @@ export function EgpSellingRateAdvisor() {
   const cost = settings.avgBuyCost ?? stockCost;
 
   const sourceName: Record<SourceId, string> = {
-    doha_best: L('Best Doha exchange-house rate', 'أفضل سعر في شركات الصرافة بالدوحة'),
-    doha_avg: L('Average Doha exchange-house rate', 'متوسط أسعار شركات الصرافة بالدوحة'),
+    doha_best: L('Best Doha exchange-house rate (yours)', 'أفضل سعر شركة صرافة بالدوحة (من إدخالك)'),
+    doha_avg: L('Average Doha exchange-house rate (yours)', 'متوسط شركات الصرافة بالدوحة (من إدخالك)'),
+    doha_bank: L('Doha bank, QIIB counter rate', 'بنك بالدوحة، سعر QIIB'),
     egypt_bank_buy: L('Egypt banks, buy rate (average)', 'البنوك المصرية، سعر الشراء (المتوسط)'),
+    egypt_bank_best: L('Egypt banks, best buy rate', 'البنوك المصرية، أفضل سعر شراء'),
     cbe_buy: L('Central Bank of Egypt, buy rate', 'البنك المركزي المصري، سعر الشراء'),
     mid_market: L('Mid-market reference rate', 'السعر المرجعي للسوق'),
     manual: L('Manual rate', 'سعر يدوي'),
   };
+  const houses = houseSummary(settings.houses);
+  const newestHouse = settings.houses.map((h) => h.updatedAt).sort().pop() ?? '';
+  const houseQuotes: Partial<Record<SourceId, RateQuote>> = houses
+    ? {
+        doha_best: { id: 'doha_best', rate: houses.best.rate, updatedAt: newestHouse, provider: houses.best.name, breakdown: settings.houses.map((h) => ({ name: h.name, rate: h.rate })) },
+        doha_avg: { id: 'doha_avg', rate: houses.average, updatedAt: newestHouse, provider: L('your entries', 'من إدخالك') },
+      }
+    : {};
+  const quoteOf = (id: SourceId): RateQuote | undefined => houseQuotes[id] ?? snapshot?.quotes[id];
   const live: Partial<Record<SourceId, number>> = {};
-  for (const id of SOURCE_IDS) if (snapshot?.quotes[id]) live[id] = snapshot.quotes[id]!.rate;
+  for (const id of SOURCE_IDS) if (quoteOf(id)) live[id] = quoteOf(id)!.rate;
   const choice = resolveReference(settings.source, live, manual);
   const rate = choice.rate;
   const required = rate ? requiredEgpPrice(target, rate) : null;
@@ -79,6 +95,15 @@ export function EgpSellingRateAdvisor() {
   const effective = offer && rate ? compareEffectiveRate(offer, target, rate) : null;
   const profit = cost ? profitFigures(target, cost, rate) : null;
 
+  const misr = misrMarket(((market?.banqueMisrSellOffers?.length ? market.banqueMisrSellOffers : market?.buyOffers) ?? []).map((o) => ({ price: o.price, nick: o.nick, methods: o.methods })));
+  const misrCompare = misr && required ? compareToMarket(required, misr.average, rate) : null;
+  const addHouse = () => {
+    const r = parse(houseRate);
+    if (!houseName.trim() || !r || r > 99 || settings.houses.length >= MAX_HOUSES) return;
+    update({ houses: [...settings.houses.filter((h) => h.name.toLowerCase() !== houseName.trim().toLowerCase()), { id: crypto.randomUUID(), name: houseName.trim().slice(0, 40), rate: r, updatedAt: new Date().toISOString() }] });
+    setHouseName('');
+    setHouseRate('');
+  };
   const ageMinutes = snapshot?.fetchedAt ? Math.max(0, Math.round((Date.now() - snapshot.fetchedAt) / 60000)) : null;
   const age = ageMinutes === null ? '' : ageMinutes < 1 ? L('just now', 'الآن') : L(`${ageMinutes} min ago`, `منذ ${ageMinutes} دقيقة`);
 
@@ -112,7 +137,7 @@ export function EgpSellingRateAdvisor() {
           <span className="font-semibold">{L('QAR to EGP reference (EGP per 1 QAR)', 'مرجع الريال إلى الجنيه (جنيه لكل ريال)')}</span>
           <select aria-label={L('Reference source', 'مصدر المرجع')} className="h-9 rounded-md border bg-background px-2" value={settings.source} onChange={(e) => update({ source: e.target.value as SourceId })}>
             {SOURCE_IDS.map((id) => (
-              <option key={id} value={id}>{sourceName[id]}{UNCONNECTED_SOURCES.includes(id) ? ' — ' + L('not connected', 'غير متصل') : ''}</option>
+              <option key={id} value={id}>{sourceName[id]}</option>
             ))}
           </select>
         </label>
@@ -169,16 +194,20 @@ export function EgpSellingRateAdvisor() {
             </thead>
             <tbody>
               {SOURCE_IDS.map((id) => {
-                const r = id === 'manual' ? manual : snapshot?.quotes[id]?.rate ?? null;
+                const quote = quoteOf(id);
+                const r = id === 'manual' ? manual : quote?.rate ?? null;
                 const price = r ? requiredEgpPrice(target, r) : null;
-                const quote = snapshot?.quotes[id];
                 return (
                   <tr key={id} className={'border-t' + (choice.sourceId === id ? ' bg-primary/10 font-semibold' : '')}>
                     <td className="py-1">
                       {sourceName[id]}
                       {quote && <div className="text-[10px] font-normal text-muted-foreground">{quote.provider} · {new Date(quote.updatedAt).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { timeZone: 'Asia/Qatar', dateStyle: 'short', timeStyle: 'short' })}</div>}
+                      {quote?.breakdown && quote.breakdown.length > 1 && (
+                        <details className="text-[10px] font-normal text-muted-foreground"><summary>{L('Per bank or house', 'لكل بنك أو شركة')} ({quote.breakdown.length})</summary>
+                          {quote.breakdown.map((b) => <div key={b.name} className="flex justify-between gap-2"><span>{b.name}</span><span className="font-mono" dir="ltr">{num(b.rate, 2)}</span></div>)}</details>
+                      )}
                     </td>
-                    <td className="text-end font-mono" dir="ltr">{r ? num(r, 4) : <span className="text-muted-foreground">{id === 'manual' ? '—' : L('not connected', 'غير متصل')}</span>}</td>
+                    <td className="text-end font-mono" dir="ltr">{r ? num(r, 4) : <span className="text-muted-foreground">{id === 'manual' ? '—' : id.startsWith('doha_b') && id !== 'doha_bank' ? L('add quotes below', 'أضف أسعاراً بالأسفل') : L('unavailable', 'غير متاح')}</span>}</td>
                     <td className="text-end font-mono" dir="ltr">{price ? num(price) : '—'}</td>
                   </tr>
                 );
@@ -187,6 +216,51 @@ export function EgpSellingRateAdvisor() {
           </table>
         </div>
         <p className="text-[10px] text-muted-foreground">{L('All rates are EGP per 1 QAR. For Egyptian banks only the buy rate matters here: it is what you get for QAR.', 'كل الأسعار جنيه لكل ريال. للبنوك المصرية يهمك سعر الشراء فقط: ما تحصل عليه مقابل الريال.')}</p>
+      </div>
+
+      <div className="space-y-2" data-testid="houses">
+        <h3 className="font-bold">{L('Doha exchange houses: your quotes', 'شركات الصرافة بالدوحة: أسعارك')}</h3>
+        <p className="text-[10px] text-muted-foreground">{L('No exchange house publishes a rate feed, so type what each one quotes you (EGP per 1 QAR). Best and average are worked out from these.', 'لا توجد شركة صرافة تنشر أسعارها آلياً، اكتب ما تعرضه كل شركة (جنيه لكل ريال). يُحسب الأفضل والمتوسط منها.')}</p>
+        {settings.houses.map((h) => (
+          <div key={h.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1">
+            <span>{h.name}<span className="block text-[10px] text-muted-foreground">{new Date(h.updatedAt).toLocaleString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { timeZone: 'Asia/Qatar', dateStyle: 'short', timeStyle: 'short' })}</span></span>
+            <span className="flex items-center gap-2"><b className="font-mono" dir="ltr">{num(h.rate, 4)}</b>
+              <Button type="button" size="sm" variant="outline" aria-label={L('Remove', 'حذف') + ' ' + h.name} onClick={() => update({ houses: settings.houses.filter((x) => x.id !== h.id) })}>×</Button></span>
+          </div>
+        ))}
+        <div className="grid grid-cols-[1fr_6rem_auto] gap-2">
+          <Input aria-label={L('Exchange house name', 'اسم شركة الصرافة')} placeholder={L('House name', 'اسم الشركة')} value={houseName} maxLength={40} onChange={(e) => setHouseName(e.target.value)} />
+          <Input aria-label={L('Exchange house rate', 'سعر شركة الصرافة')} type="number" inputMode="decimal" step="0.01" placeholder="14.84" value={houseRate} onChange={(e) => setHouseRate(e.target.value)} className="font-mono" />
+          <Button type="button" onClick={addHouse} disabled={!houseName.trim() || !parse(houseRate)}>{L('Add', 'إضافة')}</Button>
+        </div>
+      </div>
+
+      <div className="space-y-2" data-testid="misr-market">
+        <h3 className="font-bold">{L('Binance P2P: Banque Misr buyers', 'بينانس P2P: المشترون عبر بنك مصر')}</h3>
+        {misr ? (
+          <>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L(`Average, cheapest ${misr.adsUsed} ads`, `المتوسط، أرخص ${misr.adsUsed} إعلان`)}</div><b className="font-mono" dir="ltr" data-testid="misr-average">{num(misr.average)}</b></div>
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Best ad', 'أفضل إعلان')}</div><b className="font-mono" dir="ltr">{num(misr.best)}</b></div>
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Merchants', 'التجار')}</div><b className="font-mono" dir="ltr">{misr.adsFound}</b></div>
+            </div>
+            {misrCompare && required && (
+              <div className={'rounded-md border p-3 ' + (misrCompare.verdict === 'market_below' ? 'border-amber-500/50 bg-amber-500/10' : 'border-emerald-600/40 bg-emerald-600/10')} data-testid="misr-compare">
+                <b>
+                  {misrCompare.verdict === 'market_below'
+                    ? L(`The Banque Misr market pays ${num(misrCompare.gap)} EGP (${num(misrCompare.gapPct)}%) less than your required ${num(required)}`, `سوق بنك مصر يدفع أقل بـ ${num(misrCompare.gap)} جنيه (${num(misrCompare.gapPct)}%) من سعرك المطلوب ${num(required)}`)
+                    : misrCompare.verdict === 'market_above'
+                      ? L(`The Banque Misr market pays ${num(-misrCompare.gap)} EGP (${num(-misrCompare.gapPct)}%) more than your required ${num(required)}`, `سوق بنك مصر يدفع أكثر بـ ${num(-misrCompare.gap)} جنيه (${num(-misrCompare.gapPct)}%) من سعرك المطلوب ${num(required)}`)
+                      : L('The Banque Misr market matches your required price', 'سوق بنك مصر يطابق سعرك المطلوب')}
+                </b>
+                {misrCompare.impliedQar && <div className="text-[11px]" dir="ltr">{L('Selling at the market average earns', 'البيع بمتوسط السوق يعادل')} {num(misrCompare.impliedQar, 3)} QAR / USDT {L('against your target', 'مقابل هدفك')} {num(target)}</div>}
+              </div>
+            )}
+            <p className="text-[10px] text-muted-foreground">{L('Ads on the Buy tab (green) that accept Banque Misr, one per merchant, as of the last market scan', 'إعلانات تبويب الشراء (الأخضر) التي تقبل بنك مصر، إعلان لكل تاجر، حسب آخر فحص للسوق')}{market?.ts ? ' · ' + new Date(market.ts).toLocaleTimeString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+          </>
+        ) : (
+          <p className="text-muted-foreground" data-testid="no-misr">{L('No Banque Misr ads in the latest market scan.', 'لا توجد إعلانات بنك مصر في آخر فحص للسوق.')}</p>
+        )}
       </div>
 
       {rate && (

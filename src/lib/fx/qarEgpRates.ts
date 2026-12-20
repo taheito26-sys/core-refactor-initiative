@@ -2,11 +2,15 @@
 // Every rate here is EGP per 1 QAR. A provider returns whichever sources it can supply live; sources no
 // provider supplies stay absent, and callers must say so rather than invent a figure.
 //
-// Connected today: the mid-market reference (open.er-api.com, free, CORS-enabled).
-// Not connected: Doha exchange houses, Egyptian bank buy rates and the Central Bank of Egypt. None offers a
-// free structured feed that a browser can read (the central bank blocks automated requests), so they are
-// left as plug-in points: add a provider to PROVIDERS that returns the matching SourceId.
+// Connected:
+// - mid-market reference: open.er-api.com, free and CORS-enabled, read straight from the browser.
+// - Egyptian banks (average and best buy) and the Central Bank of Egypt: ta3weem.com, read by the
+//   qar-egp-rates Edge Function because that site sends no CORS headers.
+// - Doha bank: QIIB's public rate page, through the same Edge Function.
+// Entered by the merchant: Doha exchange houses. No exchange house publishes a rate feed, so the advisor keeps
+// the quotes the merchant types in (see houseQuotes in the advisor) rather than inventing any.
 
+import { supabase } from '@/integrations/supabase/client';
 import { isPositive, type SourceId } from './sellingRate';
 
 export type RateQuote = {
@@ -16,6 +20,8 @@ export type RateQuote = {
   /** When the publisher last updated the figure. */
   updatedAt: string;
   provider: string;
+  /** Per-bank or per-house figures behind an average or a best. */
+  breakdown?: { name: string; rate: number }[];
 };
 
 export type RateSnapshot = {
@@ -47,10 +53,47 @@ export const midMarketProvider: RateProvider = {
   },
 };
 
-export const PROVIDERS: RateProvider[] = [midMarketProvider];
+type EdgeBank = { name: string; buy: number; sell: number; updatedAt: string | null };
+type EdgeAnswer = {
+  fetchedAt?: string;
+  banks?: EdgeBank[];
+  cbe?: EdgeBank | null;
+  dohaBank?: { name: string; egpPerQarSell: number } | null;
+  errors?: string[];
+};
 
-/** Sources that have no live provider yet, so the screen can label them honestly. */
-export const UNCONNECTED_SOURCES: SourceId[] = ['doha_best', 'doha_avg', 'egypt_bank_buy', 'cbe_buy'];
+const sane = (n: unknown): n is number => isPositive(n) && n > 5 && n < 40;
+
+/** Turns the Edge Function's answer into quotes. Exported so it can be tested without a network. */
+export function quotesFromEdge(answer: EdgeAnswer, now = new Date().toISOString()): RateQuote[] {
+  const stamp = answer.fetchedAt ?? now;
+  const quotes: RateQuote[] = [];
+  const banks = (answer.banks ?? []).filter((b) => b && sane(b.buy));
+  if (banks.length) {
+    const newest = banks.map((b) => b.updatedAt).filter((s): s is string => !!s).sort().pop() ?? stamp;
+    const best = banks.reduce((a, b) => (b.buy > a.buy ? b : a));
+    const breakdown = banks.map((b) => ({ name: b.name, rate: b.buy }));
+    quotes.push({ id: 'egypt_bank_buy', rate: banks.reduce((s, b) => s + b.buy, 0) / banks.length, updatedAt: newest, provider: 'ta3weem.com', breakdown });
+    quotes.push({ id: 'egypt_bank_best', rate: best.buy, updatedAt: newest, provider: 'ta3weem.com · ' + best.name, breakdown });
+  }
+  if (answer.cbe && sane(answer.cbe.buy)) quotes.push({ id: 'cbe_buy', rate: answer.cbe.buy, updatedAt: answer.cbe.updatedAt ?? stamp, provider: 'ta3weem.com' });
+  if (answer.dohaBank && sane(answer.dohaBank.egpPerQarSell)) quotes.push({ id: 'doha_bank', rate: answer.dohaBank.egpPerQarSell, updatedAt: stamp, provider: answer.dohaBank.name + ' (qiib.com.qa)' });
+  return quotes;
+}
+
+export const edgeProvider: RateProvider = {
+  name: 'qar-egp-rates',
+  async fetch() {
+    const { data, error } = await supabase.functions.invoke('qar-egp-rates');
+    if (error) throw new Error(error.message || 'Rate function failed');
+    const quotes = quotesFromEdge((data ?? {}) as EdgeAnswer);
+    if (!quotes.length) throw new Error(((data as EdgeAnswer | null)?.errors ?? []).join('; ') || 'No bank rates found');
+    return quotes;
+  },
+};
+
+export const PROVIDERS: RateProvider[] = [midMarketProvider, edgeProvider];
+
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

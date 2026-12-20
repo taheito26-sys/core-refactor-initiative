@@ -58,7 +58,7 @@ export function checkPrice(offered: number, required: number, quantity: number):
 
 // ─── Choosing the reference rate ───
 
-export const SOURCE_IDS = ['doha_best', 'doha_avg', 'egypt_bank_buy', 'cbe_buy', 'mid_market', 'manual'] as const;
+export const SOURCE_IDS = ['doha_best', 'doha_avg', 'doha_bank', 'egypt_bank_buy', 'egypt_bank_best', 'cbe_buy', 'mid_market', 'manual'] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
 
 export type ReferenceChoice = {
@@ -79,14 +79,26 @@ export function resolveReference(selected: SourceId, live: Partial<Record<Source
 
 // ─── Saved settings ───
 
+/** A Doha exchange house and the QAR to EGP rate it quoted the merchant. */
+export type HouseQuote = { id: string; name: string; rate: number; updatedAt: string };
+
 export type AdvisorSettings = {
   target: number;
   source: SourceId;
   manualRate: number | null;
   avgBuyCost: number | null;
+  houses: HouseQuote[];
 };
 
-export const DEFAULT_SETTINGS: AdvisorSettings = { target: 3.82, source: 'mid_market', manualRate: null, avgBuyCost: null };
+export const MAX_HOUSES = 12;
+export const DEFAULT_SETTINGS: AdvisorSettings = { target: 3.82, source: 'mid_market', manualRate: null, avgBuyCost: null, houses: [] };
+
+/** Best and average of the houses' own quotes. The best is the highest EGP per QAR. */
+export function houseSummary(houses: HouseQuote[]): { best: HouseQuote; average: number } | null {
+  const valid = houses.filter((h) => isPositive(h.rate));
+  if (!valid.length) return null;
+  return { best: valid.reduce((a, b) => (b.rate > a.rate ? b : a)), average: valid.reduce((s, h) => s + h.rate, 0) / valid.length };
+}
 
 /** Reads stored settings defensively, so a corrupt or old entry can never break the card. */
 export function sanitizeSettings(raw: unknown): AdvisorSettings {
@@ -98,5 +110,51 @@ export function sanitizeSettings(raw: unknown): AdvisorSettings {
     source,
     manualRate: isPositive(o.manualRate) ? o.manualRate : null,
     avgBuyCost: isPositive(o.avgBuyCost) ? o.avgBuyCost : null,
+    houses: (Array.isArray(o.houses) ? o.houses : [])
+      .filter((h): h is HouseQuote => !!h && typeof h.id === 'string' && typeof h.name === 'string' && h.name.trim() !== '' && isPositive(h.rate) && h.rate < 100 && typeof h.updatedAt === 'string')
+      .slice(0, MAX_HOUSES),
+  };
+}
+
+// ─── Binance P2P, Banque Misr buy ads ───
+// The green Buy tab on Binance: ads of merchants selling USDT for EGP, i.e. the prices Egyptian buyers pay.
+
+export const BANK_MISR_RE = /banque\s*misr|bank\s*misr|misr\s*bank|banquemisr|بنك\s*مصر|بنك\s*مصـر/i;
+export const MISR_TOP_ADS = 8;
+
+export type MisrAd = { price: number; nick: string; methods: string[] };
+export type MisrMarket = { average: number; best: number; adsUsed: number; adsFound: number };
+
+/** Average price of the cheapest Banque Misr ads, one per merchant. Null when no usable ad exists. */
+export function misrMarket(ads: MisrAd[], top = MISR_TOP_ADS): MisrMarket | null {
+  const perMerchant = new Map<string, MisrAd>();
+  for (const ad of ads) {
+    if (!isPositive(ad.price) || !ad.methods.some((m) => BANK_MISR_RE.test(m))) continue;
+    const seen = perMerchant.get(ad.nick);
+    if (!seen || ad.price < seen.price) perMerchant.set(ad.nick, ad);
+  }
+  const sorted = [...perMerchant.values()].sort((a, b) => a.price - b.price);
+  if (!sorted.length) return null;
+  const used = sorted.slice(0, top);
+  return { average: used.reduce((s, a) => s + a.price, 0) / used.length, best: sorted[0].price, adsUsed: used.length, adsFound: sorted.length };
+}
+
+export type MarketComparison = {
+  /** Required price minus what buyers pay on average; positive means the market pays less than you need. */
+  gap: number;
+  gapPct: number;
+  verdict: 'market_below' | 'market_above' | 'equal';
+  /** QAR per USDT you would really earn selling at the market average, given the reference rate. */
+  impliedQar: number | null;
+};
+
+export function compareToMarket(required: number, marketAverage: number, rate: number | null): MarketComparison | null {
+  if (!isPositive(required) || !isPositive(marketAverage)) return null;
+  const gap = round2(required - marketAverage);
+  return {
+    gap,
+    gapPct: (gap / required) * 100,
+    verdict: gap > 0 ? 'market_below' : gap < 0 ? 'market_above' : 'equal',
+    impliedQar: isPositive(rate) ? marketAverage / rate : null,
   };
 }

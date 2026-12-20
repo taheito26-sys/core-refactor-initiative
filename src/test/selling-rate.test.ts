@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkPrice, compareEffectiveRate, DEFAULT_SETTINGS, profitFigures, requiredEgpPrice, requiredEgpRaw, resolveReference, sanitizeSettings, sensitivity,
+  checkPrice, compareToMarket, houseSummary, misrMarket, compareEffectiveRate, DEFAULT_SETTINGS, profitFigures, requiredEgpPrice, requiredEgpRaw, resolveReference, sanitizeSettings, sensitivity,
 } from '@/lib/fx/sellingRate';
 
 describe('required EGP selling price', () => {
@@ -71,8 +71,43 @@ describe('reference rate selection', () => {
 
 describe('saved settings', () => {
   it('keeps valid values and repairs bad ones', () => {
-    expect(sanitizeSettings({ target: 3.85, source: 'manual', manualRate: 14.84, avgBuyCost: 3.7 })).toEqual({ target: 3.85, source: 'manual', manualRate: 14.84, avgBuyCost: 3.7 });
+    expect(sanitizeSettings({ target: 3.85, source: 'manual', manualRate: 14.84, avgBuyCost: 3.7 })).toEqual({ target: 3.85, source: 'manual', manualRate: 14.84, avgBuyCost: 3.7, houses: [] });
     expect(sanitizeSettings({ target: 9, source: 'nope', manualRate: -1 })).toEqual(DEFAULT_SETTINGS);
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+const ad = (price: number, nick: string, ...methods: string[]) => ({ price, nick, methods });
+
+describe('Banque Misr buy market', () => {
+  it('averages the cheapest Banque Misr ads, one per merchant, ignoring other methods', () => {
+    const ads = [
+      ad(56.1, 'a', 'Instapay', 'Banque Misr'), ad(56.12, 'b', 'Bank Misr'), ad(56.1, 'a', 'Banque Misr'),
+      ad(55.0, 'c', 'Instapay'), ad(56.2, 'd', 'بنك مصر'), ad(57, 'e', 'Misr Bank'),
+    ];
+    const m = misrMarket(ads, 3)!;
+    expect(m.adsFound).toBe(4);
+    expect(m.adsUsed).toBe(3);
+    expect(m.best).toBe(56.1);
+    expect(m.average).toBeCloseTo((56.1 + 56.12 + 56.2) / 3, 6);
+  });
+  it('is null when no ad accepts Banque Misr', () => {
+    expect(misrMarket([ad(55, 'a', 'Instapay')])).toBeNull();
+  });
+  it('compares the market with the required price', () => {
+    const c = compareToMarket(56.69, 56.12, 14.84)!;
+    expect(c.verdict).toBe('market_below');
+    expect(c.gap).toBe(0.57);
+    expect(c.gapPct).toBeCloseTo(1.0055, 3);
+    expect(c.impliedQar).toBeCloseTo(3.7816, 3);
+    expect(compareToMarket(56.69, 57.5, null)).toMatchObject({ verdict: 'market_above', gap: -0.81, impliedQar: null });
+  });
+});
+
+describe('Doha exchange-house quotes', () => {
+  it('finds the best and the average of the entered rates', () => {
+    const houses = [{ id: '1', name: 'A', rate: 14.8, updatedAt: '' }, { id: '2', name: 'B', rate: 14.86, updatedAt: '' }];
+    expect(houseSummary(houses)).toEqual({ best: houses[1], average: 14.83 });
+    expect(houseSummary([])).toBeNull();
   });
 });
