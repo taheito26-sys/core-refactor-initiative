@@ -67,10 +67,6 @@ export function defaultPinned(sources: WatchedKpiSource[]): string[] {
   return first ? [`merchant:${first.userNo}:today`] : [];
 }
 
-/**
- * What the My KPIs box shows before the user has chosen anything: new orders, the merchant's own
- * last activity, conversion and active clients. A choice the user saved replaces it.
- */
 export function dashboardDefaultPinned(): string[] {
-  return ['tracker:newOrders', 'tracker:lastOnline', 'tracker:conversion', 'tracker:activeClients'];
+  return ['tracker:feesMonth', 'tracker:debtors', 'tracker:volume30', 'tracker:tradesMonth'];
 }

@@ -273,3 +273,26 @@
 .tracker-root .dh-stat .dh-eye { margin-inline-start: auto; flex: none; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; border: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--text); cursor: pointer; }
 .tracker-root .dh-stat .dh-eye svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
 .tracker-root .dh-stat .dh-eye[aria-pressed="true"] { background: var(--tone); color: #fff; }
+
+/* Merchant KPI preferences */
+.tracker-root .dh-kpis-head { flex-wrap: wrap; }
+.tracker-root .dh-kpis-head h2 { margin-inline-end: auto; }
+.tracker-root .kpi-edit, .tracker-root .dh-kpick .kpi-actions button.on {
+  background: var(--brand); color: var(--brand-ink, white); border: 0;
+  font-weight: 700; border-radius: 10px; font-size: 13px; padding: 8px 12px;
+}
+.tracker-root .kpi-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tracker-root .kpi-actions button:first-child { margin-inline-end: auto; }
+.tracker-root .dh-kpick input { width: 100%; background: var(--card-bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 16px; }
+.tracker-root .kpi-scroll { overflow: auto; max-height: 48dvh; padding: 4px; }
+.tracker-root .kpi-scroll > div + div { margin-top: 16px; }
+.tracker-root .dh-kpick button { min-height: 36px; font-size: 13px; cursor: pointer; }
+.tracker-root .dh-kpick .grp { font-size: 13px; }
+.tracker-root .dh-kpis .dh-kgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.tracker-root .dh-kbox .dh-val b { white-space: normal; overflow-wrap: anywhere; }
+.tracker-root .dh-stats:empty, .tracker-root .dh-tiles:empty,
+.tracker-root .kpi-band-grid:empty, .tracker-root .kpis-dashboard:empty { display: none; }
+.tracker-root .dh-stat:only-child, .tracker-root .kpi-band:only-child { grid-column: 1 / -1; }
+.tracker-root .dh-pair:empty, .tracker-root .dash-bottom:empty, .tracker-root .th-dg:empty { display: none; }
+.tracker-root .dh-pair > :only-child, .tracker-root .dash-bottom > :only-child,
+.tracker-root .th-dg > :only-child { grid-column: 1 / -1 !important; }

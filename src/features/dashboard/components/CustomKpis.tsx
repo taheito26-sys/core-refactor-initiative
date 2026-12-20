@@ -1,39 +1,40 @@
 import { useMemo, useState } from 'react';
-import { useAuth } from '@/features/auth/auth-context';
+import { recommended, type KpiLayout, type OverviewOption } from '../useKpiLayout';
 import { agoLabel, dailyRegister, displayName, lastOnlineAt, onlineState, qatarDateTime } from '@/features/p2p/merchant-watch/merchant-watch';
 import { MerchantNameEditor } from '@/features/p2p/merchant-watch/MerchantNameEditor';
 import { useMerchantWatch } from '@/features/p2p/merchant-watch/useMerchantWatch';
 import { BarChart3, Clock, Percent, ShoppingCart, Star, type LucideIcon } from 'lucide-react';
 import { DhSelect } from './home/DhSelect';
-import { dashboardDefaultPinned, merchantKpiOptions, resolvePinned, togglePinned, type KpiIcon, type KpiOption, type WatchedKpiSource } from '../kpi-catalog';
+import { merchantKpiOptions, resolvePinned, togglePinned, type KpiIcon, type KpiOption, type WatchedKpiSource } from '../kpi-catalog';
 import { Sparkline } from './home/Sparkline';
 
 const ICONS: Record<KpiIcon, LucideIcon> = { orders: ShoppingCart, online: Clock, conversion: Percent, clients: Star };
 export type KpiPeriod = 'today' | '7d' | '30d';
 
-const storageKey = (userId: string | null | undefined) => `dashboard-pinned-kpis:${userId ?? 'anon'}`;
-
-function readPinned(key: string): string[] | null {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string') : null;
-  } catch { return null; }
-}
-
 /**
  * User-chosen KPI boxes: any tracker figure the dashboard passes in plus the
  * daily order counts of the merchants followed on the P2P page.
  */
-export function CustomKpis({ trackerOptions, lang, period, onPeriod }: { trackerOptions: KpiOption[]; lang: 'en' | 'ar'; period: KpiPeriod; onPeriod: (p: KpiPeriod) => void }) {
+interface CustomKpisProps {
+  layout: KpiLayout;
+  overview: OverviewOption[];
+  save: (next: KpiLayout) => void;
+  saving: boolean;
+  trackerOptions: KpiOption[];
+  lang: 'en' | 'ar';
+  period: KpiPeriod;
+  onPeriod: (p: KpiPeriod) => void;
+}
+
+export function CustomKpis({
+  trackerOptions, lang, period, onPeriod, layout, overview, save, saving,
+}: CustomKpisProps) {
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
-  const { userId } = useAuth();
-  const key = storageKey(userId);
   const { watched, dailyByMerchant, byMerchant, rename } = useMerchantWatch();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<string[] | null>(() => readPinned(key));
-  const [picking, setPicking] = useState(false);
-
+  const [draft, setDraft] = useState<KpiLayout | null>(null);
+  const [query, setQuery] = useState('');
+  const matches = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
   const sources = useMemo<WatchedKpiSource[]>(() => watched.filter(m => m.user_no).map(m => {
     const register = dailyRegister(dailyByMerchant.get(m.user_no!) ?? [], { since: new Date(m.created_at).getTime() });
     const latest = byMerchant.get(m.user_no!)?.at(-1);
@@ -51,32 +52,30 @@ export function CustomKpis({ trackerOptions, lang, period, onPeriod }: { tracker
 
   const options = useMemo(() => [...trackerOptions, ...merchantKpiOptions(sources, L('Followed P2P merchants', 'تجار P2P المتابَعون'))], [trackerOptions, sources, lang]);
 
-  const update = (next: string[]) => {
-    setPinned(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage unavailable: the choice lasts for this visit */ }
-  };
-
-  // Until the user picks something, the four boxes of the dashboard home are shown.
-  const effectivePinned = pinned ?? dashboardDefaultPinned();
-  const shown = resolvePinned(effectivePinned, options);
-  const groups = Array.from(new Set(options.map(o => o.group)));
+  const shown = resolvePinned(layout.pinned, options);
+  const filtered = options.filter(o => matches(o.label + ' ' + o.group));
+  const groups = Array.from(new Set(filtered.map(o => o.group)));
+  const showPeriod = shown.some(o => ['tracker:newOrders', 'tracker:conversion'].includes(o.id));
 
   return (
     <section className="dh-card dh-kpis">
       <header className="dh-kpis-head">
         <h2><svg className="dh-bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="11" width="5.5" height="11" rx="1.6" /><rect x="9.2" y="3" width="5.5" height="19" rx="1.6" /><rect x="16.5" y="8" width="5.5" height="14" rx="1.6" /></svg>{L('My KPIs', 'مؤشراتي')}</h2>
-        <DhSelect
+        {!draft && showPeriod && <DhSelect
           value={period}
           onChange={onPeriod}
           ariaLabel={L('Period', 'الفترة')}
           options={[{ value: 'today', label: L('Today', 'اليوم') }, { value: '7d', label: L('7 Days', '7 أيام') }, { value: '30d', label: L('30 Days', '30 يوماً') }]}
-          action={{ label: picking ? L('Done', 'تم') : L('Choose boxes…', 'اختيار المؤشرات…'), onClick: () => setPicking(p => !p) }}
-        />
+        />}
+        {!draft && <button className="kpi-edit" type="button" disabled={saving}
+          onClick={() => { setQuery(''); setDraft(layout); }}>
+          {saving ? L('Saving…', 'جارٍ الحفظ…') : L('Customize KPIs', 'تخصيص المؤشرات')}
+        </button>}
       </header>
-      {shown.length === 0 && !picking && (
+      {shown.length === 0 && !draft && !overview.some(o => layout.overview.includes(o.key)) && (
         <div className="dh-kempty">{L('Pick any figure to show here.', 'اختر أي رقم ليظهر هنا.')}</div>
       )}
-      {shown.length > 0 && (
+      {!draft && shown.length > 0 && (
         <div className="dh-kgrid">
           {shown.map(o => {
             const Icon = o.icon ? ICONS[o.icon] : BarChart3;
@@ -97,40 +96,64 @@ export function CustomKpis({ trackerOptions, lang, period, onPeriod }: { tracker
           })}
         </div>
       )}
-      {picking && (
+      {draft && (
         <div className="dh-kpick">
-          {watched.filter(m => m.user_no).length > 0 && (
-            <div>
-              <div className="grp">{L('Edit merchant names', 'تعديل أسماء التجار')}</div>
+          <div className="kpi-actions">
+            <button type="button" onClick={() => setDraft({ overview: [], pinned: [] })}>{L('Clear all', 'إلغاء تحديد الكل')}</button>
+            <button type="button" onClick={() => { setDraft(recommended); setQuery(''); }}>{L('Restore defaults', 'استعادة الافتراضي')}</button>
+            <button type="button" onClick={() => setDraft(null)}>{L('Cancel', 'إلغاء')}</button>
+            <button type="button" className="on" onClick={() => { save(draft); setDraft(null); }}>{L('Save KPIs', 'حفظ المؤشرات')}</button>
+          </div>
+          <input type="search" aria-label={L('Search KPIs', 'بحث في المؤشرات')} placeholder={L('Search KPIs', 'بحث في المؤشرات')}
+            value={query} onChange={e => setQuery(e.target.value)} />
+          <div className="kpi-scroll">
+            {overview.some(o => matches(o.label)) && <div>
+              <div className="grp">{L('Dashboard cards', 'بطاقات لوحة التحكم')}</div>
               <div className="opts">
-                {watched.filter(m => m.user_no).map(m => editingId === m.id ? (
-                  <MerchantNameEditor key={m.id} merchant={m} lang={lang} busy={rename.isPending}
-                    onCancel={() => setEditingId(null)}
-                    onSave={(alias, aka) => rename.mutate({ id: m.id, alias, aka }, { onSuccess: () => setEditingId(null) })} />
-                ) : (
-                  <button key={m.id} type="button" onClick={() => setEditingId(m.id)}>
-                    ✎ {displayName(m)}{m.alias ? ` (${m.nick})` : ''}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {groups.map(g => (
-            <div key={g}>
-              <div className="grp">{g}</div>
-              <div className="opts">
-                {options.filter(o => o.group === g).map(o => {
-                  const on = effectivePinned.includes(o.id);
-                  return (
-                    <button key={o.id} type="button" className={on ? 'on' : ''}
-                      onClick={() => update(togglePinned(effectivePinned, o.id))}>
-                      {on ? '✓ ' : ''}{o.label} · {o.value}
-                    </button>
-                  );
+                {overview.filter(o => matches(o.label)).map(o => {
+                  const active = draft.overview.includes(o.key);
+                  return <button type="button" key={o.key} aria-pressed={active} className={active ? 'on' : ''}
+                    onClick={() => setDraft({ ...draft, overview: togglePinned(draft.overview, o.key) })}>
+                    {active ? '✓ ' : '+ '}{o.label}
+                  </button>;
                 })}
               </div>
-            </div>
-          ))}
+            </div>}
+            {!groups.length && !overview.some(o => matches(o.label)) && <p>{L('No matching KPIs', 'لا توجد مؤشرات مطابقة')}</p>}
+
+            {groups.map(g => (
+              <div key={g}>
+                <div className="grp">{g}</div>
+                <div className="opts">
+                  {filtered.filter(o => o.group === g).map(o => {
+                    const on = draft.pinned.includes(o.id);
+                    return (
+                      <button key={o.id} type="button" className={on ? 'on' : ''}
+                        aria-pressed={on} onClick={() => setDraft({ ...draft, pinned: togglePinned(draft.pinned, o.id) })}>
+                        {on ? '✓ ' : '+ '}{o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {!query && watched.filter(m => m.user_no).length > 0 && (
+              <div>
+                <div className="grp">{L('Edit merchant names', 'تعديل أسماء التجار')}</div>
+                <div className="opts">
+                  {watched.filter(m => m.user_no).map(m => editingId === m.id ? (
+                    <MerchantNameEditor key={m.id} merchant={m} lang={lang} busy={rename.isPending}
+                      onCancel={() => setEditingId(null)}
+                      onSave={(alias, aka) => rename.mutate({ id: m.id, alias, aka }, { onSuccess: () => setEditingId(null) })} />
+                  ) : (
+                    <button key={m.id} type="button" onClick={() => setEditingId(m.id)}>
+                      ✎ {displayName(m)}{m.alias ? ` (${m.nick})` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>

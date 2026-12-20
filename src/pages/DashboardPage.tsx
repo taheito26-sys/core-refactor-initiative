@@ -1,3 +1,5 @@
+import { useKpiLayout } from '@/features/dashboard/useKpiLayout';
+import { trackerKpis } from '@/features/dashboard/tracker-kpis';
 import { useDashboardNow } from '@/features/dashboard/hooks/useDashboardNow';
 import { useMemo, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -208,24 +210,9 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
     };
   }, [state.customerLoans, state.deletedLoanIds]);
 
-  const trackerKpiOptions = useMemo<KpiOption[]>(() => {
-    const g = t.lang === 'ar' ? 'التداول' : 'Trading';
-    const orders = (label: string, d: { count: number }, id: string): KpiOption => ({ id, group: g, label, value: String(d.count), sub: 'trades' });
-    return [
-      orders('Trades · 7 days', d7, 'tracker:trades7'),
-      orders('Trades · 30 days', d30, 'tracker:trades30'),
-      orders('Trades · this month', dM, 'tracker:tradesMonth'),
-      { id: 'tracker:profit7', group: g, label: 'Net profit · 7 days', value: netHidden ? MASK : fmtDashboardAmount(d7.net) },
-      { id: 'tracker:profit30', group: g, label: 'Net profit · 30 days', value: netHidden ? MASK : fmtDashboardAmount(d30.net) },
-      { id: 'tracker:profitMonth', group: g, label: 'Net profit · this month', value: netHidden ? MASK : fmtDashboardAmount(dM.net) },
-      { id: 'tracker:volume30', group: g, label: 'USDT sold · 30 days', value: fmtTotal(d30.qty), sub: 'USDT' },
-      { id: 'tracker:margin30', group: g, label: 'Avg margin · 30 days', value: netHidden ? MASK : `${fmtPrice(d30.avgMgn)}%` },
-      { id: 'tracker:stock', group: g, label: 'USDT in stock', value: fmtTotal(stk), sub: 'USDT' },
-      { id: 'tracker:stockCost', group: g, label: 'Stock cost', value: fmtDashboardAmount(stCost) },
-      { id: 'tracker:cash', group: g, label: 'Cash (QAR accounts)', value: fmtDashboardAmount(liveCashQAR) },
-      { id: 'tracker:loans', group: g, label: 'Customer loans owed', value: loansUnpaid.lead ? `${fmtTotal(loansUnpaid.totalRemaining)}` : '0', sub: `${loansUnpaid.debtorCount} debtors` },
-    ];
-  }, [d7, d30, dM, stk, stCost, liveCashQAR, loansUnpaid, fmtDashboardAmount, netHidden]);
+  const { current, save, saving, visible } = useKpiLayout(t.lang === 'ar');
+  const trackerKpiOptions = trackerKpis(t.lang === 'ar', fmtDashboardAmount, netHidden,
+    d7, dM, d30, stk, stCost, liveCashQAR, loansUnpaid);
 
   const cycleHours = useMemo(() => {
     const tradesSorted = [...allTrades].sort((a, b) => a.ts - b.ts);
@@ -710,13 +697,25 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
         isAdminView={isAdminView}
         money={money}
         parts={fiatParts}
-        tiles={tiles}
-        moreTiles={moreTiles}
+        visible={visible}
+        tiles={tiles.filter(x => visible(x.key))}
+        moreTiles={moreTiles.filter(x => visible(x.key))}
         fees={fees}
         cash={{ ...fiatParts(cashView.total), total: fiatParts(cashView.total).n, unit: fiatParts(cashView.total).u, counted: cashView.counted, active: cashView.active, accounts: cashView.accounts }}
         onGo={navigate}
       >
-        <CustomKpis trackerOptions={homeKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />
+        <CustomKpis key={user?.id} layout={current} save={save} saving={saving}
+          overview={[
+            { key: 'total', label: t('dhTotalVolume') },
+            { key: 'net', label: t('dhMyNetProfit') },
+            { key: 'cash', label: t('dhCash') },
+            { key: 'clients', label: t('top5Clients') },
+            { key: 'period', label: t('dhPeriodStats') },
+            { key: 'trend', label: t('dhProfitTrend') },
+            { key: 'months', label: t('dhThisVsLast') },
+            ...tiles, ...moreTiles,
+          ]}
+          trackerOptions={homeKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />
       </DashboardView>
 
       {showCashBox && !isAdminView && (
