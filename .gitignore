@@ -58,3 +58,4 @@ AuthKey_*.p8
 
 # Playwright MCP snapshots and traces
 .playwright-mcp/
+server/agent-build/

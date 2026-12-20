@@ -163,10 +163,10 @@ export function buildTemplateMetadata(template: AgreementTemplate): Record<strin
   const meta: Record<string, unknown> = {};
   const d = template.defaults;
 
-  if (template.dealType === 'arbitrage' || template.dealType === 'investment') {
+  if (['arbitrage', 'investment'].includes(template.dealType)) {
     if (d.counterparty_share_pct != null) meta.counterparty_share_pct = d.counterparty_share_pct;
     if (d.merchant_share_pct != null) meta.merchant_share_pct = d.merchant_share_pct;
-  } else if (template.dealType === 'partnership' || template.dealType === 'profit_share') {
+  } else if (['partnership', 'profit_share'].includes(template.dealType)) {
     if (d.partner_ratio != null) meta.partner_ratio = d.partner_ratio;
     if (d.merchant_ratio != null) meta.merchant_ratio = d.merchant_ratio;
   }

@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
   "rewrites": [
+    { "source": "/api/agent/:route*", "destination": "/api/agent?route=:route*" },
     {
       "source": "/((?!api/|\\.well-known/|downloads/).*)",
       "destination": "/index.html"
