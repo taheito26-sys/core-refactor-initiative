@@ -101,8 +101,8 @@ describe('EGP selling rate advisor', () => {
 
   it('compares the Banque Misr buy-tab average with the required price', async () => {
     answer(false);
-    const offer = (price: number, nick: string, methods: string[]) => ({ price, nick, methods, min: 0, max: 0, available: 0, trades: 0, completion: 1 });
-    show({ ts: 1797760000000, buyOffers: [], banqueMisrSellOffers: [offer(56.1, 'a', ['Banque Misr']), offer(56.14, 'b', ['Instapay', 'Banque Misr']), offer(56.18, 'c', ['Banque Misr'])] });
+    const offer = (price: number, nick: string, methods: string[]) => ({ price, nick, methods, min: 0, max: 0, available: nick === 'small' ? 500 : 5000, trades: 0, completion: 1 });
+    show({ ts: 1797760000000, buyOffers: [], banqueMisrSellOffers: [offer(56.1, 'a', ['Banque Misr']), offer(56.14, 'b', ['Instapay', 'Banque Misr']), offer(56.18, 'c', ['Banque Misr']), offer(50, 'small', ['Banque Misr'])] });
     fireEvent.change(screen.getByLabelText('Reference source'), { target: { value: 'manual' } });
     fireEvent.change(screen.getByLabelText('Manual rate'), { target: { value: '14.84' } });
     expect(screen.getByTestId('misr-average').textContent).toBe('56.14');

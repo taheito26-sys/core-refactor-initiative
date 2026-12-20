@@ -120,23 +120,29 @@ export function sanitizeSettings(raw: unknown): AdvisorSettings {
 // The green Buy tab on Binance: ads of merchants selling USDT for EGP, i.e. the prices Egyptian buyers pay.
 
 export const BANK_MISR_RE = /banque\s*misr|bank\s*misr|misr\s*bank|banquemisr|بنك\s*مصر|بنك\s*مصـر/i;
-export const MISR_TOP_ADS = 8;
+export const MISR_MIN_AVAILABLE_USDT = 3000;
 
-export type MisrAd = { price: number; nick: string; methods: string[] };
-export type MisrMarket = { average: number; best: number; adsUsed: number; adsFound: number };
+export type MisrAd = { price: number; nick: string; methods: string[]; available?: number };
+export type MisrMarket = { average: number; lowest: number; highest: number; adsUsed: number; adsFound: number };
 
-/** Average price of the cheapest Banque Misr ads, one per merchant. Null when no usable ad exists. */
-export function misrMarket(ads: MisrAd[], top = MISR_TOP_ADS): MisrMarket | null {
+/**
+ * Average price of the Banque Misr ads with enough USDT behind them, one per merchant. Small ads are ignored because
+ * they cannot absorb a real trade. Null when no ad qualifies.
+ */
+export function misrMarket(ads: MisrAd[], minAvailable = MISR_MIN_AVAILABLE_USDT): MisrMarket | null {
   const perMerchant = new Map<string, MisrAd>();
+  let found = 0;
   for (const ad of ads) {
     if (!isPositive(ad.price) || !ad.methods.some((m) => BANK_MISR_RE.test(m))) continue;
+    found += 1;
+    if (!(Number(ad.available) >= minAvailable)) continue;
     const seen = perMerchant.get(ad.nick);
-    if (!seen || ad.price < seen.price) perMerchant.set(ad.nick, ad);
+    if (!seen || ad.price > seen.price) perMerchant.set(ad.nick, ad);
   }
-  const sorted = [...perMerchant.values()].sort((a, b) => a.price - b.price);
-  if (!sorted.length) return null;
-  const used = sorted.slice(0, top);
-  return { average: used.reduce((s, a) => s + a.price, 0) / used.length, best: sorted[0].price, adsUsed: used.length, adsFound: sorted.length };
+  const used = [...perMerchant.values()];
+  if (!used.length) return null;
+  const prices = used.map((a) => a.price);
+  return { average: prices.reduce((s, p) => s + p, 0) / prices.length, lowest: Math.min(...prices), highest: Math.max(...prices), adsUsed: used.length, adsFound: found };
 }
 
 export type MarketComparison = {

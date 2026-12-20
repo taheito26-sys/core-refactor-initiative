@@ -95,7 +95,7 @@ export function EgpSellingRateAdvisor({ snapshot: market }: { snapshot?: Snapsho
   const effective = offer && rate ? compareEffectiveRate(offer, target, rate) : null;
   const profit = cost ? profitFigures(target, cost, rate) : null;
 
-  const misr = misrMarket(((market?.banqueMisrSellOffers?.length ? market.banqueMisrSellOffers : market?.buyOffers) ?? []).map((o) => ({ price: o.price, nick: o.nick, methods: o.methods })));
+  const misr = misrMarket(((market?.banqueMisrSellOffers?.length ? market.banqueMisrSellOffers : market?.buyOffers) ?? []).map((o) => ({ price: o.price, nick: o.nick, methods: o.methods, available: o.available })));
   const misrCompare = misr && required ? compareToMarket(required, misr.average, rate) : null;
   const addHouse = () => {
     const r = parse(houseRate);
@@ -239,10 +239,11 @@ export function EgpSellingRateAdvisor({ snapshot: market }: { snapshot?: Snapsho
         <h3 className="font-bold">{L('Binance P2P: Banque Misr buyers', 'بينانس P2P: المشترون عبر بنك مصر')}</h3>
         {misr ? (
           <>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L(`Average, cheapest ${misr.adsUsed} ads`, `المتوسط، أرخص ${misr.adsUsed} إعلان`)}</div><b className="font-mono" dir="ltr" data-testid="misr-average">{num(misr.average)}</b></div>
-              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Best ad', 'أفضل إعلان')}</div><b className="font-mono" dir="ltr">{num(misr.best)}</b></div>
-              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Merchants', 'التجار')}</div><b className="font-mono" dir="ltr">{misr.adsFound}</b></div>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L(`Average, ${misr.adsUsed} ads of 3,000+ USDT`, `المتوسط، ${misr.adsUsed} إعلان بكمية 3,000+ USDT`)}</div><b className="font-mono" dir="ltr" data-testid="misr-average">{num(misr.average)}</b></div>
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Highest (best for you)', 'الأعلى (الأفضل لك)')}</div><b className="font-mono" dir="ltr">{num(misr.highest)}</b></div>
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Lowest (cheapest for buyers)', 'الأدنى (الأرخص للمشتري)')}</div><b className="font-mono" dir="ltr">{num(misr.lowest)}</b></div>
+              <div className="rounded-md border p-2"><div className="text-[10px] text-muted-foreground">{L('Merchants counted', 'التجار المحتسبون')}</div><b className="font-mono" dir="ltr">{misr.adsUsed}/{misr.adsFound}</b></div>
             </div>
             {misrCompare && required && (
               <div className={'rounded-md border p-3 ' + (misrCompare.verdict === 'market_below' ? 'border-amber-500/50 bg-amber-500/10' : 'border-emerald-600/40 bg-emerald-600/10')} data-testid="misr-compare">
@@ -256,7 +257,7 @@ export function EgpSellingRateAdvisor({ snapshot: market }: { snapshot?: Snapsho
                 {misrCompare.impliedQar && <div className="text-[11px]" dir="ltr">{L('Selling at the market average earns', 'البيع بمتوسط السوق يعادل')} {num(misrCompare.impliedQar, 3)} QAR / USDT {L('against your target', 'مقابل هدفك')} {num(target)}</div>}
               </div>
             )}
-            <p className="text-[10px] text-muted-foreground">{L('Ads on the Buy tab (green) that accept Banque Misr, one per merchant, as of the last market scan', 'إعلانات تبويب الشراء (الأخضر) التي تقبل بنك مصر، إعلان لكل تاجر، حسب آخر فحص للسوق')}{market?.ts ? ' · ' + new Date(market.ts).toLocaleTimeString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+            <p className="text-[10px] text-muted-foreground">{L('Ads on the Buy tab (green) that accept Banque Misr, one per merchant, ignoring ads under 3,000 USDT, as of the last market scan', 'إعلانات تبويب الشراء (الأخضر) التي تقبل بنك مصر، إعلان لكل تاجر، دون الإعلانات الأقل من 3,000 USDT، حسب آخر فحص للسوق')}{market?.ts ? ' · ' + new Date(market.ts).toLocaleTimeString(t.lang === 'ar' ? 'ar-QA' : 'en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' }) : ''}</p>
           </>
         ) : (
           <p className="text-muted-foreground" data-testid="no-misr">{L('No Banque Misr ads in the latest market scan.', 'لا توجد إعلانات بنك مصر في آخر فحص للسوق.')}</p>

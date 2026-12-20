@@ -77,19 +77,20 @@ describe('saved settings', () => {
   });
 });
 
-const ad = (price: number, nick: string, ...methods: string[]) => ({ price, nick, methods });
+const ad = (price: number, nick: string, ...methods: string[]) => ({ price, nick, methods, available: 5000 });
 
 describe('Banque Misr buy market', () => {
-  it('averages the cheapest Banque Misr ads, one per merchant, ignoring other methods', () => {
+  it('averages every Banque Misr ad with 3,000+ USDT, one per merchant, ignoring small ads and other methods', () => {
     const ads = [
-      ad(56.1, 'a', 'Instapay', 'Banque Misr'), ad(56.12, 'b', 'Bank Misr'), ad(56.1, 'a', 'Banque Misr'),
-      ad(55.0, 'c', 'Instapay'), ad(56.2, 'd', 'بنك مصر'), ad(57, 'e', 'Misr Bank'),
+      ad(56.1, 'a', 'Instapay', 'Banque Misr'), ad(56.12, 'b', 'Bank Misr'), ad(56.3, 'a', 'Banque Misr'),
+      ad(55.0, 'c', 'Instapay'), ad(56.2, 'd', 'بنك مصر'), { ...ad(50, 'e', 'Misr Bank'), available: 2999 },
     ];
-    const m = misrMarket(ads, 3)!;
-    expect(m.adsFound).toBe(4);
+    const m = misrMarket(ads)!;
+    expect(m.adsFound).toBe(5);
     expect(m.adsUsed).toBe(3);
-    expect(m.best).toBe(56.1);
-    expect(m.average).toBeCloseTo((56.1 + 56.12 + 56.2) / 3, 6);
+    expect(m.highest).toBe(56.3);
+    expect(m.lowest).toBe(56.12);
+    expect(m.average).toBeCloseTo((56.3 + 56.12 + 56.2) / 3, 6);
   });
   it('is null when no ad accepts Banque Misr', () => {
     expect(misrMarket([ad(55, 'a', 'Instapay')])).toBeNull();
