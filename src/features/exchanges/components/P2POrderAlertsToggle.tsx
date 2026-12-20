@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BellRing, Music, Play, Square } from 'lucide-react';
+import { AlertTriangle, BellRing, ChevronDown, Music, Play, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +19,7 @@ import { p2pWatchHealth } from '../p2p-order-alerts';
 import { clearAlarmSound, loadAlarmSound, MAX_ALARM_SOUND_BYTES, saveAlarmSound } from '../p2p-alarm-sound';
 import { unlockP2PAlarmAudio, useAlarm } from '../p2p-alarm-sound';
 
-/** Compact switch on the Orders page for the 20-second Binance P2P order alert. */
+/** One slim row on the Orders page for the Binance P2P order alert; sound and permission options expand on demand. */
 export function P2POrderAlertsToggle() {
   const t = useT();
   const { data: creds } = useExchangeCredentials();
@@ -29,6 +29,7 @@ export function P2POrderAlertsToggle() {
   const [soundName, setSoundName] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [nativePermissions, setNativePermissions] = useState<P2PAlertPermissions | null>(null);
+  const [open, setOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   useAlarm(testing);
 
@@ -86,6 +87,8 @@ export function P2POrderAlertsToggle() {
   const hasBinance = (creds ?? []).some((c) => c.exchange === 'binance');
   if (!hasBinance && !watch?.enabled) return null;
 
+  const blocked = Boolean(watch?.enabled && isAndroid() && nativePermissions
+    && (!nativePermissions.overlay || !nativePermissions.fullScreenIntent));
   const health = p2pWatchHealth(watch, now);
   const status =
     health === 'ok' ? t('p2pWatchOk')
@@ -106,21 +109,33 @@ export function P2POrderAlertsToggle() {
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+    <div className="flex flex-col gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
     <div className="flex items-center gap-2">
       <BellRing className={cn('h-4 w-4 shrink-0', watch?.enabled ? 'text-primary' : 'text-muted-foreground')} />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">{t('p2pWatchLabel')}</div>
-        <div
+      <div className="min-w-0 flex-1 truncate" title={status}>
+        <span className="font-medium">{t('p2pWatchLabel')}</span>
+        <span
           className={cn(
-            'truncate text-xs',
+            'ms-2 text-xs',
+            (health === 'ok' || health === 'starting') && 'hidden sm:inline',
             health === 'error' || health === 'stale' ? 'text-destructive' : 'text-muted-foreground',
           )}
-          title={status}
         >
           {status}
-        </div>
+        </span>
       </div>
+      {watch?.enabled && (
+        <button
+          type="button"
+          className="relative shrink-0 rounded p-1 text-muted-foreground hover:bg-muted"
+          aria-expanded={open || blocked}
+          aria-label={t('p2pAlarmSound')}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ChevronDown className={cn('h-4 w-4 transition-transform', (open || blocked) && 'rotate-180')} />
+          {blocked && <span className="absolute end-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />}
+        </button>
+      )}
       <Switch
         checked={Boolean(watch?.enabled)}
         disabled={setWatch.isPending || (!hasBinance && !watch?.enabled)}
@@ -128,10 +143,9 @@ export function P2POrderAlertsToggle() {
         aria-label={t('p2pWatchLabel')}
       />
     </div>
-    {watch?.enabled && (
+    {watch?.enabled && (open || blocked) && (
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {isAndroid() && nativePermissions
-          && (!nativePermissions.overlay || !nativePermissions.fullScreenIntent) && (
+        {blocked && (
           <div className="w-full rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
