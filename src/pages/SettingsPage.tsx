@@ -1,3 +1,4 @@
+import { AgentSettings } from '@/features/agent/AgentSettings';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -518,6 +519,7 @@ export default function SettingsPage() {
           </Card>
 
           {/* ── Exchange Integrations ── */}
+          {userId && <AgentSettings key={userId} />}
           <ExchangeConnectionsCard />
           <ExchangeBalancesCard />
 
