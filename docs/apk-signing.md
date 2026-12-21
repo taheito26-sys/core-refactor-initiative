@@ -47,7 +47,7 @@ A mismatch is a release blocker. Do not generate another key or publish an APK w
 
 5. Run `npm run guard:signing -- <both APK paths>`.
 6. Run `npm run build`. Vite generates `dist/app-version.json` from the Gradle version and those exact APK files.
-7. Commit and push the APKs and version bump to `main`. Do not edit `dist/app-version.json` manually.
+7. APKs are hosted by GitHub, not Vercel: `vercel-build` does not copy them and `app-version.json` links to `https://raw.githubusercontent.com/taheito26-sys/core-refactor-initiative/main/downloads/<file>`. Update the two links in `public/install.html` to the new version. Commit and push the APKs and version bump to `main`. Do not edit `dist/app-version.json` manually.
 8. Verify the production manifest before asking a user to update.
 
 ## Current migration release

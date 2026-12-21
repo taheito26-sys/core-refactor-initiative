@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
   // local build can never advertise a version it does not host.
   // Raseed Lite (no SMS permissions, for friends) is published beside the
   // full APK as raseed-v<version>-lite.apk and updates only to Lite.
+  // The APK files live in the GitHub repository, not on Vercel; the manifest
+  // points at the raw GitHub file and the build only reads it for size and hash.
   const androidRelease = (variant: "debug" | "lite" = "debug") => {
     try {
       const gradle = readFileSync(path.resolve(__dirname, "android/app/build.gradle"), "utf8");
@@ -44,7 +46,7 @@ export default defineConfig(({ mode }) => {
       return {
         versionCode,
         versionName,
-        apkUrl: `${pwaOrigin}/downloads/${fileName}`,
+        apkUrl: `https://raw.githubusercontent.com/taheito26-sys/core-refactor-initiative/main/downloads/${fileName}`,
         size: apk.length,
         sha256: createHash("sha256").update(apk).digest("hex"),
       };
