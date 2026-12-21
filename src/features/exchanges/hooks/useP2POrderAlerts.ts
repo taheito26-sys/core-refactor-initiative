@@ -55,24 +55,45 @@ export function useP2POrderWatch() {
   });
 }
 
+export type P2PWatchCheck = { ok: boolean; open: number; error?: string } | null;
+
 export function useSetP2POrderWatch() {
   const { userId } = useAuth();
   const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: watchKey(userId) });
+    qc.invalidateQueries({ queryKey: alertsKey(userId) });
+  };
   return useMutation({
-    mutationFn: async (enabled: boolean) => {
+    // The switch moves at once; the server check below can take several seconds and must not hold it back.
+    onMutate: async (enabled: boolean) => {
+      await qc.cancelQueries({ queryKey: watchKey(userId) });
+      const previous = qc.getQueryData<P2POrderWatch | null>(watchKey(userId));
+      qc.setQueryData<P2POrderWatch | null>(watchKey(userId), (old) => (old ? { ...old, enabled } : ({
+        user_id: userId, enabled, last_checked_at: null, last_ok_at: null, last_error: null, created_at: '', updated_at: '',
+      } as P2POrderWatch)));
+      return { previous };
+    },
+    mutationFn: async (enabled: boolean): Promise<Promise<P2PWatchCheck> | null> => {
       const { error } = await supabase
         .from('p2p_order_watch' as any)
         .upsert({ user_id: userId, enabled } as any, { onConflict: 'user_id' });
       if (error) throw error;
       if (!enabled) return null;
       // Check straight away so a bad or missing Binance key shows up now, not later.
-      const { data } = await supabase.functions.invoke('p2p-order-watch', { body: { action: 'check' } });
-      return data as { ok: boolean; open: number; error?: string } | null;
+      return supabase.functions.invoke('p2p-order-watch', { body: { action: 'check' } })
+        .then(({ data, error: invokeError }) => {
+          refresh();
+          return invokeError ? { ok: false, open: 0, error: invokeError.message } : (data as P2PWatchCheck);
+        }, (err: unknown) => {
+          refresh();
+          return { ok: false, open: 0, error: String((err as Error)?.message ?? err) };
+        });
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: watchKey(userId) });
-      qc.invalidateQueries({ queryKey: alertsKey(userId) });
+    onError: (_err, _enabled, context) => {
+      if (context) qc.setQueryData(watchKey(userId), context.previous);
     },
+    onSettled: refresh,
   });
 }
 

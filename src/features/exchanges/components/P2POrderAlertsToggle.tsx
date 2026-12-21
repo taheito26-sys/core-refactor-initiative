@@ -103,10 +103,12 @@ export function P2POrderAlertsToggle() {
 
   const onChange = (enabled: boolean) => {
     setWatch.mutate(enabled, {
-      onSuccess: (result) => {
-        if (!enabled) return;
-        if (result && result.ok === false) toast.error(`${t('p2pWatchError')}: ${result.error ?? ''}`);
-        else toast.success(t('p2pWatchEnabled'));
+      onSuccess: (check) => {
+        if (!enabled || !check) return;
+        void check.then((result) => {
+          if (result && result.ok === false) toast.error(`${t('p2pWatchError')}: ${result.error ?? ''}`);
+          else toast.success(t('p2pWatchEnabled'));
+        });
       },
       onError: (err: any) => toast.error(err?.message ?? String(err)),
     });
