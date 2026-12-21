@@ -49,8 +49,9 @@ import {
 } from '@/features/orders/split-plan';
 import { consumeTrackerImportPrefill, extractImportedReference, buildImportNote } from '@/features/exchanges/tracker-import';
 import { addOrderLink, markTransfersLinked } from '@/features/exchanges/api';
+import { addEditAddition, removeEditAddition, type EditAddition } from '@/features/exchanges/edit-additions';
 import { EXCHANGE_LABELS, type ExchangeTransfer } from '@/features/exchanges/types';
-import { ExchangeInbox, type ExchangeTransferPayload } from '@/features/exchanges/components/ExchangeInbox';
+import { ExchangeInbox, type ExchangeOrderPayload, type ExchangeTransferPayload } from '@/features/exchanges/components/ExchangeInbox';
 import { UsdtTransfersTab } from '@/features/stock/components/UsdtTransfersTab';
 import { MerchantLoanDialog } from '@/features/stock/components/MerchantLoanDialog';
 import { MerchantTransferDialog } from '@/features/stock/components/MerchantTransferDialog';
@@ -476,6 +477,8 @@ export default function OrdersPage() {
   const [editCashDepositAccountId, setEditCashDepositAccountId] = useState('');
   // Manual buy price for edit modal (when not using FIFO stock)
   const [editManualBuyPrice, setEditManualBuyPrice] = useState('');
+  // Exchange records picked in the edit modal, linked to this order on save.
+  const [editAdditions, setEditAdditions] = useState<EditAddition[]>([]);
   // Loaned-order toggle for edit modal — mirrors `isLoanSale` on the new-sale form
   const [editIsLoan, setEditIsLoan] = useState(false);
   const [editIsEmergency, setEditIsEmergency] = useState(false);
@@ -2904,6 +2907,7 @@ export default function OrdersPage() {
     setEditCustomerId(tr.customerId ?? '');
     // Initialize manual buy price from trade (used when usesStock is false)
     setEditManualBuyPrice(tr.manualBuyPrice != null ? String(tr.manualBuyPrice) : '');
+    setEditAdditions([]);
     // Reflect whether this order is already loaned
     setEditIsLoan(loanedTradeIds.has(id));
     setEditIsEmergency(!!loanByTradeId.get(id)?.emergency);
@@ -3018,6 +3022,49 @@ export default function OrdersPage() {
       || (!!splitFirstText.trim() && splitFirstText.trim().toLowerCase() === splitCustomerText.trim().toLowerCase()),
   });
 
+  const applyEditTotals = ({ list, totals }: { list: EditAddition[]; totals: { qty: number; sell: number } }) => {
+    setEditAdditions(list);
+    setEditQty(String(totals.qty));
+    setEditSell(String(totals.sell));
+  };
+
+  const addToEdit = (next: EditAddition) => {
+    applyEditTotals(addEditAddition(editAdditions, { qty: Number(editQty) || 0, sell: Number(editSell) || 0 }, next));
+  };
+
+  const addExchangeOrderToEdit = (o: ExchangeOrderPayload) => addToEdit({
+    kind: 'order', exchange: o.exchange, ids: [o.orderId], amountUSDT: o.amountUSDT, price: o.priceFiat,
+    originalFiat: o.originalFiat,
+    originalFiatAmount: o.originalTotalFiat != null ? round2(o.originalTotalFiat * o.amountUSDT / (o.orderTotalUSDT || o.amountUSDT)) : undefined,
+    note: buildImportNote({
+      exchange: o.exchange, orderNumber: o.orderNumber, ts: o.ts, assigneeName: o.assigneeName, side: 'sold',
+      quoteFiat: baseFiat, priceFiat: o.priceFiat, amountUSDT: o.amountUSDT, needsQarRate: o.needsQarRate,
+      originalFiat: o.originalFiat, originalPriceFiat: o.originalPriceFiat, originalTotalFiat: o.originalTotalFiat,
+    }),
+  });
+
+  const addExchangeTransferToEdit = (p: ExchangeTransferPayload) => {
+    const via = { pay: 'Pay', p2p: 'P2P', internal: 'internal transfer', network: 'network' }[p.kind] ?? 'network';
+    addToEdit({
+      kind: 'transfer', exchange: p.exchange, ids: p.transferIds, amountUSDT: p.amountUSDT, price: 0,
+      note: `Sent via ${EXCHANGE_LABELS[p.exchange]} ${via} (ref ${p.reference}) — counterparty ${p.assigneeName?.trim() || 'unknown counterparty'} — ${new Date(p.ts).toLocaleString()}`,
+    });
+  };
+
+  /** Marks the exchange records added in this edit as belonging to the order. */
+  const linkEditAdditions = (additions: EditAddition[], tradeId: string, buyer: string | undefined) => {
+    if (!additions.length) return;
+    void Promise.all(additions.map(a => a.kind === 'order'
+      ? addOrderLink(a.ids[0], 'trade', tradeId, a.amountUSDT, buyer)
+      : markTransfersLinked(a.ids.map(transferId => ({ transferId, entityType: 'trade' as const, entityId: tradeId })))))
+      .catch(err => console.warn('Failed to mark added exchange records as linked', err))
+      .finally(() => {
+        for (const key of ['exchange-p2p-orders', 'exchange-transfers', 'exchange-p2p-order-links']) {
+          void queryClient.invalidateQueries({ queryKey: [key] });
+        }
+      });
+  };
+
   const saveTradeEdit = async () => {
     if (!editingTradeId) return;
     // Keep the exact placement time unless the merchant really changed the date: the field only
@@ -3110,10 +3157,15 @@ export default function OrdersPage() {
       return;
     }
 
+    const noteForSave = [editNote, ...editAdditions.map(a => a.note)].filter(Boolean).join(' | ');
+    const addedFiat = editAdditions.reduce((sum, a) => sum + (a.originalFiat === existingTrade.originalFiat ? a.originalFiatAmount ?? 0 : 0), 0);
+
     // Build base updated fields
     let updatedFields: Partial<Trade> = {
-      ts, amountUSDT: qty, sellPriceQAR: sell, feeQAR: fee, note: editNote,
+      ts, amountUSDT: qty, sellPriceQAR: sell, feeQAR: fee, note: noteForSave,
       customerId: customerIdForSave, usesStock: editUsesStock,
+      ...(addedFiat > 0 ? { originalFiatAmount: round2((existingTrade.originalFiatAmount ?? 0) + addedFiat) } : {}),
+      ...(editAdditions.length && !existingTrade.importedFrom ? { importedFrom: editAdditions[0].exchange } : {}),
       ...(splitResult ? { note: splitResult.primaryTrade.note, originalFiatAmount: splitResult.primaryTrade.originalFiatAmount } : {}),
       // Include manual buy price when not using FIFO stock
       manualBuyPrice: !editUsesStock ? (parseFloat(editManualBuyPrice) || 0) : undefined,
@@ -3455,6 +3507,8 @@ export default function OrdersPage() {
     } else {
       applyState(finalState);
     }
+
+    linkEditAdditions(editAdditions, editingTradeId, customerLabel(customerIdForSave) || undefined);
 
     if (splitResult) {
       toast.success(t('splitSuccess'));
@@ -6621,6 +6675,34 @@ export default function OrdersPage() {
                 </div>
               )}
 
+              {/* Add another exchange record to this order */}
+              {!isApproved && editingTrade && !splitOpen && (
+                <div style={{ marginBottom: 10, display: 'grid', gap: 6 }}>
+                  <div className="lbl">{t('editAddFromExchange')}</div>
+                  <ExchangeInbox
+                    side="sell"
+                    onPick={addExchangeOrderToEdit}
+                    onPickTransfer={addExchangeTransferToEdit}
+                    activeEntityIds={activeTradeIds}
+                    importedReferences={importedExchangeRefs}
+                    trackerAmounts={savedExchangeAmounts}
+                    customerNames={state.customers.map((c) => c.name)}
+                    monthKey={selectedMonth}
+                  />
+                  {editAdditions.map((a, i) => (
+                    <div key={a.ids.join()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, border: '1px solid color-mix(in srgb, var(--good) 30%, transparent)', borderRadius: 6, padding: '6px 10px', fontSize: 11, color: 'var(--text)' }}>
+                      <span>
+                        + {fmtU(a.amountUSDT)} USDT{a.price > 0 ? ` @ ${fmtP(a.price)}` : ''} · {EXCHANGE_LABELS[a.exchange]}
+                        {a.originalFiat ? ` · ${t('editAddCheckPrice')}` : ''}
+                      </span>
+                      <button type="button" className="rowBtn" onClick={() => applyEditTotals(removeEditAddition(editAdditions, { qty: Number(editQty) || 0, sell: Number(editSell) || 0 }, i))}>
+                        {t('remove')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="field2" style={{ marginBottom: 10 }}>
                 <div className="lbl">{t('dateTime')}</div>
                 <div className="inputBox"><input type="datetime-local" value={editDate} onChange={e => setEditDate(e.target.value)} disabled={isApproved} style={mobileInputStyle} /></div>
@@ -6719,7 +6801,7 @@ export default function OrdersPage() {
               </div>
 
               {/* Split into two customers */}
-              {!isApproved && editingTrade && (
+              {!isApproved && editingTrade && editAdditions.length === 0 && (
                 <div style={{ marginBottom: 16 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: splitOpen ? 10 : 0 }}>
                     <input
