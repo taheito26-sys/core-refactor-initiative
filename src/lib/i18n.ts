@@ -1849,6 +1849,7 @@ const translations = {
   editAddFromExchange: { en: 'Add another transaction to this order', ar: 'إضافة معاملة أخرى إلى هذا الطلب' },
   editAddCheckPrice: { en: 'check the sell price', ar: 'راجع سعر البيع' },
   remove: { en: 'Remove', ar: 'إزالة' },
+  editCashAlreadyHeld: { en: 'Already in cash for this order, only the difference is posted', ar: 'المبلغ المودع سابقاً لهذا الطلب، يُسجَّل الفرق فقط' },
   splitSuccess: { en: 'Order split into two customers', ar: 'تم تقسيم الطلب بين عميلين' },
   splitRemainsOnOrder: { en: 'remains on this order', ar: 'يبقى في هذا الطلب' },
   splitWindowTitle: { en: 'Split between two customers', ar: 'تقسيم بين عميلين' },

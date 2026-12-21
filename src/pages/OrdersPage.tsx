@@ -66,7 +66,7 @@ import { insertCustomerOrderWithFallback } from '@/features/customer/customer-po
 import { myNetOfSale } from '@/features/orders/utils/saleShare';
 import { dealLegAfterSaleEdit, dealLegOfSale } from '@/features/orders/utils/dealShare';
 import { buildDealRowModel, parseDealMeta } from '@/features/orders/utils/dealRowModel';
-import { applyOrderCashDeposit } from '@/features/orders/utils/cashDeposit';
+import { applyOrderCashDeposit, applyOrderCashDepositEdit, orderCashDeposits } from '@/features/orders/utils/cashDeposit';
 import { eligibleDefaultAccounts, resolveDefaultCashAccountId, withDefaultCashAccount } from '@/features/cash/default-accounts';
 import { syncOrderLoan } from '@/features/orders/utils/orderLoan';
 import { canSubmitWithStockCoverage, computeStockCoverage, deriveSaleDraft, markupSellPrice } from '@/features/orders/utils/sale-draft';
@@ -3343,19 +3343,9 @@ export default function OrdersPage() {
     });
     if (splitResult) nextTrades.push(splitResult.secondTrade);
     const baseNextState = { ...state, customers: customersForSave, trades: nextTrades };
-    const existingTradeDeposits = (state.cashLedger || [])
-      .filter(e =>
-        e.type === 'sale_deposit'
-        && e.direction === 'in'
-        && (
-          e.tradeId === editingTradeId
-          || (e.linkedEntityType === 'trade' && e.linkedEntityId === editingTradeId)
-        )
-      );
-    const previousDeposited = existingTradeDeposits.reduce((sum, entry) => sum + entry.amount, 0);
-    const previousDepositAccount = [...existingTradeDeposits].sort((a, b) => b.ts - a.ts)[0];
-
-    const stateWithEditDeposit = applyOrderCashDeposit({
+    const { total: previousDeposited, latest: previousDepositAccount } = orderCashDeposits(state.cashLedger, editingTradeId);
+    const previousRevenue = existingTrade.amountUSDT * existingTrade.sellPriceQAR;
+    let finalState = applyOrderCashDepositEdit({
       nextState: baseNextState,
       cashDepositMode: editCashDepositMode,
       cashDepositAmountRaw: editCashDepositAmount,
@@ -3365,37 +3355,9 @@ export default function OrdersPage() {
       tradeId: editingTradeId,
       baseFiatCurrency: baseFiat,
       note: `${t('saleProceeds')}: ${fmtU(qty)} USDT @ ${fmtP(sell)}`,
+      previousRevenue,
+      adjustmentNote: `${t('ledgerEditAdjust') || 'Order edit adjustment'}: ${fmtU(existingTrade.amountUSDT)}→${fmtU(qty)} USDT, ${fmtP(existingTrade.sellPriceQAR)}→${fmtP(sell)}`,
     });
-
-    const previousRevenue = existingTrade.amountUSDT * existingTrade.sellPriceQAR;
-    const nextRevenue = qty * sell;
-    let finalState = stateWithEditDeposit;
-    if (editCashDepositMode === 'none' && previousRevenue > 0 && previousDeposited > 0 && previousDepositAccount) {
-      const depositRatio = Math.max(0, Math.min(1, previousDeposited / previousRevenue));
-      const targetDeposited = nextRevenue * depositRatio;
-      const adjustment = targetDeposited - previousDeposited;
-      if (Math.abs(adjustment) >= 0.01) {
-        const adjustmentEntry = {
-          id: uid(),
-          ts: Date.now(),
-          type: 'stock_edit_adjust' as const,
-          accountId: previousDepositAccount.accountId,
-          direction: adjustment > 0 ? 'in' as const : 'out' as const,
-          amount: Math.abs(adjustment),
-          currency: previousDepositAccount.currency,
-          linkedEntityType: 'trade' as const,
-          linkedEntityId: editingTradeId,
-          tradeId: editingTradeId,
-          note: `${t('ledgerEditAdjust') || 'Order edit adjustment'}: ${fmtU(existingTrade.amountUSDT)}→${fmtU(qty)} USDT, ${fmtP(existingTrade.sellPriceQAR)}→${fmtP(sell)}`,
-        };
-        const adjustedLedger = [...(stateWithEditDeposit.cashLedger || []), adjustmentEntry];
-        finalState = {
-          ...stateWithEditDeposit,
-          cashLedger: adjustedLedger,
-          cashQAR: deriveCashQAR(stateWithEditDeposit.cashAccounts, adjustedLedger),
-        };
-      }
-    }
 
     // ── Sync the loaned-order flag with this trade's customer loan ──
     const loanSync = syncOrderLoan({
@@ -6923,9 +6885,13 @@ export default function OrdersPage() {
                       const bal = (state.cashLedger || [])
                         .filter(e => e.accountId === selectedAcc.id)
                         .reduce((s, e) => s + (e.direction === 'in' ? e.amount : -e.amount), 0);
-                      const deposit = editCashDepositMode === 'full' ? editRevenue : (parseFloat(editCashDepositAmount) || 0);
+                      const chosen = editCashDepositMode === 'full' ? editRevenue : Math.min(parseFloat(editCashDepositAmount) || 0, editRevenue);
+                      // Only the difference from what this order already deposited is posted.
+                      const held = editingTradeId ? orderCashDeposits(state.cashLedger, editingTradeId).total : 0;
+                      const deposit = held > 0 && chosen > 0 ? chosen - held : chosen;
                       return (
                         <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 4 }}>
+                          {held > 0 && <div style={{ color: 'var(--warn)' }}>{t('editCashAlreadyHeld')}: {fmtC(held)}</div>}
                           {selectedAcc.name}: {fmtC(bal)} → {fmtC(bal + deposit)} QAR
                         </div>
                       );

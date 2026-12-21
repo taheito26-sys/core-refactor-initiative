@@ -139,3 +139,58 @@ export function applyOrderCashDeposit({
     cashQAR: nextCashQAR,
   };
 }
+
+/** What an order currently holds in cash: its sale deposits plus later edit adjustments. */
+export function orderCashDeposits(ledger: CashLedgerEntry[] | undefined, tradeId: string) {
+  const entries = (ledger || []).filter(e =>
+    (e.tradeId === tradeId || (e.linkedEntityType === 'trade' && e.linkedEntityId === tradeId))
+    && (e.type === 'sale_deposit' || e.type === 'stock_edit_adjust'));
+  const total = Math.round(entries.reduce((sum, e) => sum + (e.direction === 'in' ? e.amount : -e.amount), 0) * 100) / 100;
+  const latest = entries.filter(e => e.direction === 'in').sort((a, b) => b.ts - a.ts)[0];
+  return { total, latest };
+}
+
+/**
+ * Cash side of correcting a saved order. The chosen amount is what the order
+ * should hold in total, so only the difference from what it already holds is
+ * posted. With "none", an existing deposit keeps its share of the revenue.
+ */
+export function applyOrderCashDepositEdit({
+  previousRevenue,
+  adjustmentNote,
+  ...input
+}: ApplyOrderCashDepositInput & { tradeId: string; previousRevenue: number; adjustmentNote: string }): TrackerState {
+  const { nextState, tradeId, cashDepositMode, cashDepositAccountId, sell, amountUSDT, now = Date.now() } = input;
+  const { total, latest } = orderCashDeposits(nextState.cashLedger, tradeId);
+  if (!(total > 0) || !latest) return applyOrderCashDeposit(input);
+
+  const revenue = amountUSDT * sell;
+  const target = cashDepositMode === 'full' ? revenue
+    : cashDepositMode === 'partial' ? Math.min(parseFloat(input.cashDepositAmountRaw) || 0, revenue)
+    : previousRevenue > 0 ? revenue * Math.min(1, total / previousRevenue)
+    : total;
+  // An emptied custom amount is not a request to take the money back out.
+  if (cashDepositMode === 'partial' && !(target > 0)) return nextState;
+  const delta = Math.round((target - total) * 100) / 100;
+  if (Math.abs(delta) < 0.01) return nextState;
+
+  // Extra money goes to the chosen account; money taken back leaves the one that received it.
+  const chosen = delta > 0 && cashDepositMode !== 'none'
+    ? (nextState.cashAccounts || []).find(a => a.id === cashDepositAccountId && a.status === 'active' && a.currency === latest.currency)
+    : undefined;
+  const entry: CashLedgerEntry = {
+    id: uid(),
+    ts: now,
+    type: 'stock_edit_adjust',
+    accountId: chosen?.id ?? latest.accountId,
+    direction: delta > 0 ? 'in' : 'out',
+    amount: Math.abs(delta),
+    currency: latest.currency,
+    linkedEntityType: 'trade',
+    linkedEntityId: tradeId,
+    tradeId,
+    note: adjustmentNote,
+  };
+  const ledger = [...(nextState.cashLedger || []), entry];
+  return { ...nextState, cashLedger: ledger, cashQAR: deriveCashQAR(nextState.cashAccounts, ledger) };
+}
