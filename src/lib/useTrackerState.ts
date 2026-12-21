@@ -100,10 +100,14 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   // Shared-funds saves run one at a time. Each waits for the first cloud load, then lays only its own
   // change onto the newest state, so a refresh or an earlier save is never overwritten and never refused.
   const commitQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const refreshRef = useRef<() => Promise<void>>(async () => undefined);
   const waitForCloud = useCallback(async () => {
-    const deadline = Date.now() + 60000;
-    while ((!cloudLoadedRef.current || navigator.onLine === false) && Date.now() < deadline)
-      await new Promise(resolve => setTimeout(resolve, 200));
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    const settleBy = Date.now() + 8000;
+    while ((!cloudLoadedRef.current || navigator.onLine === false) && Date.now() < settleBy) await pause(200);
+    // The first load can be lost (a stalled request or an interrupted session); ask for it once more
+    // instead of making the merchant wait out a minute and then repeat the change.
+    if (!cloudLoadedRef.current) await Promise.race([refreshRef.current(), pause(15000)]);
     if (!cloudLoadedRef.current || navigator.onLine === false)
       throw new Error('No connection to the server. The change was not saved; repeat it when you are back online.');
   }, []);
@@ -260,6 +264,8 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
     const revision = mutationRevision.current;
     try {
       const cloudSnapshot = await loadTrackerStateFromCloud();
+      cloudLoadedRef.current = true;
+      setCloudLoaded(true);
       if (activeTrackerCommits.current || revision !== mutationRevision.current) return;
       const cloudState = cloudSnapshot?.state;
       if (cloudSnapshot && isTrackerDataCleared()) clearedStateLoadedRef.current = true;
@@ -322,6 +328,7 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
       console.error('[useTrackerState] refreshFromCloud failed:', err);
     }
   }, [options.lowStockThreshold, options.priceAlertThreshold, options.range, options.currency]);
+  refreshRef.current = refreshFromCloud;
 
   // Realtime: when tracker_snapshots / cash_accounts / cash_ledger change for
   // this user, re-fetch and re-merge so another device's writes appear
