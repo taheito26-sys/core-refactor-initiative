@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NotebookPen, ShieldCheck } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { SecretVault } from '@/features/notes/vault/SecretVault';
 import { useTheme } from '@/lib/theme-context';
 import { useTrackerState } from '@/lib/useTrackerState';
 import { deleteMerchantNote, saveMerchantNote, type SaveMerchantNoteInput } from '@/lib/merchant-notes';
 import { MerchantNotebook } from '@/features/notes/components/MerchantNotebook';
 import '@/styles/tracker.css';
+import '@/styles/customer-theme.css';
+import '@/features/notes/vault/vault.css';
 
 export default function NotebookPage() {
   const { settings } = useTheme();
@@ -14,6 +19,8 @@ export default function NotebookPage() {
     currency: settings.currency,
   });
   const stateRef = useRef(state);
+  const t = useT();
+  const [tab, setTab] = useState<'notes' | 'vault'>('notes');
 
   useEffect(() => {
     stateRef.current = state;
@@ -49,11 +56,20 @@ export default function NotebookPage() {
   }, [applyState]);
 
   return (
-    <MerchantNotebook
-      notes={state.merchantNotes}
-      onSave={saveNote}
-      onDelete={removeNote}
-      cloudLoaded={cloudLoaded}
-    />
+    <>
+      <div className="vlt-tabs" role="tablist" dir={t.isRTL ? 'rtl' : 'ltr'}>
+        <button type="button" role="tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')}><NotebookPen />{t('vaultTabNotes')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'vault'} onClick={() => setTab('vault')}><ShieldCheck />{t('vaultTabVault')}</button>
+      </div>
+      {/* The vault keeps its secrets out of the tracker state; leaving the tab locks it. */}
+      {tab === 'vault' ? <SecretVault /> : (
+        <MerchantNotebook
+          notes={state.merchantNotes}
+          onSave={saveNote}
+          onDelete={removeNote}
+          cloudLoaded={cloudLoaded}
+        />
+      )}
+    </>
   );
 }

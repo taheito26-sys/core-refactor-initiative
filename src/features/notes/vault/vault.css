@@ -1,0 +1,189 @@
+/* Notes and vault shell in the taheito card look: dark gradient header, light
+   cards, one accent. Colours follow the portal palette tokens. */
+
+.vlt-tabs, .vlt {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.vlt-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: var(--th-al, #d6f5e8);
+}
+
+.vlt-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--th-ink, #0f2a24);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.vlt-tabs button[aria-selected='true'] {
+  background: var(--th-h1, #07231d);
+  color: #fff;
+}
+
+.vlt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 24px;
+  color: var(--th-ink, #0f2a24);
+}
+
+.vlt svg, .vlt-tabs svg { width: 16px; height: 16px; flex: none; }
+
+.vlt-hero {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 18px;
+  border-radius: 18px 18px 34px 34px;
+  background: linear-gradient(135deg, var(--th-h1, #07231d), var(--th-h2, #0c3b30));
+  color: #fff;
+}
+
+.vlt-hero > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+}
+
+.vlt-hero h2 { margin: 0; font-size: 20px; font-weight: 900; color: #fff; }
+.vlt-hero p { margin: 2px 0 0; font-size: 12px; opacity: .8; }
+
+.vlt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(15, 42, 36, .1);
+}
+
+.vlt-card h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; font-weight: 800; color: inherit; }
+.vlt-card p { margin: 0; font-size: 12px; color: #4d5d88; white-space: pre-wrap; }
+
+.vlt-entry { border-inline-start: 4px solid var(--th-a, #10b981); }
+.vlt-entry header { display: flex; justify-content: space-between; gap: 8px; }
+.vlt-entry small, .vlt summary, .vlt-version span { font-size: 11px; color: #6b7a9c; }
+
+.vlt-input, .vlt-search {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--th-edge, #a7e3c8);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--th-ink, #0f2a24);
+  font-size: 16px;
+}
+
+.vlt-masked { -webkit-text-security: disc; }
+.vlt-mono { font-family: var(--lt-font-mono, monospace); }
+
+.vlt-search { display: flex; align-items: center; gap: 8px; padding-block: 0; }
+.vlt-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font-size: 16px; }
+
+.vlt-code {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--th-all, #ecfaf4);
+  color: var(--th-ink, #0f2a24);
+  font-family: var(--lt-font-mono, monospace);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.vlt-row, .vlt-tools, .vlt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vlt-version { justify-content: space-between; margin-top: 6px; }
+
+.vlt-primary, .vlt-ghost, .vlt-chips button, .vlt-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--th-edge, #a7e3c8);
+  background: #fff;
+  color: var(--th-ink, #0f2a24);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vlt-primary { background: var(--th-ad, #047857); border-color: transparent; color: #fff; }
+.vlt-link { border: 0; background: transparent; color: var(--th-ad, #047857); align-self: flex-start; }
+.vlt-danger { color: var(--th-bad, #e11d48); }
+.vlt-chips button.on { background: var(--th-h1, #07231d); color: #fff; }
+.vlt button:disabled { opacity: .45; }
+
+.vlt-check { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; }
+.vlt-warn { padding: 8px 12px; border-radius: 12px; background: #fff4d6; color: #7a5300; font-size: 12px; }
+.vlt-empty { align-items: center; text-align: center; }
+
+/* The notebook takes the same look: its own tokens are re-pointed, markup unchanged. */
+.notes-page {
+  --brand: var(--th-ad, #047857);
+  --text: var(--th-ink, #0f2a24);
+  --muted: #6b7a9c;
+  --card-bg: #fff;
+  --input-bg: var(--th-all2, #f6fcf9);
+  --line: var(--th-al, #d6f5e8);
+  --panel2: var(--th-all, #ecfaf4);
+}
+
+.notes-page .notes-hero {
+  border: 0;
+  border-radius: 18px 18px 34px 34px;
+  background: linear-gradient(135deg, var(--th-h1, #07231d), var(--th-h2, #0c3b30));
+}
+
+.notes-page .notes-hero h1,
+.notes-page .notes-hero p,
+.notes-page .notes-hero .notes-eyebrow,
+.notes-page .notes-hero-stats,
+.notes-page .notes-hero-stats strong { color: #fff; }
+
+.notes-page .notes-hero .notes-secondary-action {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .25);
+  color: #fff;
+}
+
+.notes-page .notes-hero-stats span {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .25);
+}
+
+.notes-page .notes-hero .notes-secondary-action svg { color: #fff; }
+
+.notes-page .rich-note-toolbar select,
+.notes-page .rich-note-toolbar .rich-select {
+  background-color: #fff !important;
+  color: var(--th-ink, #0f2a24) !important;
+  color-scheme: light;
+}
+
+.notes-page .notes-hero-stats span { color: #fff; }
