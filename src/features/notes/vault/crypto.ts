@@ -101,6 +101,13 @@ export async function unlockVault(header: VaultHeader, secret: string, method: U
   return dataKey(await unwrap(header, secret, method));
 }
 
+/** The data key as text, only for handing to the phone's fingerprint-protected store. */
+export async function exportDataKey(header: VaultHeader, passphrase: string): Promise<string> {
+  return toBase64(await unwrap(header, passphrase, 'passphrase'));
+}
+
+export const importDataKey = (text: string): Promise<CryptoKey> => dataKey(fromBase64(text));
+
 /** A new passphrase wrapping for the same data key, proven by the recovery code. */
 export async function rewrapPassphrase(header: VaultHeader, recoveryCode: string, passphrase: string) {
   const raw = await unwrap(header, recoveryCode, 'recovery');

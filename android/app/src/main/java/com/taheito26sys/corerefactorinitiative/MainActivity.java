@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         if (AppVariant.canReadSms(this)) registerPlugin(SmsBalancePlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(P2PAlertPlugin.class);
+        registerPlugin(VaultKeyPlugin.class);
         super.onCreate(savedInstanceState);
         // P2POrderNotifier owns the loud channel id and alarm attributes.
         // Create it before the first FCM token is registered.

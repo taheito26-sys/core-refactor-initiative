@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createVaultKeys, openEntry, rewrapPassphrase, sealEntry, unlockVault } from './crypto';
+import { createVaultKeys, exportDataKey, importDataKey, openEntry, rewrapPassphrase, sealEntry, unlockVault } from './crypto';
 
 const payload = { title: 'Cold wallet', secret: 'abandon ability able', note: '', savedAt: 1 };
 
@@ -14,6 +14,13 @@ describe('secret vault encryption', () => {
     }
     await expect(unlockVault(header, 'wrong passphrase', 'passphrase')).rejects.toBeDefined();
     await expect(openEntry(key, 'someone-else', row)).rejects.toBeDefined();
+  });
+
+  it('opens with the key kept for the fingerprint', async () => {
+    const { header, key } = await createVaultKeys('correct horse battery', 1000);
+    const row = await sealEntry(key, 'user', 'entry', payload);
+    const restored = await importDataKey(await exportDataKey(header, 'correct horse battery'));
+    expect(await openEntry(restored, 'user', row)).toEqual(payload);
   });
 
   it('sets a new passphrase from the recovery code and keeps the entries readable', async () => {

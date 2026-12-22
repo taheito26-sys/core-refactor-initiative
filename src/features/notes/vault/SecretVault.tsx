@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Eye, EyeOff, KeyRound, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, Eye, EyeOff, Fingerprint, KeyRound, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/auth-context';
 import { useT } from '@/lib/i18n';
 import { appendEntries, createVault, loadVault, savePassphrase, type VaultData, type VaultRow } from './api';
 import {
-  createVaultKeys, openEntry, rewrapPassphrase, sealEntry, unlockVault,
+  createVaultKeys, exportDataKey, importDataKey, openEntry, rewrapPassphrase, sealEntry, unlockVault,
   type UnlockMethod, type VaultHeader, type VaultPayload,
 } from './crypto';
+import { clearFingerprintKey, fingerprintStatus, readFingerprintKey, storeFingerprintKey } from './fingerprint';
 import './vault.css';
 
 const MIN_PASSPHRASE = 10;
@@ -64,6 +65,9 @@ export function SecretVault() {
   const [showDraft, setShowDraft] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [finger, setFinger] = useState({ available: false, enrolled: false });
+  const [useFinger, setUseFinger] = useState(true);
+  const askedFinger = useRef(false);
   const [backup, setBackup] = useState<{ userId: string; header: VaultHeader; rows: VaultRow[] } | null>(null);
 
   const reload = useCallback(async () => {
@@ -80,6 +84,12 @@ export function SecretVault() {
   }, [userId]);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  const refreshFinger = useCallback(async () => {
+    if (userId) setFinger(await fingerprintStatus(userId));
+  }, [userId]);
+
+  useEffect(() => { void refreshFinger(); }, [refreshFinger]);
 
   const lock = useCallback(() => {
     setKey(null);
@@ -136,6 +146,46 @@ export function SecretVault() {
     }
   };
 
+  /** Saves the key behind the fingerprint. Declining it never blocks opening the vault. */
+  const enableFinger = async (header: VaultHeader, phrase: string) => {
+    if (!finger.available || !useFinger) return;
+    try {
+      await storeFingerprintKey(userId!, await exportDataKey(header, phrase), t('vaultHeading'), t('cancel'));
+      toast.success(t('vaultFingerOn'));
+    } catch {
+      toast.error(t('vaultFingerNotSet'));
+    }
+    await refreshFinger();
+  };
+
+  const openWithFinger = async () => {
+    setBusy(true);
+    try {
+      const stored = await readFingerprintKey(userId!, t('vaultHeading'), t('vaultUsePassShort'));
+      const latest = await reload();
+      if (latest?.header) await open(await importDataKey(stored), latest.rows);
+    } catch {
+      // Cancelled, or the phone's fingerprints changed: the passphrase form stays.
+      await refreshFinger();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Asks for the finger as soon as the locked vault is shown, once per visit.
+  useEffect(() => {
+    if (key || askedFinger.current || !finger.enrolled || !data?.header) return;
+    askedFinger.current = true;
+    void openWithFinger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, finger.enrolled, data]);
+
+  const turnFingerOff = async () => {
+    await clearFingerprintKey(userId!);
+    await refreshFinger();
+    toast.success(t('vaultFingerOff'));
+  };
+
   const passphraseOk = () => {
     if (passphrase.length < MIN_PASSPHRASE) { toast.error(t('vaultPassShort')); return false; }
     if (passphrase !== confirm) { toast.error(t('vaultPassMismatch')); return false; }
@@ -152,13 +202,16 @@ export function SecretVault() {
     await createVault(pending.header);
     await reload();
     await open(pending.key, []);
+    await enableFinger(pending.header, passphrase);
     setPending(null);
   }, t('vaultSaveFailed'));
 
   const unlock = () => run(async () => {
     const latest = await reload();
     if (!latest?.header) return;
-    await open(await unlockVault(latest.header, secret, method), latest.rows);
+    const phrase = secret;
+    await open(await unlockVault(latest.header, phrase, method), latest.rows);
+    if (!finger.enrolled) await enableFinger(latest.header, phrase);
   }, t('vaultWrong'));
 
   const resetPassphrase = () => {
@@ -255,6 +308,10 @@ export function SecretVault() {
     </>
   );
 
+  const fingerChoice = finger.available && !finger.enrolled && (
+    <label className="vlt-check"><input type="checkbox" checked={useFinger} onChange={e => setUseFinger(e.target.checked)} />{t('vaultFingerUse')}</label>
+  );
+
   let body;
   if (loadFailed) {
     body = (
@@ -282,6 +339,7 @@ export function SecretVault() {
         <h3>{t('vaultSetupTitle')}</h3>
         <p>{t('vaultSetupHint')}</p>
         {passwordFields}
+        {fingerChoice}
         <button type="submit" className="vlt-primary" disabled={busy}>{t('vaultContinue')}</button>
       </form>
     );
@@ -290,9 +348,13 @@ export function SecretVault() {
     body = (
       <form className="vlt-card" onSubmit={e => { e.preventDefault(); if (recovering) resetPassphrase(); else void unlock(); }}>
         <h3><Lock />{t('vaultLocked')}</h3>
+        {finger.enrolled && !recovering && (
+          <button type="button" className="vlt-primary" disabled={busy} onClick={() => void openWithFinger()}><Fingerprint />{t('vaultFingerOpen')}</button>
+        )}
         <input {...PRIVATE_INPUT} type={recovering ? 'text' : 'password'} className="vlt-input" value={secret} onChange={e => setSecret(e.target.value)}
           placeholder={t(recovering ? 'vaultRecoveryCode' : 'vaultPass')} aria-label={t(recovering ? 'vaultRecoveryCode' : 'vaultPass')} />
         {recovering && passwordFields}
+        {!recovering && fingerChoice}
         <button type="submit" className="vlt-primary" disabled={busy || !secret}>{t(recovering ? 'vaultSetNewPass' : 'vaultUnlock')}</button>
         <button type="button" className="vlt-link" onClick={() => { setMethod(recovering ? 'passphrase' : 'recovery'); setSecret(''); }}>
           {t(recovering ? 'vaultUsePass' : 'vaultForgot')}
@@ -307,6 +369,7 @@ export function SecretVault() {
         <div className="vlt-tools">
           <button type="button" className="vlt-primary" disabled={data.offline} onClick={() => { setDraft({ id: null, title: '', secret: '', note: '' }); setShowDraft(false); }}><Plus />{t('vaultAdd')}</button>
           <button type="button" className="vlt-ghost" onClick={lock}><Lock />{t('vaultLock')}</button>
+          {finger.enrolled && <button type="button" className="vlt-ghost" onClick={() => void turnFingerOff()}><Fingerprint />{t('vaultFingerDisable')}</button>}
           <button type="button" className="vlt-ghost" onClick={downloadBackup}><Download />{t('vaultBackup')}</button>
           <button type="button" className="vlt-ghost" disabled={data.offline} onClick={() => fileRef.current?.click()}><Upload />{t('vaultRestore')}</button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={e => { void pickBackup(e.target.files?.[0]); e.target.value = ''; }} />
