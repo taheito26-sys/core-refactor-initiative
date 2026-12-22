@@ -218,6 +218,18 @@ TypeScript is deliberately loose: `strict: false`, `strictNullChecks: false`, `n
 unused-vars lint disabled. Do not turn these on as a drive-by change — a large amount of code
 depends on them.
 
+### The keyboard must never cover the field being typed in
+
+A global rule for every screen, sheet and dialog, handled in one place per surface — do not patch it
+per screen:
+
+- **Android app:** `MainActivity.keepContentAboveKeyboard` shrinks the web view above the keyboard.
+- **Browser / PWA:** `interactive-widget=resizes-content` in the `index.html` viewport meta.
+- **Shared:** `src/platform/keyboard-inset.ts` scrolls the focused field into view.
+
+New sheets and dialogs must cap their height in `dvh` (or with `mobileSheetMaxHeight`) and scroll
+their own content, so they still fit in the shorter window.
+
 ## 6. Routing and access control
 
 `src/App.tsx` holds every route. Three shells:
