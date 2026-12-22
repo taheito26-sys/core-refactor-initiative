@@ -33,6 +33,14 @@ describe('tron watch-only wallet', () => {
     expect(parseTrc20Transfers([rec({}), rec({ value: '1500000' })], ME)).toMatchObject([{ amount: 6.5 }]);
   });
 
+  it('names the recipient, not the fee collector, whichever is listed first', () => {
+    const fee = rec({ from: ME, to: 'FEE', value: '3000000' });
+    const send = rec({ from: ME, to: OTHER, value: '10000000' });
+    for (const records of [[fee, send], [send, fee]]) {
+      expect(parseTrc20Transfers(records, ME)).toMatchObject([{ direction: 'out', amount: 13, counterparty: OTHER }]);
+    }
+  });
+
   it('does not offer a move between own exchange and wallet as a sale or purchase', () => {
     const tr = (over: Partial<ExchangeTransfer>) => ({
       id: 'x', exchange: 'binance', kind: 'network', direction: 'out', asset: 'USDT', amount: 100, reference: 'HASH',

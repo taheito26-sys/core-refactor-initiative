@@ -44,6 +44,8 @@ export interface TronTransferRow {
  */
 export function parseTrc20Transfers(records: unknown[], address: string): TronTransferRow[] {
   const byKey = new Map<string, TronTransferRow>();
+  // A GasFree send pays its fee in the same transaction, so the other side is taken from the largest part.
+  const largest = new Map<string, number>();
   for (const record of records) {
     // deno-lint-ignore no-explicit-any
     const r = record as any;
@@ -56,8 +58,13 @@ export function parseTrc20Transfers(records: unknown[], address: string): TronTr
     const existing = byKey.get(key);
     if (existing) {
       existing.amount = Math.round((existing.amount + amount) * 1e6) / 1e6;
+      if (amount > largest.get(key)!) {
+        largest.set(key, amount);
+        existing.counterparty = (direction === "in" ? r.from : r.to) ?? null;
+      }
       continue;
     }
+    largest.set(key, amount);
     byKey.set(key, {
       kind: "network",
       direction,
