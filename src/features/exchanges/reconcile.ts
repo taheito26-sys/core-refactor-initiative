@@ -91,7 +91,7 @@ export function findPendingExchangeItems(input: {
   }
 
   for (const tr of input.transfers || []) {
-    if (!isUsdt(tr.asset) || tr.dismissed_at) continue;
+    if (!isUsdt(tr.asset) || tr.dismissed_at || tr.own_move) continue;
     if (input.taggedTransferIds?.has(tr.id)) continue;
     if (input.importedReferences.has(tr.reference)) continue;
     if (tr.linked_at && (!tr.linked_entity_id || input.liveEntityIds.has(tr.linked_entity_id))) continue;

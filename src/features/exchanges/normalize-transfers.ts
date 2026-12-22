@@ -1,4 +1,4 @@
-import type { ExchangeTransfer } from './types';
+import { isWalletId, type ExchangeTransfer } from './types';
 
 // OKX funding-ledger bill types for P2P orders. These two are not transfers at all: 116
 // ("Place an order") locks the USDT in escrow when a P2P sell starts, and 118
@@ -118,5 +118,27 @@ export function normalizeExchangeTransfers(transfers: ExchangeTransfer[]): Excha
     if (type === OKX_P2P_ESCROW_LOCK || type === OKX_P2P_ESCROW_RELEASE) continue;
     out.push({ ...tr, kind: 'internal' });
   }
-  return out;
+  return markOwnWalletMoves(out);
+}
+
+/**
+ * Sending from an exchange to the merchant's own wallet (or back) shows up on
+ * both sides with the same transaction hash. Neither side is a sale or a
+ * purchase, so both are marked as an own move. A side already registered in the
+ * tracker is left as it is.
+ */
+function markOwnWalletMoves(transfers: ExchangeTransfer[]): ExchangeTransfer[] {
+  const byHash = new Map<string, ExchangeTransfer[]>();
+  for (const tr of transfers) {
+    if (tr.kind !== 'network') continue;
+    const key = tr.reference.toLowerCase();
+    byHash.set(key, [...(byHash.get(key) ?? []), tr]);
+  }
+  return transfers.map((tr) => {
+    if (tr.kind !== 'network' || tr.linked_at) return tr;
+    const isOwn = (byHash.get(tr.reference.toLowerCase()) ?? []).some(
+      (other) => other.direction !== tr.direction && other.exchange !== tr.exchange && (isWalletId(tr.exchange) || isWalletId(other.exchange)),
+    );
+    return isOwn ? { ...tr, kind: 'internal', own_move: true } : tr;
+  });
 }

@@ -8,7 +8,7 @@ import { useExchangeP2POrders } from '../hooks/useExchangeP2POrders';
 import { useExchangeTransfers } from '../hooks/useExchangeTransfers';
 import { useExchangeOrderLinks } from '../hooks/useExchangeOrderLinks';
 import { MIN_REFERENCE_QUERY, normalizeReferenceQuery, searchReferences, type DetailRow, type ExchangeReferenceHit, type ReferenceScope } from '../reference-search';
-import { EXCHANGE_LABELS, type ExchangeId } from '../types';
+import { EXCHANGE_LABELS, type ExchangeId, EXCHANGE_IDS } from '../types';
 
 const DetailList = ({ rows }: { rows: DetailRow[] }) => (
   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, max-content) 1fr', gap: '2px 10px', fontSize: 10 }}>
@@ -79,10 +79,10 @@ export function ExchangeReferenceSearch({
   const lookup = async () => {
     setLooking(true);
     try {
-      const exchanges: ExchangeId[] = ['binance', 'okx'];
+      const exchanges: ExchangeId[] = EXCHANGE_IDS;
       const outcomes = await Promise.allSettled(exchanges.map((ex) => lookupExchangeReference(ex, query.trim().replace(/^["'`]+|["'`]+$/g, ''))));
       const found = outcomes.reduce((sum, o) => sum + (o.status === 'fulfilled' ? o.value : 0), 0);
-      const failures = outcomes.flatMap((o) => (o.status === 'rejected' && !/No (binance|okx) credentials/i.test(String(o.reason?.message ?? o.reason)) ? [String(o.reason?.message ?? o.reason)] : []));
+      const failures = outcomes.flatMap((o) => (o.status === 'rejected' && !/No (binance|okx|tronlink|trustwallet) credentials/i.test(String(o.reason?.message ?? o.reason)) ? [String(o.reason?.message ?? o.reason)] : []));
       await refresh();
       setLookedUp(normalized);
       if (found > 0) toast.success(t('refLookupFound'));

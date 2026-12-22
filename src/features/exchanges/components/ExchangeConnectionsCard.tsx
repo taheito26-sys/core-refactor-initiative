@@ -8,16 +8,28 @@ import { RefreshCw, Trash2, Loader2, PlugZap } from 'lucide-react';
 import { toast } from 'sonner';
 import { connectExchange, disconnectExchange, syncExchange } from '../api';
 import { useExchangeCredentials, useInvalidateExchangeData } from '../hooks/useExchangeCredentials';
-import { EXCHANGE_LABELS, type ExchangeId } from '../types';
+import { EXCHANGE_IDS, EXCHANGE_LABELS, isWalletId, type ExchangeId } from '../types';
+import { useT } from '@/lib/i18n';
+import { tronAddressHex } from '../../../../supabase/functions/_shared/tron';
 
-function ExchangeConnectForm({ exchange, onConnected }: { exchange: ExchangeId; onConnected: () => void }) {
+function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchange: ExchangeId; usedAddresses: string[]; onConnected: () => void }) {
+  const t = useT();
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handleConnect = async () => {
-    if (!apiKey.trim() || !apiSecret.trim()) {
+    const wallet = isWalletId(exchange);
+    if (wallet && !(await tronAddressHex(apiKey.trim()))) {
+      toast.error(t('walletAddressInvalid'));
+      return;
+    }
+    if (wallet && usedAddresses.includes(apiKey.trim())) {
+      toast.error(t('walletAddressUsed'));
+      return;
+    }
+    if (!wallet && (!apiKey.trim() || !apiSecret.trim())) {
       toast.error('API key and secret are required');
       return;
     }
@@ -49,6 +61,12 @@ function ExchangeConnectForm({ exchange, onConnected }: { exchange: ExchangeId; 
         <span className="font-medium">{EXCHANGE_LABELS[exchange]}</span>
         <Badge variant="outline">Not connected</Badge>
       </div>
+      {isWalletId(exchange) ? (
+        <div className="space-y-1">
+          <Label className="text-xs">{t('walletAddressLabel')}</Label>
+          <Input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="T..." autoComplete="off" spellCheck={false} dir="ltr" />
+        </div>
+      ) : (
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label className="text-xs">API Key</Label>
@@ -65,12 +83,13 @@ function ExchangeConnectForm({ exchange, onConnected }: { exchange: ExchangeId; 
           </div>
         )}
       </div>
+      )}
       <Button size="sm" onClick={handleConnect} disabled={saving}>
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
         Connect
       </Button>
       <p className="text-xs text-muted-foreground">
-        Use a read-only API key (no withdrawal permission). Keys are stored per-account and never shown again.
+        {isWalletId(exchange) ? t('walletAddressOnly') : 'Use a read-only API key (no withdrawal permission). Keys are stored per-account and never shown again.'}
       </p>
     </div>
   );
@@ -82,7 +101,7 @@ export function ExchangeConnectionsCard() {
   const [syncingExchange, setSyncingExchange] = useState<ExchangeId | null>(null);
 
   const connected = new Set((credentials ?? []).map((c) => c.exchange));
-  const allExchanges: ExchangeId[] = ['binance', 'okx'];
+  const usedAddresses = (credentials ?? []).filter((c) => isWalletId(c.exchange)).map((c) => c.api_key);
 
   const handleSync = async (exchange: ExchangeId) => {
     setSyncingExchange(exchange);
@@ -115,7 +134,7 @@ export function ExchangeConnectionsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Connected Exchanges</CardTitle>
+        <CardTitle>Connected Exchanges &amp; Wallets</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {!isLoading &&
@@ -144,10 +163,10 @@ export function ExchangeConnectionsCard() {
             </div>
           ))}
 
-        {allExchanges
+        {EXCHANGE_IDS
           .filter((ex) => !connected.has(ex))
           .map((ex) => (
-            <ExchangeConnectForm key={ex} exchange={ex} onConnected={invalidate} />
+            <ExchangeConnectForm key={ex} exchange={ex} usedAddresses={usedAddresses} onConnected={invalidate} />
           ))}
       </CardContent>
     </Card>

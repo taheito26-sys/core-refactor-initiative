@@ -50,7 +50,7 @@ import { addOrderLink, dismissExchangeRecord, markTransfersLinked } from '@/feat
 import { useQueryClient } from '@tanstack/react-query';
 import { ExchangeReferenceSearch } from '@/features/exchanges/components/ExchangeReferenceSearch';
 import { buildBalanceFixBatch, canApplyBalanceReductions, planManualFix } from '@/features/stock/manual-fix';
-import { EXCHANGE_LABELS, type ExchangeTransfer } from '@/features/exchanges/types';
+import { EXCHANGE_IDS, EXCHANGE_LABELS, isWalletId, usdtTotalsByExchange, type ExchangeId, type ExchangeTransfer } from '@/features/exchanges/types';
 import { P2PAuditButton } from '@/features/exchanges/components/P2PAuditButton';
 import { ExchangeInbox, type ExchangeTransferPayload } from '@/features/exchanges/components/ExchangeInbox';
 import { useExchangeMonthSync } from '@/features/exchanges/hooks/useExchangeMonthSync';
@@ -119,8 +119,8 @@ export default function StockPage() {
   // normal save path can stamp the batch as imported and mark the source row
   // linked. There is no separate import action -- picking only prefills.
   const [pendingImport, setPendingImport] = useState<
-    | { kind: 'order'; orderId: string; exchangeOrderNumber: string; exchange: 'binance' | 'okx'; exchangeCounterparty?: string }
-    | { kind: 'transfer'; transferIds: string[]; exchange: 'binance' | 'okx'; exchangeCounterparty?: string }
+    | { kind: 'order'; orderId: string; exchangeOrderNumber: string; exchange: ExchangeId; exchangeCounterparty?: string }
+    | { kind: 'transfer'; transferIds: string[]; exchange: ExchangeId; exchangeCounterparty?: string }
     | null
   >(null);
   const { data: counterpartyMappings } = useCounterpartyMap();
@@ -309,15 +309,10 @@ export default function StockPage() {
   const wacop = getWACOP(derived);
   const { data: exchangeBalances } = useExchangeBalances();
   /** Spot + funding USDT per exchange, synced from exchange-sync -- not part of the local FIFO stock. */
-  const exchangeUsdtTotals = useMemo(() => {
-    const totals: Record<'binance' | 'okx', number> = { binance: 0, okx: 0 };
-    for (const b of exchangeBalances ?? []) {
-      if (b.asset !== 'USDT') continue;
-      totals[b.exchange] += b.free + b.locked;
-    }
-    return totals;
-  }, [exchangeBalances]);
-  const exchangeUsdtTotal = exchangeUsdtTotals.binance + exchangeUsdtTotals.okx;
+  const exchangeUsdtTotals = useMemo(() => usdtTotalsByExchange(exchangeBalances), [exchangeBalances]);
+  const exchangeUsdtTotal = EXCHANGE_IDS.reduce((sum, id) => sum + exchangeUsdtTotals[id], 0);
+  /** Wallets appear only once connected, so nothing changes for a merchant without one. */
+  const connectedWallets = EXCHANGE_IDS.filter((id) => isWalletId(id) && (exchangeBalances ?? []).some((b) => b.exchange === id));
   /** Match at the stock ledger precision; do not hide a remaining balance difference. */
   const RECONCILIATION_TOLERANCE_USDT = 1e-8;
 
@@ -500,7 +495,7 @@ export default function StockPage() {
   };
 
   const applyExchangeOrderPrefill = useCallback((prefill: {
-    exchange: 'binance' | 'okx';
+    exchange: ExchangeId;
     orderId: string;
     orderNumber: string;
     amountUSDT: number;
@@ -1141,6 +1136,7 @@ export default function StockPage() {
     ...(activeFifoBatch ? [{ key: 'fifo', label: t('activeFifoLayer'), value: `${activeFifoBatch.source || '—'} · ${fmtP(activeFifoBatch.buyPriceQAR)}` }] : []),
     { key: 'binance', label: `${EXCHANGE_LABELS.binance} USDT`, value: fmtU(exchangeUsdtTotals.binance) },
     { key: 'okx', label: `${EXCHANGE_LABELS.okx} USDT`, value: fmtU(exchangeUsdtTotals.okx) },
+    ...connectedWallets.map((id) => ({ key: id, label: `${EXCHANGE_LABELS[id]} USDT`, value: fmtU(exchangeUsdtTotals[id]) })),
   ];
   const v2SearchValue = settings.searchQuery || '';
   const v2Refs = (v2 || taheito) ? orderReferences(state.batches, 'BAT') : new Map<string, string>();
@@ -1549,6 +1545,11 @@ export default function StockPage() {
               value: <>{fmtU(exchangeUsdtTotals.okx)} {localCur('USDT', t.lang)}</>,
               color: '#00d4b4',
             })}
+            {connectedWallets.map((id) => <React.Fragment key={id}>{kpiChip({
+              label: `${EXCHANGE_LABELS[id]} ${localCur('USDT', t.lang)}`,
+              value: <>{fmtU(exchangeUsdtTotals[id])} {localCur('USDT', t.lang)}</>,
+              color: id === 'tronlink' ? '#ff3b30' : '#3375bb',
+            })}</React.Fragment>)}
           </div>
 
           <div className={taheito ? 'th-recon' : undefined} style={{ marginBottom: 9 }}>

@@ -1,3 +1,4 @@
+import type { ExchangeId } from './types';
 import type { TrackerState } from '@/lib/tracker-helpers';
 import type { ExchangeOrderLink } from './hooks/useExchangeOrderLinks';
 import type { ExchangeP2POrder } from './types';
@@ -8,7 +9,7 @@ export const exchangeOrderKey = (exchange: string, reference: string) => `${exch
 /** Rebuild coverage from durable identities on live tracker rows, independently of link-query timing or editable notes. */
 export function trackerOrderAmounts(state: Pick<TrackerState, 'trades' | 'batches'>): Map<string, number> {
   const amounts = new Map<string, number>();
-  const add = (row: { note: string; importedFrom?: 'binance' | 'okx'; exchangeOrderNumber?: string; revisions?: Array<{ before?: { note?: string } }> }, amount: number) => {
+  const add = (row: { note: string; importedFrom?: ExchangeId; exchangeOrderNumber?: string; revisions?: Array<{ before?: { note?: string } }> }, amount: number) => {
     const identity = exchangeRegistration(row);
     if (!identity) return;
     const { reference } = identity;

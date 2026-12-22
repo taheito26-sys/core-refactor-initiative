@@ -5,6 +5,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useT } from '@/lib/i18n';
 import { fmtTotal, getAccountBalance, resolveCustomerName } from '@/lib/tracker-helpers';
 import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
+import { usdtTotalsByExchange } from '@/features/exchanges/types';
 import { PersonalLoansPanel } from './PersonalLoansPanel';
 import { useNetPositionDays, useNetPositionSettings, usePersonalLoans } from '../api';
 import {
@@ -75,9 +76,7 @@ export function NetPositionView({ state, applyState, v2 = false }: { state: Trac
   const included = useMemo(() => new Set(settings?.includedAccounts ?? []), [settings]);
   const exchange = useMemo(() => {
     if (!exchangeBalances) return null;
-    const by = { binance: 0, okx: 0 };
-    for (const b of exchangeBalances) if (b.asset === 'USDT') by[b.exchange] += b.free + b.locked;
-    return by;
+    return usdtTotalsByExchange(exchangeBalances);
   }, [exchangeBalances]);
 
   const customerName = (id: string) => {

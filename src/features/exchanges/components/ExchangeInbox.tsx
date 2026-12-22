@@ -71,6 +71,8 @@ const ACCENT = {
 const EXCHANGE_CHIP: Record<ExchangeId, string> = {
   binance: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/30',
   okx: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 ring-sky-500/30',
+  tronlink: 'bg-red-500/15 text-red-600 dark:text-red-400 ring-red-500/30',
+  trustwallet: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 ring-blue-500/30',
 };
 
 /** Where the record came from on the exchange, which decides how it is read. */
@@ -281,7 +283,7 @@ export function ExchangeInbox({
     () =>
       onPickTransfer
         ? (transfers ?? [])
-            .filter((tr) => tr.direction === transferDirection && !tr.dismissed_at && inSelectedMonth(tr.transfer_time))
+            .filter((tr) => tr.direction === transferDirection && !tr.dismissed_at && !tr.own_move && inSelectedMonth(tr.transfer_time))
             .sort((a, b) => (b.transfer_time ? new Date(b.transfer_time).getTime() : 0) - (a.transfer_time ? new Date(a.transfer_time).getTime() : 0))
         : [],
     [transfers, onPickTransfer, transferDirection, inSelectedMonth],

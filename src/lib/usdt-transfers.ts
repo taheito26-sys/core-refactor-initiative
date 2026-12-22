@@ -1,3 +1,4 @@
+import type { ExchangeId } from '@/features/exchanges/types';
 // ─── USDT borrow / lend movements between merchants ───
 //
 // A merchant regularly borrows USDT from another merchant to complete a
@@ -51,13 +52,13 @@ export type UsdtTransferSource =
   | { type: 'trade'; id: string; partial?: boolean }
   | {
       type: 'exchange';
-      exchange: 'binance' | 'okx';
+      exchange: ExchangeId;
       transferIds: string[];
       reference?: string;
       /** Of transferIds, the ones already dismissed before tagging — left dismissed on undo. */
       preDismissedIds?: string[];
     }
-  | { type: 'exchange_order'; exchange: 'binance' | 'okx'; orderId: string; orderNumber: string; side: 'buy' | 'sell' };
+  | { type: 'exchange_order'; exchange: ExchangeId; orderId: string; orderNumber: string; side: 'buy' | 'sell' };
 
 /**
  * A merchant-to-merchant USDT exchange at cost: not a sale, not an order and

@@ -1,9 +1,10 @@
+import type { ExchangeId } from '@/features/exchanges/types';
 import { extractImportedReference } from '@/features/exchanges/tracker-import';
 
 interface ExchangeRecord {
   id: string;
   note?: string;
-  importedFrom?: 'binance' | 'okx';
+  importedFrom?: ExchangeId;
   exchangeOrderNumber?: string;
   revisions?: Array<{ before?: { note?: string } }>;
 }

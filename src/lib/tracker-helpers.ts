@@ -1,3 +1,4 @@
+import type { ExchangeId } from '@/features/exchanges/types';
 import { isMeaningfulBuyerName, normalizeBuyerName } from './buyer-name.ts';
 // Exact helper functions from the TRACKER_CLOUDFLARE- repo
 import {
@@ -345,7 +346,7 @@ export interface Batch {
   custodyMerchantId?: string;
   custodyRelationshipId?: string;
   /** Set when this batch was imported from a connected exchange, for a visible "already imported" marker. */
-  importedFrom?: 'binance' | 'okx';
+  importedFrom?: ExchangeId;
 }
 
 export type LinkedTradeStatus = 'pending_approval' | 'approved' | 'rejected' | 'cancellation_pending' | 'cancelled';
@@ -417,7 +418,7 @@ export interface Trade {
   /** Id of the trade this one was carved out of by an order split, kept for traceability. */
   splitFromTradeId?: string;
   /** Set when this trade was imported from a connected exchange, for a visible "already imported" marker. */
-  importedFrom?: 'binance' | 'okx';
+  importedFrom?: ExchangeId;
   /**
    * The P2P order's own fiat leg, captured at import time, for a trade that was
    * booked here in a different currency (e.g. sold on Binance for EGP, then

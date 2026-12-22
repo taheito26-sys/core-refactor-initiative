@@ -1,3 +1,4 @@
+import type { ExchangeId } from '@/features/exchanges/types';
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
 import { isFullBuyerName, isMeaningfulBuyerName, normalizeBuyerName } from '@/lib/buyer-name';
 import { canSaveOrderBuyer, materializeOrderBuyer, hasSavedOrderBuyer, resolveSavedOrderBuyer } from '@/features/orders/utils/order-buyer';
@@ -238,7 +239,7 @@ export default function OrdersPage() {
   // linked. There is no separate import action -- picking only prefills.
   const [pendingImport, setPendingImport] = useState<
     | {
-        kind: 'order'; orderId: string; exchange: 'binance' | 'okx'; note: string;
+        kind: 'order'; orderId: string; exchange: ExchangeId; note: string;
         originalFiat?: string; originalFiatAmount?: number; originalFiatPriceUSDT?: number;
         exchangeOrderNumber?: string; exchangeCounterparty?: string;
         /** USDT of this exchange order already registered under other trades. */
@@ -246,7 +247,7 @@ export default function OrdersPage() {
         /** USDT of this order still to register, which is exactly what a split must allocate. */
         remainingUsdt?: number;
       }
-    | { kind: 'transfer'; transferIds: string[]; exchange: 'binance' | 'okx'; note: string; exchangeCounterparty?: string }
+    | { kind: 'transfer'; transferIds: string[]; exchange: ExchangeId; note: string; exchangeCounterparty?: string }
     | null
   >(null);
 
@@ -254,7 +255,7 @@ export default function OrdersPage() {
   const invalidateCounterpartyMap = useInvalidateCounterpartyMap();
 
   const applyExchangeOrderPrefill = useCallback((prefill: {
-    exchange: 'binance' | 'okx';
+    exchange: ExchangeId;
     orderId: string;
     orderNumber: string;
     amountUSDT: number;

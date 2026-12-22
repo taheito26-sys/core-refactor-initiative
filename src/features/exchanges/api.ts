@@ -4,7 +4,7 @@ import type { ExchangeDismissReason, ExchangeId, ExchangeP2POrder } from './type
 export async function connectExchange(params: {
   exchange: ExchangeId;
   apiKey: string;
-  apiSecret: string;
+  apiSecret?: string;
   passphrase?: string;
   label?: string;
 }) {
@@ -16,7 +16,7 @@ export async function connectExchange(params: {
       user_id: userData.user.id,
       exchange: params.exchange,
       api_key: params.apiKey,
-      api_secret: params.apiSecret,
+      api_secret: params.apiSecret ?? '',
       passphrase: params.passphrase || null,
       label: params.label || null,
     },

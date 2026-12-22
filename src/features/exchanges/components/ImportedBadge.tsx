@@ -13,6 +13,14 @@ const EXCHANGE_STYLE: Record<ExchangeId, { chip: string; glow: string }> = {
     chip: 'bg-gradient-to-r from-[#00E4C6] via-[#0B0B0D] to-[#00E4C6] text-white ring-[#00E4C6]/60',
     glow: 'shadow-[0_0_10px_-2px_rgba(0,228,198,0.6)]',
   },
+  tronlink: {
+    chip: 'bg-gradient-to-r from-[#C23631] via-[#FF3B30] to-[#C23631] text-white ring-[#FF3B30]/60',
+    glow: 'shadow-[0_0_10px_-2px_rgba(255,59,48,0.6)]',
+  },
+  trustwallet: {
+    chip: 'bg-gradient-to-r from-[#0500FF] via-[#3375BB] to-[#0500FF] text-white ring-[#3375BB]/60',
+    glow: 'shadow-[0_0_10px_-2px_rgba(51,117,187,0.6)]',
+  },
 };
 
 /** Marks a batch/trade row that was created by importing from a connected exchange. */

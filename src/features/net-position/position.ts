@@ -63,7 +63,7 @@ export interface PositionInput {
   customerName: (customerId: string) => string;
   personalLoans: PersonalLoan[];
   /** USDT on Binance and OKX now; null while it is not known. */
-  exchange: { binance: number; okx: number } | null;
+  exchange: { binance: number; okx: number; tronlink?: number; trustwallet?: number } | null;
   batches: TrackerState['batches'];
   trades: TrackerState['trades'];
   usdtTransfers?: TrackerState['usdtTransfers'];
@@ -131,7 +131,10 @@ export function computePosition(input: PositionInput): Position {
 
   // ── USDT on the exchanges: the live balance only ──
   if (input.exchange) {
-    const entries: Array<[string, string, number]> = [['binance', 'Binance', input.exchange.binance], ['okx', 'OKX', input.exchange.okx]];
+    const entries: Array<[string, string, number]> = [
+      ['binance', 'Binance', input.exchange.binance], ['okx', 'OKX', input.exchange.okx],
+      ['tronlink', 'TronLink', input.exchange.tronlink ?? 0], ['trustwallet', 'Trust Wallet', input.exchange.trustwallet ?? 0],
+    ];
     for (const [id, label, usdt] of entries) {
       if (!(usdt > 0)) continue;
       if (!usdtRateQAR) warn('usdt_unpriced');

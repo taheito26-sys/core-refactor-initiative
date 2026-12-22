@@ -1,7 +1,8 @@
+import type { ExchangeId } from './types';
 /** Exchange records picked while correcting a saved order, added on top of what the order already holds. */
 export interface EditAddition {
   kind: 'order' | 'transfer';
-  exchange: 'binance' | 'okx';
+  exchange: ExchangeId;
   /** The exchange order id, or every transfer folded into one pick. */
   ids: string[];
   amountUSDT: number;

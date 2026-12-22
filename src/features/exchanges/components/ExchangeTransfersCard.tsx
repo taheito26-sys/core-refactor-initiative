@@ -43,7 +43,7 @@ export function ExchangeTransfersCard() {
               </div>
               {tr.linked_at ? (
                 <Badge variant="outline">Linked to tracker</Badge>
-              ) : tr.direction === 'in' ? (
+              ) : tr.direction === 'in' && !tr.own_move ? (
                 <span className="text-xs text-muted-foreground">Add from the Stock page</span>
               ) : null}
             </div>

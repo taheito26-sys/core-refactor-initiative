@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { parseTrc20Transfers, tronAddressHex, USDT_TRC20_CONTRACT } from "../_shared/tron.ts";
 // (touch: trigger CI redeploy)
 
 const corsHeaders = {
@@ -7,7 +8,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-type Exchange = "binance" | "okx";
+type Exchange = "binance" | "okx" | "tronlink" | "trustwallet";
+const isWallet = (exchange: Exchange) => exchange === "tronlink" || exchange === "trustwallet";
 type SyncAction = "balances" | "p2p-orders" | "transfers" | "lookup" | "all";
 
 /** USDT moving in/out by means other than a P2P order (Pay / on-chain). */
@@ -703,6 +705,72 @@ async function fetchOkxP2POrders(creds: Credentials) {
   return orders;
 }
 
+// ── Watch-only Tron wallets (TronLink, Trust Wallet) ──────────────────────
+//
+// The stored "api_key" is the public address. Nothing here can sign or move funds.
+
+const TRONGRID = "https://api.trongrid.io";
+
+async function tronGrid(path: string, body?: unknown) {
+  const key = Deno.env.get("TRONGRID_API_KEY");
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (key) headers["TRON-PRO-API-KEY"] = key;
+  const request = () => fetch(`${TRONGRID}${path}`, body ? { method: "POST", headers, body: JSON.stringify(body) } : { headers });
+  let res = await request();
+  // Without an API key TronGrid allows only a few calls a second.
+  for (let attempt = 1; res.status === 429 && attempt <= 3; attempt++) {
+    await new Promise((done) => setTimeout(done, attempt * 1500));
+    res = await request();
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json) throw new Error(`Tron network request failed (${res.status})`);
+  return json;
+}
+
+async function walletAddress(creds: Credentials): Promise<{ address: string; hex: string }> {
+  const address = creds.api_key.trim();
+  const hex = await tronAddressHex(address);
+  if (!hex) throw new Error("That is not a valid Tron (TRC20) address");
+  return { address, hex };
+}
+
+async function fetchTronBalances(creds: Credentials) {
+  const { address, hex } = await walletAddress(creds);
+  // Asked of the USDT contract itself: an address that only ever received USDT has no account record.
+  const call = await tronGrid("/wallet/triggerconstantcontract", {
+    owner_address: address,
+    contract_address: USDT_TRC20_CONTRACT,
+    function_selector: "balanceOf(address)",
+    parameter: hex.padStart(64, "0"),
+    visible: true,
+  });
+  const word = call.constant_result?.[0];
+  if (!word) throw new Error("Could not read the USDT balance");
+  const account = await tronGrid(`/v1/accounts/${address}`);
+  const rows = [
+    { asset: "USDT", free: Number(BigInt(`0x${word}`)) / 1e6 },
+    // TRX pays the network fee of every USDT send.
+    { asset: "TRX", free: Number(account.data?.[0]?.balance ?? 0) / 1e6 },
+  ];
+  return rows.map((r) => ({ ...r, account_type: "spot" as const, locked: 0 }));
+}
+
+async function fetchTronTransfers(creds: Credentials, sinceMs: number | null): Promise<{ rows: TransferRow[]; failures: string[] }> {
+  const { address } = await walletAddress(creds);
+  const records: unknown[] = [];
+  let fingerprint = "";
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ limit: "200", only_confirmed: "true", contract_address: USDT_TRC20_CONTRACT });
+    if (sinceMs) query.set("min_timestamp", String(sinceMs));
+    if (fingerprint) query.set("fingerprint", fingerprint);
+    const json = await tronGrid(`/v1/accounts/${address}/transactions/trc20?${query}`);
+    records.push(...(json.data ?? []));
+    fingerprint = json.meta?.fingerprint ?? "";
+    if (!fingerprint) break;
+  }
+  return { rows: parseTrc20Transfers(records, address), failures: [] };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -743,7 +811,7 @@ Deno.serve(async (req: Request) => {
     const endTimestamp = typeof body.endTimestamp === "number" ? body.endTimestamp : undefined;
     const p2pRange = startTimestamp != null && endTimestamp != null ? { startTimestamp, endTimestamp } : undefined;
 
-    if (exchange !== "binance" && exchange !== "okx") {
+    if (!["binance", "okx", "tronlink", "trustwallet"].includes(exchange)) {
       return new Response(JSON.stringify({ error: `Unknown exchange: ${exchange}` }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -803,7 +871,9 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const { rows, failures } = exchange === "binance"
+      const { rows, failures } = isWallet(exchange)
+        ? await fetchTronTransfers(creds, null).then((r) => ({ ...r, rows: r.rows.filter((row) => sameRef(row.reference, reference)) }))
+        : exchange === "binance"
         ? await lookupBinanceTransfer(creds, reference)
         : await lookupOkxTransfer(creds, reference);
       const found = await upsertTransferRows(admin, userId, exchange, rows);
@@ -823,7 +893,9 @@ Deno.serve(async (req: Request) => {
       const partnerThrottled = !!forMerchantId && lastSync > 0 && Date.now() - lastSync < 60_000;
       if (!partnerThrottled) {
         try {
-          const balances = exchange === "binance"
+          const balances = isWallet(exchange)
+            ? await fetchTronBalances(creds)
+            : exchange === "binance"
             ? await fetchBinanceBalances(creds)
             : await fetchOkxBalances(creds);
 
@@ -861,7 +933,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (action === "p2p-orders" || action === "all") {
+    if ((action === "p2p-orders" || action === "all") && !isWallet(exchange)) {
       try {
         const orders = exchange === "binance"
           ? await fetchBinanceP2POrders(creds, p2pRange)
@@ -899,7 +971,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === "transfers" || action === "all") {
       try {
-        const { rows: rawTransfers, failures } = exchange === "binance"
+        const { rows: rawTransfers, failures } = isWallet(exchange)
+          ? await fetchTronTransfers(creds, Date.now() - LOOKUP_WINDOW_MS)
+          : exchange === "binance"
           ? await fetchBinanceTransfers(creds)
           : await fetchOkxTransfers(creds);
 
@@ -958,7 +1032,7 @@ Deno.serve(async (req: Request) => {
 
     // Only fail the whole request if every requested section failed outright
     // (a section that returned partial data alongside a warning still counts as succeeded).
-    const requestedSections = action === "all" ? 3 : 1;
+    const requestedSections = action === "all" ? (isWallet(exchange) ? 2 : 3) : 1;
     const hardFailures = Object.keys(errors).filter((section) => !(section in summary));
     if (hardFailures.length >= requestedSections) {
       return new Response(JSON.stringify({ error: combinedError }), {

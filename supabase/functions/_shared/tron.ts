@@ -1,0 +1,75 @@
+// Watch-only reading of a Tron address: only public data, never a key.
+
+export const USDT_TRC20_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+
+/** Smaller incoming amounts are ignored: scammers send dust from look-alike addresses to get them copied. */
+export const MIN_TRANSFER_USDT = 1;
+
+const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** The 20-byte account id of a Tron address as hex, or null when the address or its checksum is wrong. */
+export async function tronAddressHex(address: string): Promise<string | null> {
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return null;
+  let n = 0n;
+  for (const ch of address) n = n * 58n + BigInt(BASE58.indexOf(ch));
+  const hex = n.toString(16).padStart(50, "0");
+  if (hex.length !== 50 || !hex.startsWith("41")) return null;
+  const bytes = new Uint8Array(25);
+  for (let i = 0; i < 25; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  const first = await crypto.subtle.digest("SHA-256", bytes.slice(0, 21));
+  const second = new Uint8Array(await crypto.subtle.digest("SHA-256", first));
+  if (toHex(second.slice(0, 4)) !== toHex(bytes.slice(21))) return null;
+  return toHex(bytes.slice(1, 21));
+}
+
+export interface TronTransferRow {
+  kind: "network";
+  direction: "in" | "out";
+  asset: "USDT";
+  amount: number;
+  status: "completed";
+  reference: string;
+  counterparty: string | null;
+  network: "TRC20";
+  transfer_time: string | null;
+  raw: unknown;
+}
+
+/**
+ * Turns TronGrid TRC20 records into transfer rows. Other tokens (including
+ * fakes that call themselves USDT), approvals and dust are left out, and several
+ * movements to the same side inside one transaction are added together.
+ */
+export function parseTrc20Transfers(records: unknown[], address: string): TronTransferRow[] {
+  const byKey = new Map<string, TronTransferRow>();
+  for (const record of records) {
+    // deno-lint-ignore no-explicit-any
+    const r = record as any;
+    if (r?.type !== "Transfer" || r.token_info?.address !== USDT_TRC20_CONTRACT) continue;
+    if (r.from === r.to || (r.from !== address && r.to !== address)) continue;
+    const direction: "in" | "out" = r.to === address ? "in" : "out";
+    const amount = Number(r.value) / 1e6;
+    if (!r.transaction_id || !(amount > 0)) continue;
+    const key = `${direction}|${r.transaction_id}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.amount = Math.round((existing.amount + amount) * 1e6) / 1e6;
+      continue;
+    }
+    byKey.set(key, {
+      kind: "network",
+      direction,
+      asset: "USDT",
+      amount,
+      status: "completed",
+      reference: String(r.transaction_id),
+      counterparty: (direction === "in" ? r.from : r.to) ?? null,
+      network: "TRC20",
+      transfer_time: r.block_timestamp ? new Date(Number(r.block_timestamp)).toISOString() : null,
+      raw: r,
+    });
+  }
+  return [...byKey.values()].filter((row) => row.amount >= MIN_TRANSFER_USDT);
+}

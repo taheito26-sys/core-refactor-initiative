@@ -1,9 +1,23 @@
-export type ExchangeId = 'binance' | 'okx';
+export type ExchangeId = 'binance' | 'okx' | 'tronlink' | 'trustwallet';
 
 export const EXCHANGE_LABELS: Record<ExchangeId, string> = {
   binance: 'Binance',
   okx: 'OKX',
+  tronlink: 'TronLink',
+  trustwallet: 'Trust Wallet',
 };
+
+export const EXCHANGE_IDS = Object.keys(EXCHANGE_LABELS) as ExchangeId[];
+
+/** A wallet is watch-only: connected by its public Tron address, with no API key or secret. */
+export const isWalletId = (id: string): boolean => id === 'tronlink' || id === 'trustwallet';
+
+/** USDT held per exchange and wallet, spot and funding together. */
+export function usdtTotalsByExchange(balances: Array<{ exchange: ExchangeId; asset: string; free: number; locked: number }> | undefined): Record<ExchangeId, number> {
+  const totals: Record<ExchangeId, number> = { binance: 0, okx: 0, tronlink: 0, trustwallet: 0 };
+  for (const b of balances ?? []) if (b.asset === 'USDT') totals[b.exchange] += b.free + b.locked;
+  return totals;
+}
 
 export interface ExchangeCredential {
   id: string;
@@ -116,5 +130,7 @@ export interface ExchangeTransfer {
   dismiss_note?: string | null;
   /** The exchange's own record, exactly as returned. */
   raw?: Record<string, unknown> | null;
+  /** Set on read: this wallet transfer is one side of a move between the merchant's own accounts. */
+  own_move?: boolean;
   created_at: string;
 }

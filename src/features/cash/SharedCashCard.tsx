@@ -6,6 +6,7 @@ import { fmtTotal, type CashAccount, type CashLedgerEntry } from '@/lib/tracker-
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
+import { EXCHANGE_IDS, type ExchangeId } from '@/features/exchanges/types';
 import { supabase } from '@/integrations/supabase/client';
 import { cashShareSources, exchangeShareSources, groupReceived, pairKey, planShareChange, planShareSync } from './cash-shares-model';
 import { useCashShares } from './useCashShares';
@@ -62,11 +63,11 @@ export function SharedCashCard({ accounts, ledger, loaded }: Props) {
   const sharingNow = cs.connections.map(c => ({ ...c, rows: cs.mine.filter(r => r.recipient_merchant_id === c.merchantId) })).filter(c => c.rows.length);
   const received = groupReceived(cs.received);
   const exchangeShares = useMemo(() => {
-    const pairs = new Map<string, { merchantId: string; exchange: 'binance' | 'okx' }>();
+    const pairs = new Map<string, { merchantId: string; exchange: ExchangeId }>();
     for (const g of received) for (const r of g.rows) {
       if (r.account_type !== 'exchange' || !r.account_id.startsWith('exchange:')) continue;
       const exchange = r.account_id.slice('exchange:'.length);
-      if (exchange === 'binance' || exchange === 'okx') pairs.set(`${g.merchantId}:${exchange}`, { merchantId: g.merchantId, exchange });
+      if (EXCHANGE_IDS.includes(exchange as ExchangeId)) pairs.set(`${g.merchantId}:${exchange}`, { merchantId: g.merchantId, exchange: exchange as ExchangeId });
     }
     return [...pairs.values()];
   }, [received]);
