@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,12 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
   const [apiSecret, setApiSecret] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [saving, setSaving] = useState(false);
+  // The address is read from the box itself: some phones fill it without sending a change event.
+  const addressRef = useRef<HTMLInputElement>(null);
 
   const handleConnect = async () => {
     const wallet = isWalletId(exchange);
-    const key = wallet ? cleanTronAddress(apiKey) : apiKey.trim();
+    const key = wallet ? cleanTronAddress(addressRef.current?.value ?? '') : apiKey.trim();
     if (wallet && !(await tronAddressHex(key))) {
       // The length tells a cut-off or doubled paste apart from a mistyped character.
       toast.error(`${t('walletAddressInvalid')} (${key.length}/34)`);
@@ -44,6 +46,7 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
       await connectExchange({ exchange, apiKey: key, apiSecret: apiSecret.trim(), passphrase: passphrase.trim() || undefined });
       toast.success(`${EXCHANGE_LABELS[exchange]} connected — syncing now`);
       setApiKey('');
+      if (addressRef.current) addressRef.current.value = '';
       setApiSecret('');
       setPassphrase('');
       onConnected();
@@ -66,7 +69,7 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
       {isWalletId(exchange) ? (
         <div className="space-y-1">
           <Label className="text-xs">{t('walletAddressLabel')}</Label>
-          <Input value={apiKey} onChange={(e) => setApiKey(cleanTronAddress(e.target.value))} placeholder="T..." autoComplete="off" spellCheck={false} dir="ltr" />
+          <Input ref={addressRef} defaultValue="" placeholder="T..." autoComplete="off" spellCheck={false} dir="ltr" />
         </div>
       ) : (
       <div className="grid gap-2 sm:grid-cols-2">
