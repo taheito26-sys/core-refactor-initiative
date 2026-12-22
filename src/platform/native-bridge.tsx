@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { installKeyboardInset } from "@/platform/keyboard-inset";
 import { useNavigate } from "react-router-dom";
 import {
   extractRouteFromAppUrl,
@@ -64,6 +65,8 @@ async function initializeNativePushScaffold() {
 
 export function NativePlatformBootstrap() {
   const navigate = useNavigate();
+
+  useEffect(() => installKeyboardInset(), []);
 
   useEffect(() => {
     const runtimeMode = getRuntimeMode();
