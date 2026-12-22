@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowRight, ArrowUp, BarChart3, CalendarDays, Crown, Layers, Target, Wallet,
+  ArrowDown, ArrowRight, ArrowUp, BarChart3, CalendarDays, Crown, Landmark, Layers, Target, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useT } from '@/lib/i18n';
@@ -48,6 +48,15 @@ export interface HomeCash {
   accounts: Array<{ name: string; balance: number; shown: string }>;
 }
 
+/** USDT held on one connected exchange or wallet. */
+export interface HomeExchangeHolding {
+  id: string;
+  name: string;
+  usdt: number;
+  shown: string;
+  tone: Tone;
+}
+
 interface DashboardHomeProps {
   points: DashPoint[];
   allPoints: DashPoint[];
@@ -65,6 +74,8 @@ interface DashboardHomeProps {
   /** Trading fees paid inside the selected period. */
   fees: number;
   cash: HomeCash;
+  /** Where the exchange balance sits; with none, the plain tile stays. */
+  holdings?: HomeExchangeHolding[];
   onGo: (path: string) => void;
   /** The My KPIs card. */
   children?: ReactNode;
@@ -100,7 +111,7 @@ function Delta({ pct, label }: { pct: number | null; label: string }) {
 
 /** The merchant dashboard home: every colour comes from the active theme's variables. */
 export function DashboardHome({
-  points, allPoints, win, rangeText, comparisonText, now, lang, isAdminView, money, parts, tiles, moreTiles, fees, cash, onGo, children,
+  points, allPoints, win, rangeText, comparisonText, now, lang, isAdminView, money, parts, tiles, moreTiles, fees, cash, holdings = [], onGo, children,
 }: DashboardHomeProps) {
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -157,6 +168,14 @@ export function DashboardHome({
   const margin = cur.vol > 0 ? (cur.net / cur.vol) * 100 : 0;
   const totalCash = cash.accounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
 
+  const held = holdings.reduce((s, h) => s + Math.max(0, h.usdt), 0);
+  const share = (usdt: number) => `${held > 0 ? ((Math.max(0, usdt) / held) * 100).toFixed(1) : '0.0'}%`;
+  const exchangeTile = tiles.find(x => x.key === 'exchange');
+  // With the balance on its own card, stock cover takes its place so the grid keeps no hole.
+  const cover = holdings.length ? moreTiles.find(x => x.key === 'cover') : undefined;
+  const mainTiles = holdings.length ? tiles.flatMap(x => (x.key === 'exchange' ? (cover ? [cover] : []) : [x])) : tiles;
+  const restTiles = cover ? moreTiles.filter(x => x !== cover) : moreTiles;
+
   const renderTile = (tile: HomeTile) => (
     <section key={tile.key} className={`dh-card dh-tile${tile.path ? ' link' : ''}`} style={{ ['--tone' as string]: toneVar(tile.tone) }}
       onClick={tile.path && !isAdminView ? () => onGo(tile.path as string) : undefined}>
@@ -211,7 +230,36 @@ export function DashboardHome({
       />
 
       {/* Six figures */}
-      <div className="dh-tiles">{tiles.map(renderTile)}</div>
+      <div className="dh-tiles">{mainTiles.map(renderTile)}</div>
+
+      {/* Exchange and wallet balances */}
+      {holdings.length > 0 && exchangeTile && (
+        <section className="dh-card dh-cash dh-exchange" style={{ ['--tone' as string]: 'var(--brand)', ['--dh-cash' as string]: 'var(--brand)' }}>
+          <div className="dh-cash-l">
+            <span className="dh-ic big solid"><Landmark /></span>
+            <div>
+              <h3>{exchangeTile.label}</h3>
+              <div className="dh-val"><b>{exchangeTile.value}</b><small>USDT</small></div>
+              <div className="dh-sub">{exchangeTile.sub}</div>
+            </div>
+          </div>
+          {held > 0 && (
+            <div className="dh-cash-bar">
+              {holdings.filter(h => h.usdt > 0).map(h => (
+                <i key={h.id} style={{ flexGrow: h.usdt, background: toneVar(h.tone) }} title={`${h.name} ${share(h.usdt)}`} />
+              ))}
+            </div>
+          )}
+          <ul className="dh-cash-legend">
+            {holdings.map(h => (
+              <li key={h.id}><i style={{ background: toneVar(h.tone) }} />{h.name}<b>{h.shown}</b><span dir="ltr">({share(h.usdt)})</span></li>
+            ))}
+          </ul>
+          {!isAdminView && (
+            <button type="button" className="dh-btn out" onClick={() => onGo('/trading/stock')}>{t('dhOpenStock')}<ArrowRight /></button>
+          )}
+        </section>
+      )}
 
       {/* Cash */}
       <section className="dh-card dh-cash" style={{ ['--tone' as string]: 'var(--dh-cash, var(--warn))' }}>
@@ -280,7 +328,7 @@ export function DashboardHome({
       {/* More metrics */}
       <section className="dh-more">
         <h2 className="dh-sec-t">{t('dhMoreMetrics')}</h2>
-        <div className="dh-tiles">{moreTiles.map(renderTile)}</div>
+        <div className="dh-tiles">{restTiles.map(renderTile)}</div>
       </section>
 
       <div className="dh-pair">

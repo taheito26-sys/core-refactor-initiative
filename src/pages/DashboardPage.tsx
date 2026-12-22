@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useQuery } from '@tanstack/react-query';
 import { CashBoxManager } from '@/features/dashboard/components/CashBoxManager';
 import { useExchangeBalances } from '@/features/exchanges/hooks/useExchangeBalances';
+import { EXCHANGE_IDS, EXCHANGE_LABELS, usdtTotalsByExchange } from '@/features/exchanges/types';
 import { saveTrackerStateNow } from '@/lib/tracker-sync';
 import { clearCashStateFromCloud } from '@/lib/cash-sync';
 import { toast } from 'sonner';
@@ -105,6 +106,14 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
       if (b.asset === 'USDT') total += b.free + b.locked;
     }
     return total;
+  }, [exchangeBalances]);
+
+  const holdings = useMemo(() => {
+    const totals = usdtTotalsByExchange(exchangeBalances);
+    const tones = { binance: 'warn', okx: 'brand', tronlink: 'bad', trustwallet: 'good' } as const;
+    return EXCHANGE_IDS
+      .filter((id) => (exchangeBalances ?? []).some((b) => b.exchange === id))
+      .map((id) => ({ id, name: EXCHANGE_LABELS[id], usdt: totals[id], shown: fmtU(totals[id], 0), tone: tones[id] }));
   }, [exchangeBalances]);
 
   const dashboardQarPerUsdt = useMemo(() => {
@@ -714,6 +723,7 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
         moreTiles={moreTiles}
         fees={fees}
         cash={{ ...fiatParts(cashView.total), total: fiatParts(cashView.total).n, unit: fiatParts(cashView.total).u, counted: cashView.counted, active: cashView.active, accounts: cashView.accounts }}
+        holdings={holdings}
         onGo={navigate}
       >
         <CustomKpis trackerOptions={homeKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />

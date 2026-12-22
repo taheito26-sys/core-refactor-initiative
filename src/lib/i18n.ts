@@ -100,6 +100,7 @@ const translations = {
   dhAvgCost: { en: 'Avg Cost', ar: 'متوسط التكلفة' },
   dhVsP2p: { en: 'vs P2P', ar: 'مقابل P2P' },
   dhCash: { en: 'Cash (QAR)', ar: 'النقد (ريال)' },
+  dhOpenStock: { en: 'Open Stock', ar: 'فتح المخزون' },
   dhOpenCash: { en: 'Open Cash Management', ar: 'فتح إدارة النقد' },
   dhNetProfitTab: { en: 'Net Profit', ar: 'صافي الربح' },
   dhClient: { en: 'Client', ar: 'العميل' },
