@@ -10,7 +10,7 @@ import { connectExchange, disconnectExchange, syncExchange } from '../api';
 import { useExchangeCredentials, useInvalidateExchangeData } from '../hooks/useExchangeCredentials';
 import { EXCHANGE_IDS, EXCHANGE_LABELS, isWalletId, type ExchangeId } from '../types';
 import { useT } from '@/lib/i18n';
-import { tronAddressHex } from '../../../../supabase/functions/_shared/tron';
+import { cleanTronAddress, tronAddressHex } from '../../../../supabase/functions/_shared/tron';
 
 function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchange: ExchangeId; usedAddresses: string[]; onConnected: () => void }) {
   const t = useT();
@@ -21,11 +21,13 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
 
   const handleConnect = async () => {
     const wallet = isWalletId(exchange);
-    if (wallet && !(await tronAddressHex(apiKey.trim()))) {
-      toast.error(t('walletAddressInvalid'));
+    const key = wallet ? cleanTronAddress(apiKey) : apiKey.trim();
+    if (wallet && !(await tronAddressHex(key))) {
+      // The length tells a cut-off or doubled paste apart from a mistyped character.
+      toast.error(`${t('walletAddressInvalid')} (${key.length}/34)`);
       return;
     }
-    if (wallet && usedAddresses.includes(apiKey.trim())) {
+    if (wallet && usedAddresses.includes(key)) {
       toast.error(t('walletAddressUsed'));
       return;
     }
@@ -39,7 +41,7 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
     }
     setSaving(true);
     try {
-      await connectExchange({ exchange, apiKey: apiKey.trim(), apiSecret: apiSecret.trim(), passphrase: passphrase.trim() || undefined });
+      await connectExchange({ exchange, apiKey: key, apiSecret: apiSecret.trim(), passphrase: passphrase.trim() || undefined });
       toast.success(`${EXCHANGE_LABELS[exchange]} connected — syncing now`);
       setApiKey('');
       setApiSecret('');
@@ -64,7 +66,7 @@ function ExchangeConnectForm({ exchange, usedAddresses, onConnected }: { exchang
       {isWalletId(exchange) ? (
         <div className="space-y-1">
           <Label className="text-xs">{t('walletAddressLabel')}</Label>
-          <Input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="T..." autoComplete="off" spellCheck={false} dir="ltr" />
+          <Input value={apiKey} onChange={(e) => setApiKey(cleanTronAddress(e.target.value))} placeholder="T..." autoComplete="off" spellCheck={false} dir="ltr" />
         </div>
       ) : (
       <div className="grid gap-2 sm:grid-cols-2">

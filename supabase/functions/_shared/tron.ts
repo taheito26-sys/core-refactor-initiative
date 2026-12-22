@@ -24,6 +24,16 @@ export async function tronAddressHex(address: string): Promise<string | null> {
   return toHex(bytes.slice(1, 21));
 }
 
+/**
+ * The address inside pasted text. Phones add invisible direction marks, spaces
+ * and line breaks, and share sheets add words around it; the checksum still
+ * decides whether what is picked out is a real address.
+ */
+export function cleanTronAddress(text: string): string {
+  const visible = text.replace(/[\s\p{Cc}\p{Cf}]/gu, "");
+  return visible.match(/T[1-9A-HJ-NP-Za-km-z]{33}/)?.[0] ?? visible;
+}
+
 export interface TronTransferRow {
   kind: "network";
   direction: "in" | "out";

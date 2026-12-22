@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTrc20Transfers, tronAddressHex, USDT_TRC20_CONTRACT } from '../../supabase/functions/_shared/tron';
+import { cleanTronAddress, parseTrc20Transfers, tronAddressHex, USDT_TRC20_CONTRACT } from '../../supabase/functions/_shared/tron';
 import { normalizeExchangeTransfers } from '@/features/exchanges/normalize-transfers';
 import { findPendingExchangeItems } from '@/features/exchanges/reconcile';
 import type { ExchangeTransfer } from '@/features/exchanges/types';
@@ -16,6 +16,13 @@ describe('tron watch-only wallet', () => {
     expect(await tronAddressHex(USDT_TRC20_CONTRACT)).toBe('a614f803b6fd780986a42c78ec9c7f77e6ded13c');
     expect(await tronAddressHex(ME.slice(0, -1) + 'A')).toBeNull();
     expect(await tronAddressHex('0x1234')).toBeNull();
+  });
+
+  it('picks the address out of a paste with hidden marks or extra words', () => {
+    for (const text of [`\u200f${ME}\u200e`, ` ${ME}\n`, `Address: ${ME}`, `${ME.slice(0, 10)}\u200b${ME.slice(10)}`]) {
+      expect(cleanTronAddress(text)).toBe(ME);
+    }
+    expect(cleanTronAddress('TShort')).toBe('TShort');
   });
 
   it('reads deposits and withdrawals of real USDT only', () => {
