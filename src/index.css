@@ -214,6 +214,10 @@ html .app-shell {
 }
 
 .app-content-scroll {
+  /* Absolutely positioned descendants (visually hidden labels) must stay inside
+     the scroller. Otherwise they make the document taller than the screen, and
+     focusing a field pushes the whole app up and leaves a blank band. */
+  position: relative;
   width: 100%;
   min-width: 0;
   min-height: 0;
