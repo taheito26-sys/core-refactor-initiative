@@ -12,6 +12,10 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
       getUser: authGetUserMock,
+      getSession: async () => {
+        const result = await authGetUserMock();
+        return { data: { session: result.data.user ? { user: result.data.user } : null }, error: result.error ?? null };
+      },
     },
     from: fromMock,
   },
@@ -57,6 +61,29 @@ describe('saveCashToCloud', () => {
 
   const account = { id: 'a1', name: 'Cash', type: 'hand' as const, currency: 'QAR' as const, status: 'active' as const, createdAt: 1 };
   const entry = { id: 'e1', accountId: 'a1', ts: 1, type: 'deposit' as const, direction: 'in' as const, amount: 10, currency: 'QAR' as const };
+
+  it('uploads only the rows that changed since the last confirmed write', async () => {
+    const db = cashDatabase();
+    await loadCashFromCloud();
+    await saveCashToCloud([account], [entry]);
+    db.upserts.mockClear();
+    const second = { ...entry, id: 'e2' };
+    await saveCashToCloud([account], [entry, second]);
+    expect(db.upserts.mock.calls.map(([table, rows]) => [table, (rows as { id: string }[]).map(row => row.id)]))
+      .toEqual([['cash_ledger', ['e2']]]);
+  });
+
+  it('sends rows again after a failed write or after they were deleted', async () => {
+    const db = cashDatabase();
+    await loadCashFromCloud();
+    db.upserts.mockResolvedValueOnce({ error: { message: 'denied' } });
+    await expect(saveCashToCloud([account], [])).rejects.toThrow('denied');
+    await saveCashToCloud([account], [entry]);
+    await saveCashToCloud([account], [], true);
+    db.upserts.mockClear();
+    await saveCashToCloud([account], [entry]);
+    expect(db.upserts.mock.calls.map(([table]) => table)).toEqual(['cash_ledger']);
+  });
 
   it('requires a successful cloud load before writing cash', async () => {
     const db = cashDatabase();
@@ -130,7 +157,7 @@ describe('saveCashToCloud', () => {
     db.read.mockResolvedValueOnce({ data: [{ id: 'a1', name: 'Custody — zakaria', type: 'vault', currency: 'QAR', status: 'active', is_merchant_account: true, created_at: 1, notes }], error: null }).mockResolvedValueOnce({ data: [], error: null });
     const loaded = await loadCashFromCloud();
     expect(loaded.accounts[0]).toMatchObject({ id: 'a1', merchantId: 'zack', relationshipId: 'rel-zack', notes: 'Original note', purpose: 'custody' });
-    await saveCashToCloud(loaded.accounts, loaded.ledger);
+    await saveCashToCloud([{ ...loaded.accounts[0], name: 'Custody — renamed' }], loaded.ledger);
     expect(db.upserts).toHaveBeenCalledWith('cash_accounts', [expect.objectContaining({ id: 'a1', notes })]);
     expect(loaded.ledger).toEqual([]);
   });

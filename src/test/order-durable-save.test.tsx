@@ -12,7 +12,10 @@ vi.mock('@/lib/cash-sync', () => ({ loadCashFromCloud: async () => ({ accounts: 
 vi.mock('@/lib/vault-auto-trigger', () => ({ triggerVaultBackup: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
-    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'user-1' } } }),
+      getSession: async () => ({ data: { session: { user: { id: 'user-1' } } } }),
+    },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
     channel: () => {
       const channel = { on: (_event: string, _filter: unknown, callback: () => void) => { refreshEvents.push(callback); return channel; }, subscribe: () => channel };

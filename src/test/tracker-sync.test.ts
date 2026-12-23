@@ -31,6 +31,10 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
       getUser: authGetUserMock,
+      getSession: async () => {
+        const result = await authGetUserMock();
+        return { data: { session: result.data.user ? { user: result.data.user } : null }, error: result.error ?? null };
+      },
     },
     rpc: rpcMock,
     from: fromMock,

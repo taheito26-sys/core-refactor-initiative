@@ -2815,7 +2815,11 @@ export default function OrdersPage() {
 
     // ─── Sync to customer_orders when buyer is a connected customer ──────────
     // This makes the trade visible on the customer portal side.
-    if (baseTrade.connectedCustomerId) await syncNewTradeLive(baseTrade);
+    // The order is already saved, so the portal copy runs without holding the form. A failed
+    // mirror is retried by the restore pass on a later visit.
+    if (baseTrade.connectedCustomerId) {
+      void syncNewTradeLive(baseTrade).catch((err) => console.warn('Portal mirror failed', err));
+    }
 
     // Reset form
     setSaleAmount('');
