@@ -49,4 +49,18 @@ describe('shared-funds merchant saving while another save is running', () => {
     expect(result.current.state.customers.map(c => c.id)).toEqual(['b1']);
     expect(toastError).not.toHaveBeenCalled();
   });
+
+  it('saves when the phone wrongly reports that it is offline', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    loadSnapshot.mockResolvedValue({ state: { watchFundingCursor: 5 } });
+    saveNow.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useTrackerState());
+    await waitFor(() => expect(result.current.cloudLoaded).toBe(true));
+    await act(async () => {
+      await result.current.applyStateAndCommit({ ...result.current.state, lowStockThreshold: 77 });
+    });
+    expect(saveNow).toHaveBeenCalledTimes(1);
+    expect(result.current.state.lowStockThreshold).toBe(77);
+    onLine.mockRestore();
+  });
 });
