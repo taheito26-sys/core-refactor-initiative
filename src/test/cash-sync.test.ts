@@ -85,6 +85,41 @@ describe('saveCashToCloud', () => {
     expect(db.upserts.mock.calls.map(([table]) => table)).toEqual(['cash_ledger']);
   });
 
+  it('sends a row again while an earlier write of it is still unanswered', async () => {
+    const db = cashDatabase();
+    await loadCashFromCloud();
+    await saveCashToCloud([], [entry]);
+    let reply: (value: { error: null }) => void = () => {};
+    db.upserts.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+    const slow = saveCashToCloud([], [{ ...entry, amount: 20 }]);
+    await vi.waitFor(() => expect(db.upserts).toHaveBeenCalledTimes(2));
+    await saveCashToCloud([], [entry]);
+    expect(db.upserts).toHaveBeenCalledTimes(3);
+    reply({ error: null });
+    await slow;
+    await saveCashToCloud([], [entry]);
+    expect(db.upserts).toHaveBeenCalledTimes(4);
+  });
+
+  it('sends deleted rows again when only one of the two reconcile deletes failed', async () => {
+    const db = cashDatabase();
+    await loadCashFromCloud();
+    await saveCashToCloud([account], [entry]);
+    const working = fromMock.getMockImplementation();
+    fromMock.mockImplementation((table: string) => {
+      const query = working(table);
+      if (table === 'cash_accounts') {
+        query.then = (resolve: (value: unknown) => void) => Promise.resolve({ error: { message: 'denied' } }).then(resolve);
+      }
+      return query;
+    });
+    await expect(saveCashToCloud([{ ...account, id: 'a2' }], [], true)).rejects.toThrow('denied');
+    fromMock.mockImplementation(working);
+    db.upserts.mockClear();
+    await saveCashToCloud([], [entry]);
+    expect(db.upserts).toHaveBeenCalledWith('cash_ledger', [expect.objectContaining({ id: 'e1' })]);
+  });
+
   it('requires a successful cloud load before writing cash', async () => {
     const db = cashDatabase();
     await expect(saveCashToCloud([account], [entry])).rejects.toThrow('Load current cash');

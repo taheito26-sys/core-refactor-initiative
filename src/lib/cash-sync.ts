@@ -27,10 +27,37 @@ type CloudRow = { id: string; updated_at?: string };
 const _cloudAccounts = new Map<string, string>();
 const _cloudLedger = new Map<string, string>();
 const fingerprint = ({ updated_at: _stamp, ...row }: CloudRow) => JSON.stringify(row);
+// Writes still awaiting a reply, by row id, and the ids written by more than one of them at once.
+const _writing = new Map<string, number>();
+const _overlapped = new Set<string>();
+let _writesStarted = 0;
 const changedRows = <T extends CloudRow>(rows: T[], known: Map<string, string>) =>
-  rows.filter(row => known.get(row.id) !== fingerprint(row));
+  rows.filter(row => _writing.has(row.id) || known.get(row.id) !== fingerprint(row));
 const remember = (rows: CloudRow[], known: Map<string, string>) =>
   rows.forEach(row => known.set(row.id, fingerprint(row)));
+
+/**
+ * Marks rows as unconfirmed while they are being written. The returned function records them as
+ * held by the cloud, unless another write of the same row overlapped: replies can land in either
+ * order, so such a row is sent again next time.
+ */
+function startWrite(rows: CloudRow[], known: Map<string, string>): (saved: boolean) => void {
+  _writesStarted += 1;
+  for (const { id } of rows) {
+    known.delete(id);
+    if (_writing.has(id)) _overlapped.add(id);
+    _writing.set(id, (_writing.get(id) ?? 0) + 1);
+  }
+  const epoch = _cashSyncEpoch;
+  return saved => {
+    for (const row of rows) {
+      if (saved && epoch === _cashSyncEpoch && !_overlapped.has(row.id)) remember([row], known);
+      const left = (_writing.get(row.id) ?? 1) - 1;
+      if (left > 0) _writing.set(row.id, left);
+      else { _writing.delete(row.id); _overlapped.delete(row.id); }
+    }
+  };
+}
 function forgetCloudRows(): void {
   _cloudAccounts.clear();
   _cloudLedger.clear();
@@ -340,41 +367,53 @@ async function persistCashToCloud(
   if (replacementUserId) forgetCloudRows();
   const accountRows = changedRows(accounts.map((a) => accountToRow(a, uid)), _cloudAccounts);
   if (accountRows.length > 0) {
-    const { error: accErr } = await (supabase
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .from('cash_accounts') as any)
-      .upsert(accountRows, { onConflict: 'id' });
-    if (accErr) {
-      throw new Error(`Cash accounts save failed: ${accErr.message}`);
+    const finished = startWrite(accountRows, _cloudAccounts);
+    let saved = false;
+    try {
+      const { error: accErr } = await (supabase
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .from('cash_accounts') as any)
+        .upsert(accountRows, { onConflict: 'id' });
+      if (accErr) {
+        throw new Error(`Cash accounts save failed: ${accErr.message}`);
+      }
+      saved = true;
+    } finally {
+      finished(saved);
     }
-    if (epoch === _cashSyncEpoch) remember(accountRows, _cloudAccounts);
   }
 
   if (cancelled()) throw new Error('Cash write cancelled by a clear or session change.');
   const rows = changedRows(ledger.map((e) => entryToRow(e, uid)), _cloudLedger);
   if (rows.length > 0) {
-    const { error: ledErr } = await (supabase
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .from('cash_ledger') as any)
-      .upsert(rows, { onConflict: 'id' });
-    if (ledErr) {
-      // The batch is all-or-nothing: one rejected row loses every entry in
-      // this save. Fall back to per-row upserts so the rest still persist,
-      // and log exactly which row is bad instead of failing silently.
-      console.warn('[cash-sync] ledger batch upsert failed, retrying per row:', ledErr.message);
-      for (const row of rows) {
-        if (cancelled()) throw new Error('Cash write cancelled by a clear or session change.');
-        const { error: rowErr } = await (supabase
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .from('cash_ledger') as any)
-          .upsert([row], { onConflict: 'id' });
-        if (rowErr) {
-          throw new Error(`Cash ledger save failed: ${rowErr.message}`);
+    const finished = startWrite(rows, _cloudLedger);
+    let saved = false;
+    try {
+      const { error: ledErr } = await (supabase
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .from('cash_ledger') as any)
+        .upsert(rows, { onConflict: 'id' });
+      if (ledErr) {
+        // The batch is all-or-nothing: one rejected row loses every entry in
+        // this save. Fall back to per-row upserts so the rest still persist,
+        // and log exactly which row is bad instead of failing silently.
+        console.warn('[cash-sync] ledger batch upsert failed, retrying per row:', ledErr.message);
+        for (const row of rows) {
+          if (cancelled()) throw new Error('Cash write cancelled by a clear or session change.');
+          const { error: rowErr } = await (supabase
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            .from('cash_ledger') as any)
+            .upsert([row], { onConflict: 'id' });
+          if (rowErr) {
+            throw new Error(`Cash ledger save failed: ${rowErr.message}`);
+          }
         }
       }
+      saved = true;
+    } finally {
+      finished(saved);
     }
   }
-  if (epoch === _cashSyncEpoch) remember(rows, _cloudLedger);
 
   // Full reconcile: delete this user's rows whose ids are NOT in the local
   // set. Without this, a removed/cleared cash entry stays in the cloud and
@@ -405,21 +444,28 @@ async function persistCashToCloud(
     .delete()
     .eq('user_id', uid);
 
+  // Forget the rows being deleted before asking: one delete can fail after the other succeeded,
+  // and anything added back must be sent again.
+  const forgetDeleted = () => {
+    for (const [known, ids] of [[_cloudAccounts, accountIds], [_cloudLedger, ledgerIds]] as const) {
+      const kept = new Set(ids);
+      for (const id of known.keys()) if (!kept.has(id)) known.delete(id);
+    }
+  };
+  forgetDeleted();
+
   const [accDelRes, ledDelRes] = await Promise.all([
     accountIds.length > 0 ? accDel.not('id', 'in', `(${accountIds.map((id) => `"${id}"`).join(',')})`) : accDel,
     ledgerIds.length > 0 ? ledDel.not('id', 'in', `(${ledgerIds.map((id) => `"${id}"`).join(',')})`) : ledDel,
   ]);
+  // Again, for anything a save running alongside confirmed while the delete was on its way.
+  forgetDeleted();
 
   if (accDelRes.error) {
     throw new Error(`Cash accounts delete failed: ${accDelRes.error.message}`);
   }
   if (ledDelRes.error) {
     throw new Error(`Cash ledger delete failed: ${ledDelRes.error.message}`);
-  }
-  // Whatever was just deleted must be sent again if it is ever added back.
-  for (const [known, ids] of [[_cloudAccounts, accountIds], [_cloudLedger, ledgerIds]] as const) {
-    const kept = new Set(ids);
-    for (const id of known.keys()) if (!kept.has(id)) known.delete(id);
   }
 }
 
@@ -472,6 +518,8 @@ export async function loadCashFromCloud(): Promise<{
   if (DISABLE_CASH_CLOUD_SYNC || _cashClearInProgress || isTrackerClearInProgress() || isTrackerDataCleared()) return null;
   const epoch = _cashSyncEpoch;
   const generation = getTrackerWriteGeneration();
+  const writesBefore = _writesStarted;
+  const writingBefore = _writing.size;
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -536,8 +584,11 @@ export async function loadCashFromCloud(): Promise<{
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ledger = (ledResult.data ?? []).map((r: any) => rowToEntry(r as Record<string, unknown>));
   forgetCloudRows();
-  remember(accounts.map((a) => accountToRow(a, user.id)), _cloudAccounts);
-  remember(ledger.map((e) => entryToRow(e, user.id)), _cloudLedger);
+  // A read that ran alongside a write may be older than the cloud, so it confirms nothing.
+  if (!writingBefore && writesBefore === _writesStarted) {
+    remember(accounts.map((a) => accountToRow(a, user.id)), _cloudAccounts);
+    remember(ledger.map((e) => entryToRow(e, user.id)), _cloudLedger);
+  }
 
   return { accounts, ledger };
 }
