@@ -104,11 +104,13 @@ export function useTrackerState(options: UseTrackerOptions = {}) {
   const waitForCloud = useCallback(async () => {
     const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     const settleBy = Date.now() + 8000;
-    while ((!cloudLoadedRef.current || navigator.onLine === false) && Date.now() < settleBy) await pause(200);
+    while (!cloudLoadedRef.current && Date.now() < settleBy) await pause(200);
     // The first load can be lost (a stalled request or an interrupted session); ask for it once more
     // instead of making the merchant wait out a minute and then repeat the change.
     if (!cloudLoadedRef.current) await Promise.race([refreshRef.current(), pause(15000)]);
-    if (!cloudLoadedRef.current || navigator.onLine === false)
+    // navigator.onLine is not consulted: a phone can report offline while the server is reachable,
+    // and a save that really cannot reach it fails on its own.
+    if (!cloudLoadedRef.current)
       throw new Error('No connection to the server. The change was not saved; repeat it when you are back online.');
   }, []);
 
