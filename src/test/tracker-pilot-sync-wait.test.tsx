@@ -57,10 +57,10 @@ describe('shared-funds merchant saving while another save is running', () => {
     const { result } = renderHook(() => useTrackerState());
     await waitFor(() => expect(result.current.cloudLoaded).toBe(true));
     await act(async () => {
-      await result.current.applyStateAndCommit({ ...result.current.state, lowStockThreshold: 77 });
+      await result.current.applyStateAndCommit({ ...result.current.state, range: 'today' });
     });
     expect(saveNow).toHaveBeenCalledTimes(1);
-    expect(result.current.state.lowStockThreshold).toBe(77);
+    expect(result.current.state.range).toBe('today');
     onLine.mockRestore();
   });
 });
