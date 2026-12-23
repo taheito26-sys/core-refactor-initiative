@@ -321,8 +321,10 @@ async function persistToCloud(state: TrackerState, options: TrackerSaveOptions =
     }
   };
   assertCurrent();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  // The stored session, not a network round trip: the database still verifies the token on every write.
+  const { data: { session }, error: authError } = await supabase.auth.getSession();
   if (authError) throw authError;
+  const user = session?.user;
   if (!user) throw new Error('Sign in before saving tracker data.');
   assertCurrent();
 

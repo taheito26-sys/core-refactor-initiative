@@ -20,7 +20,24 @@ let _cashLoadedUserId: string | null = null;
 let _cashSyncEpoch = 0;
 let _cashClearInProgress = false;
 const pendingCashWrites = new Set<Promise<void>>();
+
+// The rows the cloud is known to hold exactly as written here, by id. A save sends only the rows
+// that differ, instead of uploading the whole cash history every time.
+type CloudRow = { id: string; updated_at?: string };
+const _cloudAccounts = new Map<string, string>();
+const _cloudLedger = new Map<string, string>();
+const fingerprint = ({ updated_at: _stamp, ...row }: CloudRow) => JSON.stringify(row);
+const changedRows = <T extends CloudRow>(rows: T[], known: Map<string, string>) =>
+  rows.filter(row => known.get(row.id) !== fingerprint(row));
+const remember = (rows: CloudRow[], known: Map<string, string>) =>
+  rows.forEach(row => known.set(row.id, fingerprint(row)));
+function forgetCloudRows(): void {
+  _cloudAccounts.clear();
+  _cloudLedger.clear();
+}
+
 export function resetCashSyncSession(): void {
+  forgetCloudRows();
   _cashLoadedUserId = null;
   _cashSyncEpoch += 1;
 }
@@ -295,10 +312,10 @@ async function persistCashToCloud(
   const generation = getTrackerWriteGeneration();
   const cancelled = () => epoch !== _cashSyncEpoch || writeGenerationSuperseded(generation)
     || _cashClearInProgress || (!replacementUserId && (isTrackerClearInProgress() || isTrackerDataCleared()));
-  const {
-    data: { user }, error: authError,
-  } = await supabase.auth.getUser();
+  // The stored session, not a network round trip: the database still verifies the token on every write.
+  const { data: { session }, error: authError } = await supabase.auth.getSession();
   if (authError) throw authError;
+  const user = session?.user;
   if (!user) throw new Error('Sign in before saving cash.');
 
   const uid = user.id;
@@ -319,19 +336,23 @@ async function persistCashToCloud(
     return;
   }
 
-  if (accounts.length > 0) {
+  // A confirmed restore rewrites everything; an ordinary save sends only what differs.
+  if (replacementUserId) forgetCloudRows();
+  const accountRows = changedRows(accounts.map((a) => accountToRow(a, uid)), _cloudAccounts);
+  if (accountRows.length > 0) {
     const { error: accErr } = await (supabase
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .from('cash_accounts') as any)
-      .upsert(accounts.map((a) => accountToRow(a, uid)), { onConflict: 'id' });
+      .upsert(accountRows, { onConflict: 'id' });
     if (accErr) {
       throw new Error(`Cash accounts save failed: ${accErr.message}`);
     }
+    if (epoch === _cashSyncEpoch) remember(accountRows, _cloudAccounts);
   }
 
   if (cancelled()) throw new Error('Cash write cancelled by a clear or session change.');
-  if (ledger.length > 0) {
-    const rows = ledger.map((e) => entryToRow(e, uid));
+  const rows = changedRows(ledger.map((e) => entryToRow(e, uid)), _cloudLedger);
+  if (rows.length > 0) {
     const { error: ledErr } = await (supabase
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .from('cash_ledger') as any)
@@ -353,6 +374,7 @@ async function persistCashToCloud(
       }
     }
   }
+  if (epoch === _cashSyncEpoch) remember(rows, _cloudLedger);
 
   // Full reconcile: delete this user's rows whose ids are NOT in the local
   // set. Without this, a removed/cleared cash entry stays in the cloud and
@@ -393,6 +415,11 @@ async function persistCashToCloud(
   }
   if (ledDelRes.error) {
     throw new Error(`Cash ledger delete failed: ${ledDelRes.error.message}`);
+  }
+  // Whatever was just deleted must be sent again if it is ever added back.
+  for (const [known, ids] of [[_cloudAccounts, accountIds], [_cloudLedger, ledgerIds]] as const) {
+    const kept = new Set(ids);
+    for (const id of known.keys()) if (!kept.has(id)) known.delete(id);
   }
 }
 
@@ -504,17 +531,21 @@ export async function loadCashFromCloud(): Promise<{
   if (epoch !== _cashSyncEpoch || writeGenerationSuperseded(generation) || isTrackerDataCleared() || isTrackerClearInProgress()) return null;
   _cashLoadedUserId = user.id;
 
-  return {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    accounts: (accResult.data ?? []).map((r: any) => rowToAccount(r as Record<string, unknown>)),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ledger: (ledResult.data ?? []).map((r: any) => rowToEntry(r as Record<string, unknown>)),
-  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const accounts = (accResult.data ?? []).map((r: any) => rowToAccount(r as Record<string, unknown>));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ledger = (ledResult.data ?? []).map((r: any) => rowToEntry(r as Record<string, unknown>));
+  forgetCloudRows();
+  remember(accounts.map((a) => accountToRow(a, user.id)), _cloudAccounts);
+  remember(ledger.map((e) => entryToRow(e, user.id)), _cloudLedger);
+
+  return { accounts, ledger };
 }
 
 // Delete (for deactivated accounts cleanup - optional)
 
 export async function deleteCashAccountFromCloud(accountId: string): Promise<void> {
+  forgetCloudRows();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -529,6 +560,7 @@ export async function deleteCashAccountFromCloud(accountId: string): Promise<voi
 
 /** Delete specific ledger entries by ID from the cloud */
 export async function deleteLedgerEntriesFromCloud(entryIds: string[]): Promise<void> {
+  forgetCloudRows();
   if (entryIds.length === 0) return;
   const {
     data: { user },
@@ -545,6 +577,7 @@ export async function deleteLedgerEntriesFromCloud(entryIds: string[]): Promise<
 
 /** Delete all ledger entries for a given account ID from the cloud */
 export async function deleteCashAccountLedgerFromCloud(accountId: string): Promise<void> {
+  forgetCloudRows();
   const {
     data: { user },
   } = await supabase.auth.getUser();
