@@ -144,7 +144,7 @@ export function paymentReceiptNumber(currency: string, paidAt: number, amount: n
   return `RCPT-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}-${suffix}-${currency}`;
 }
 
-const documentStyles = `
+export const documentStyles = `
   * { box-sizing: border-box; }
   body { margin: 0; background: #eef2f6; }
   .sheet {
@@ -215,9 +215,9 @@ const documentStyles = `
   .foot b { color: var(--navy); }
 `;
 
-const sheetOpen = (lang: ShareLang): string => `<div class="sheet" dir="${dir(lang)}" lang="${lang}">`;
+export const sheetOpen = (lang: ShareLang): string => `<div class="sheet" dir="${dir(lang)}" lang="${lang}">`;
 
-const header = (lang: ShareLang, title: string, sub: string): string => `
+export const header = (lang: ShareLang, title: string, sub: string): string => `
   <div class="top">
     <div class="brand">
       <div class="mark">R</div>

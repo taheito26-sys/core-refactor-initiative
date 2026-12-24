@@ -1,0 +1,14 @@
+.ch-perf { padding: 0 calc(10 * var(--q)) calc(10 * var(--q)); }
+.ch-perf-periods { display: flex; gap: calc(5 * var(--q)); }
+.ch-root .ch-perf-periods button { flex: 1; min-height: calc(30 * var(--q)); border-radius: 999px; background: #eef3fc; color: #44537d; font-size: calc(10.5 * var(--q)); font-weight: 800; text-align: center; }
+.ch-root .ch-perf-periods button[aria-pressed="true"] { background: #1760f0; color: #fff; }
+.ch-perf-total { padding: calc(10 * var(--q)) 0 calc(4 * var(--q)); font-size: calc(11 * var(--q)); color: #6b7a9c; }
+.ch-perf-total b { font-size: calc(18 * var(--q)); color: #0f1f5e; }
+.ch-perf-row { padding: calc(6 * var(--q)) 0; border-top: 1px solid #edf2f9; }
+.ch-perf-line { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--q)); font-size: calc(11 * var(--q)); color: #0f1f5e; }
+.ch-perf-line small { color: #6b7a9c; }
+.ch-perf-line em { font-style: normal; font-weight: 800; margin-inline-end: calc(8 * var(--q)); font-size: calc(10 * var(--q)); }
+.ch-perf-line em.up { color: #0b8a68; }
+.ch-perf-line em.down { color: #f0245b; }
+.ch-perf-bar { margin-top: calc(5 * var(--q)); height: calc(6 * var(--q)); border-radius: 999px; background: #edf2f9; overflow: hidden; }
+.ch-perf-bar i { display: block; height: 100%; border-radius: 999px; background: #35d9b0; }

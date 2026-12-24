@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -55,6 +55,7 @@ export function CustomerShareSheet({
   title,
   filename,
   html,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +63,8 @@ export function CustomerShareSheet({
   title: string;
   filename: string;
   html: string;
+  /** Controls that change what the image shows. */
+  children?: ReactNode;
 }) {
   const L = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -128,6 +131,7 @@ export function CustomerShareSheet({
         </SheetHeader>
 
         <div className="flex flex-col gap-4 pt-2">
+          {children}
           <div className="flex min-h-[260px] items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-muted/30 p-3">
             {busy ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">

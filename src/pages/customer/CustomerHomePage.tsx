@@ -20,6 +20,7 @@ import { getLocalizedCurrencyName } from '@/lib/currency-locale';
 import type { PublicStatement } from '@/features/stock/components/PublicStatementReport';
 import { useNotifications } from '@/hooks/useNotifications';
 import {WatchPurchaseRecords} from '@/features/watches/WatchPurchaseRecords';
+import { MonthlyPerformanceCard } from '@/features/customers/MonthlyPerformanceCard';
 import { CustomerHomeView } from '@/features/customer/home/CustomerHomeView';
 import { buildActivity } from '@/features/customer/home/home-model';
 import { useRateTrend } from '@/features/customer/home/useRateTrend';
@@ -359,6 +360,14 @@ export default function CustomerHomePage() {
     [orders, historyStatements, paymentClaims, claimEgpRate],
   );
 
+  // The same QAR received that the week, month and total tiles count.
+  const performanceEntries = useMemo(() => [
+    ...orders
+      .filter(o => o.placed_by_role === 'merchant' && o.workflow_status === 'approved')
+      .map(o => ({ ts: new Date(o.created_at).getTime(), qar: o.amount ?? 0 })),
+    ...historyRows.filter(r => r.qar > 0),
+  ], [orders, historyRows]);
+
   const belowHero = (showEmergencyInfo || alerts.length > 0) ? (
     <div className="ch-below">
       {showEmergencyInfo && (
@@ -416,6 +425,7 @@ export default function CustomerHomePage() {
         volume={{ egp: metrics.monthEgp, qar: metrics.monthQar, fx: metrics.monthAvgFx, daily: metrics.trend.map(d => d.qar) }}
         tiles={{ week: metrics.thisWeekVol, month: metrics.thisMonthVol, total: metrics.totalVol }}
         activity={activity}
+        performance={performanceEntries.length > 0 ? <MonthlyPerformanceCard entries={performanceEntries} lang={lang} fmt={fmt} /> : null}
         fmt={fmt}
         currencyQar={getLocalizedCurrencyName('QAR', lang)}
         currencyEgp={getLocalizedCurrencyName('EGP', lang)}

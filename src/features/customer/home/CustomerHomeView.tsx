@@ -36,6 +36,8 @@ export interface CustomerHomeViewProps {
   onShareBalance?: () => void;
   /** Alerts and notes that sit between the hero and the first card. */
   belowHero?: ReactNode;
+  /** Month-by-month volume comparison, shown above the latest activity. */
+  performance?: React.ReactNode;
 }
 
 const L = (lang: 'en' | 'ar', en: string, ar: string) => (lang === 'ar' ? ar : en);
@@ -336,6 +338,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             </div>
           </div>
         </section>
+
+        {p.performance}
 
         {/* Latest activity */}
         <section className="ch-card ch-act-card">
