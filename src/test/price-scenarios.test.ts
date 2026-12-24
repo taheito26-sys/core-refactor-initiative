@@ -34,6 +34,14 @@ describe('price scenarios', () => {
     expect(r.breakEven).toBeCloseTo(13.6);
   });
 
+  it('applies the rates when the same currency is on both sides', () => {
+    const r = evaluateScenario(option(1, '1.01', '', { unit: 'QAR', amount: '10000', cost: '1' }))!;
+    expect(r.revenue).toBeCloseTo(10100);
+    expect(r.spent).toBeCloseTo(10000);
+    expect(r.profit).toBeCloseTo(100);
+    expect(r.breakEven).toBeCloseTo(1);
+  });
+
   it('never shows a break-even rate that still loses', () => {
     const usdt = option(1, '3.80', '0.8');
     expect(roundBreakEven(usdt, evaluateScenario(usdt)!.breakEven)).toBe(3.7008);

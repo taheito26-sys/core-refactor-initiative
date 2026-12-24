@@ -52,7 +52,7 @@ export function PriceCalculator({ open, onOpenChange, available, averageCost, cu
   };
   // A figure typed for one currency means nothing in another, so changing a currency clears it.
   const setCost = (o: PriceScenario, costCurrency: CalcCurrency) =>
-    patch(o.id, { costCurrency, cost: '', rate: '', fee: '' });
+    patch(o.id, { costCurrency, cost: costCurrency === o.unit ? '1' : '', rate: '', fee: '' });
   const best = bestScenarioId(options);
 
   // Arabic calls both USD and USDT "dollar", so USDT keeps its code to stay distinct.
@@ -61,11 +61,11 @@ export function PriceCalculator({ open, onOpenChange, available, averageCost, cu
     const pair = quotePair(a, b);
     return `1 ${name(pair.one)} = ? ${name(pair.in)}`;
   };
-  const picker = (label: string, value: CalcCurrency, onChange: (c: CalcCurrency) => void, not?: CalcCurrency) => (
+  const picker = (label: string, value: CalcCurrency, onChange: (c: CalcCurrency) => void) => (
     <label className={LABEL}>
       {label}
       <select value={value} onChange={e => onChange(e.target.value as CalcCurrency)} className={FIELD}>
-        {CALC_CURRENCIES.filter(c => c !== not).map(c => <option key={c} value={c}>{name(c)}</option>)}
+        {CALC_CURRENCIES.map(c => <option key={c} value={c}>{name(c)}</option>)}
       </select>
     </label>
   );
@@ -100,9 +100,9 @@ export function PriceCalculator({ open, onOpenChange, available, averageCost, cu
                 <div className="grid grid-cols-2 gap-2">
                   {picker(t('pcUnit'), o.unit, unit => patch(o.id, { ...start(o.id, unit) }))}
                   {figure(o, 'amount', t('pcAmount'))}
-                  {picker(t('pcCostIn'), o.costCurrency, c => setCost(o, c), o.unit)}
+                  {picker(t('pcCostIn'), o.costCurrency, c => setCost(o, c))}
                   {figure(o, 'cost', `${t('pcCost')} (${perOne(o.unit, o.costCurrency)})`)}
-                  {picker(t('pcSaleIn'), o.saleCurrency, saleCurrency => patch(o.id, { saleCurrency, sell: '', rate: '' }), o.unit)}
+                  {picker(t('pcSaleIn'), o.saleCurrency, saleCurrency => patch(o.id, { saleCurrency, sell: '', rate: '' }))}
                   {figure(o, 'sell', `${t('pcSell')} (${perOne(o.unit, o.saleCurrency)})`)}
                   {cross && figure(o, 'rate', `${t('pcRate')} (${perOne(o.costCurrency, o.saleCurrency)})`)}
                   {figure(o, 'fee', `${t('pcFee')} (${name(o.costCurrency)})`)}

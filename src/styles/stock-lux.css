@@ -36,9 +36,9 @@
 
 /* ── Section tabs: icon above the label, gold gradient when selected ── */
 .tracker-root.ov2.stock-lux .ov2-tabs.ov2-tabs--color { gap: calc(5 * var(--u)); }
-.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab { --tone: var(--brand); height: auto; flex-direction: row; gap: calc(4 * var(--u)); min-height: 36px; padding: calc(4 * var(--u)) calc(3 * var(--u)); border-radius: calc(12 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); color: var(--text); box-shadow: var(--lx-shadow); font-size: calc(11 * var(--u)); font-weight: 600; letter-spacing: 0; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab { --tone: var(--brand); height: auto; flex-direction: row; gap: calc(3 * var(--u)); min-height: 28px; padding: calc(2 * var(--u)) calc(2 * var(--u)); border-radius: calc(9 * var(--u)); border: 1px solid var(--line); background: var(--card-bg); color: var(--text); box-shadow: var(--lx-shadow); font-size: calc(9.5 * var(--u)); font-weight: 600; letter-spacing: 0; }
 .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic { width: auto; height: auto; background: transparent; border-radius: 0; }
-.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); color: var(--text); stroke-width: 1.9; }
+.tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab-ic svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); color: var(--text); stroke-width: 1.9; }
 .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on, .dark .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on { color: hsl(var(--primary-foreground)); border-color: var(--lx-gold-deep); background: var(--lx-grad); box-shadow: var(--lx-shadow); }
 .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on .ov2-tab-ic { background: transparent; }
 .tracker-root.ov2.stock-lux .ov2-tabs--color .ov2-tab.on .ov2-tab-ic svg { color: hsl(var(--primary-foreground)); }
