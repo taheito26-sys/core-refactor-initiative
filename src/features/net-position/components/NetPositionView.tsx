@@ -30,7 +30,7 @@ function DayBars({ days, label }: { days: DayRow[]; label: string }) {
   const W = 320, H = 70, gap = 3;
   const bw = Math.max(3, (W - gap * (days.length - 1)) / days.length);
   return (
-    <svg viewBox={`0 0 ${W} ${H + 16}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={label}>
+    <svg className="flow-chart" viewBox={`0 0 ${W} ${H + 16}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={label}>
       {days.map((d, i) => {
         const h = Math.max(2, ((d.net - floor) / (hi - floor || 1)) * H);
         const x = i * (bw + gap);

@@ -1,0 +1,28 @@
+/*
+  Arabic reads right to left, and so does everything that shows progress or time.
+  Every new bar, track or drawn chart belongs in one of the groups below.
+*/
+
+/* Bars and tracks: the fill starts at the right. */
+[dir="rtl"] :is(.ch-track, .ch-row-bar, .ch-perf-bar, .co-track, .cw-settle-track, .cw-stat-track, .prog,
+  .lx-bar, .np-bar, .bk-chart, .bk-stack, .bk-payee-bar, .bk-flow-track) {
+  direction: rtl !important;
+}
+
+/* Drawn charts and scales: mirrored, so the newest point or the highest value sits on the left. */
+[dir="rtl"] :is(.flow-chart, .ch-vol-chart svg, .ch-rate-spark svg, .tc-mini, .pmr-mini, .pmr-chart-wrap svg,
+  .rr-mp-chart-svg, .lx-flow-chart, .lg-ring, .cs-chart, .cs-spark, .cs-dial svg, .cs-range, .cs-range-l, .cs-cold-axis) {
+  transform: scaleX(-1);
+}
+
+/* Words and numbers inside a mirrored chart are turned back so they stay readable. */
+[dir="rtl"] :is(.flow-chart, .pmr-chart-wrap svg, .rr-mp-chart-svg, .lx-flow-chart, .lg-ring, .cs-chart) text {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+[dir="rtl"] .cs-range-l span { transform: translateX(-50%) scaleX(-1); }
+
+/* The score ring is already turned to start at the top. */
+[dir="rtl"] .cs-cold-score svg { transform: scaleX(-1) rotate(-90deg); }

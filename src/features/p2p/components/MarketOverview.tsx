@@ -51,11 +51,11 @@ export function MarketOverview({ snapshot, history, market, fetchedAt, refreshin
           <div className="pm-chart-ranges">{['1d', '7d', '30d', 'all'].map(value => <button type="button" key={value} aria-pressed={range === value} onClick={() => setRange(value)}>{value === 'all' ? t('all') : value.toUpperCase()}</button>)}</div>
         </div>
         {points.length ? <div className="pm-chart-canvas" dir="ltr"><ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={points} margin={{ top: 10, right: 7, bottom: 0, left: -16 }}>
+          <AreaChart data={points} margin={t.isRTL ? { top: 10, right: -16, bottom: 0, left: 7 } : { top: 10, right: 7, bottom: 0, left: -16 }}>
             <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--pm-accent)" stopOpacity={0.28} /><stop offset="100%" stopColor="var(--pm-accent)" stopOpacity={0.01} /></linearGradient></defs>
             <CartesianGrid stroke="var(--pm-line)" vertical={false} />
-            <XAxis dataKey="ts" type="number" domain={['dataMin', 'dataMax']} tickFormatter={ts => new Date(ts).toLocaleDateString(t.lang, { month: 'short', day: 'numeric' })} tick={{ fontSize: 8, fill: 'var(--pm-muted)' }} minTickGap={35} axisLine={false} tickLine={false} />
-            <YAxis domain={['auto', 'auto']} tick={{ fontSize: 8, fill: 'var(--pm-muted)' }} tickFormatter={value => Number(value).toFixed(market.id === 'qatar' ? 2 : 1)} axisLine={false} tickLine={false} width={48} />
+            <XAxis reversed={t.isRTL} dataKey="ts" type="number" domain={['dataMin', 'dataMax']} tickFormatter={ts => new Date(ts).toLocaleDateString(t.lang, { month: 'short', day: 'numeric' })} tick={{ fontSize: 8, fill: 'var(--pm-muted)' }} minTickGap={35} axisLine={false} tickLine={false} />
+            <YAxis orientation={t.isRTL ? 'right' : 'left'} domain={['auto', 'auto']} tick={{ fontSize: 8, fill: 'var(--pm-muted)' }} tickFormatter={value => Number(value).toFixed(market.id === 'qatar' ? 2 : 1)} axisLine={false} tickLine={false} width={48} />
             <Tooltip labelFormatter={ts => new Date(Number(ts)).toLocaleString(t.lang)} formatter={(value: number) => [number(value), t(side === 'buy' ? 'p2pBuyAvgLabel' : 'p2pSellAvgLabel')]} contentStyle={{ borderRadius: 10, fontSize: 11, background: 'var(--pm-panel)', color: 'var(--pm-ink)', borderColor: 'var(--pm-line)' }} />
             <Area type="monotone" dataKey={side === 'buy' ? 'buyAvg' : 'sellAvg'} stroke="var(--pm-accent)" fill={`url(#${gradient})`} strokeWidth={2} connectNulls={false} isAnimationActive={false} />
           </AreaChart>

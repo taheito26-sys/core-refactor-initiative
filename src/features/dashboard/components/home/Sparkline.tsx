@@ -24,7 +24,7 @@ export function Sparkline({ values, color, kind = 'line', fit = false, className
   if (kind === 'bars') {
     const bw = w / values.length;
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={className} aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={`flow-chart ${className ?? ''}`} aria-hidden="true">
         {values.map((v, i) => {
           const bh = Math.max(3, ((v - min) / span) * (h - 4) + 3);
           return <rect key={i} x={i * bw + bw * 0.14} y={h - bh} width={bw * 0.72} height={bh} rx={bw * 0.22} style={{ fill: color, opacity: 0.3 + 0.7 * ((i + 1) / values.length) }} />;
@@ -37,7 +37,7 @@ export function Sparkline({ values, color, kind = 'line', fit = false, className
   const line = pts.length > 0 ? `M${pts.join(' L')}` : '';
   const area = pts.length > 0 ? `${line} L${w},${h} L0,${h} Z` : '';
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={className} aria-hidden="true">
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={`flow-chart ${className ?? ''}`} aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: color, stopOpacity: 0.32 }} />

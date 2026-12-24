@@ -213,6 +213,9 @@ Mirrors `AI_RULES.md`, which is authoritative on library choice:
 - **i18n** → `useT` from `@/lib/i18n` for every user-facing string. The app ships English and
   Arabic (RTL) and **defaults to `ar`**. `src/lib/i18n.ts` is a single flat translation map; add
   both `en` and `ar` for every new key.
+- **Arabic mirrors everything that shows progress or time** (owner rule): bars fill from the right and
+  charts run right to left. Add the class of a new bar or drawn chart to `src/styles/rtl-flow.css`
+  (`flow-chart` for an SVG); give a Recharts axis `reversed` and swap its Y axis side. Maps stay as they are.
 
 TypeScript is deliberately loose: `strict: false`, `strictNullChecks: false`, `noImplicitAny: false`,
 unused-vars lint disabled. Do not turn these on as a drive-by change — a large amount of code
