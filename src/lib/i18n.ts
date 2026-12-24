@@ -1467,7 +1467,7 @@ const translations = {
   customerPortalOnly: { en: 'Portal account · not yet in your customer list', ar: 'حساب بوابة · غير مضاف لقائمة عملائك بعد' },
   customerCreateLogin: { en: 'Create login', ar: 'إنشاء دخول' },
   pcTitle: { en: 'Price calculator', ar: 'حاسبة الأسعار' },
-  pcHint: { en: 'See what you would make at different selling prices. Amounts are in QAR. Nothing here is saved.', ar: 'اعرف ما ستحققه بأسعار بيع مختلفة. المبالغ بالريال القطري. لا يتم حفظ أي شيء هنا.' },
+  pcHint: { en: 'See what you would make at different selling prices. Amounts are in {currency}. Nothing here is saved.', ar: 'اعرف ما ستحققه بأسعار بيع مختلفة. المبالغ بعملة {currency}. لا يتم حفظ أي شيء هنا.' },
   pcOption: { en: 'Option', ar: 'الخيار' },
   pcBest: { en: 'Best profit', ar: 'أعلى ربح' },
   pcRemove: { en: 'Remove option', ar: 'حذف الخيار' },

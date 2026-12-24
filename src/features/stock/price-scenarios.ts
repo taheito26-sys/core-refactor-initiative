@@ -29,6 +29,11 @@ export function parseFigure(text: string): number {
   return plain === '' ? NaN : Number(plain);
 }
 
+/** Rounded up to four decimals, so selling at the figure shown never loses money. */
+export function roundPriceUp(price: number): number {
+  return Math.ceil(price * 10_000 - 1e-6) / 10_000;
+}
+
 /** Null until the amount, cost and selling price are all usable. An empty fee counts as none. */
 export function evaluateScenario(s: PriceScenario): ScenarioResult | null {
   const amount = parseFigure(s.amount);

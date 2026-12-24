@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import { Calculator, Plus, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { fmtP, fmtTotal } from '@/lib/tracker-helpers';
+import { fmtTotal } from '@/lib/tracker-helpers';
 import { useT } from '@/lib/i18n';
-import { bestScenarioId, evaluateScenario, type PriceScenario } from '../price-scenarios';
+import { localCur } from '@/lib/currency-locale';
+import { bestScenarioId, evaluateScenario, roundPriceUp, type PriceScenario } from '../price-scenarios';
 
 /**
  * "What if I sell at this price": several options side by side. It starts from the stock on hand and
  * its average cost, and nothing typed here is saved or changes any figure in the app.
  */
-export function PriceCalculator({ available, averageCost }: { available: number; averageCost: number | null }) {
+export function PriceCalculator({ available, averageCost, currency }: {
+  available: number;
+  averageCost: number | null;
+  /** The account's base currency, which purchase and selling prices are in. */
+  currency: 'QAR' | 'EGP';
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<PriceScenario[]>([]);
@@ -54,7 +60,7 @@ export function PriceCalculator({ available, averageCost }: { available: number;
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dir={t.isRTL ? 'rtl' : 'ltr'} className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogTitle className="rtl:pr-8">{t('pcTitle')}</DialogTitle>
-          <DialogDescription>{t('pcHint')}</DialogDescription>
+          <DialogDescription>{t('pcHint').replace('{currency}', localCur(currency, t.lang))}</DialogDescription>
           <div className="grid gap-3 sm:grid-cols-2">
             {options.map((o, index) => {
               const r = evaluateScenario(o);
@@ -93,7 +99,7 @@ export function PriceCalculator({ available, averageCost }: { available: number;
                         <dd><bdi dir="ltr">{r.profit < 0 ? '−' : '+'}{fmtTotal(Math.abs(r.profit))}</bdi></dd>
                       </div>
                       <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcReturn')}</dt><dd><bdi dir="ltr">{r.returnPct.toFixed(2)}%</bdi></dd></div>
-                      <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcBreakEven')}</dt><dd><bdi dir="ltr">{fmtP(r.breakEven)}</bdi></dd></div>
+                      <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcBreakEven')}</dt><dd><bdi dir="ltr">{roundPriceUp(r.breakEven)}</bdi></dd></div>
                     </dl>
                   ) : (
                     <p className="mt-3 border-t border-border pt-2 text-xs text-muted-foreground">{t('pcFill')}</p>

@@ -1140,7 +1140,7 @@ export default function StockPage() {
     ...connectedWallets.map((id) => ({ key: id, label: `${EXCHANGE_LABELS[id]} USDT`, value: fmtU(exchangeUsdtTotals[id]) })),
   ];
   const v2SearchValue = settings.searchQuery || '';
-  const priceCalculator = <PriceCalculator available={availableUsdt} averageCost={wacop} />;
+  const priceCalculator = <PriceCalculator available={availableUsdt} averageCost={wacop} currency={baseFiat as 'QAR' | 'EGP'} />;
   const v2Refs = (v2 || taheito) ? orderReferences(state.batches, 'BAT') : new Map<string, string>();
 
   const renderBatchV2Card = (b: typeof perf[number]) => {

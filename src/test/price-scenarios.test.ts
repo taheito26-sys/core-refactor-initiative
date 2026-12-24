@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestScenarioId, evaluateScenario, parseFigure } from '@/features/stock/price-scenarios';
+import { bestScenarioId, evaluateScenario, parseFigure, roundPriceUp } from '@/features/stock/price-scenarios';
 
 const option = (id: number, sell: string, fee = '') => ({ id, amount: '1,000', cost: '3.70', sell, fee });
 
@@ -11,6 +11,13 @@ describe('price scenarios', () => {
     expect(r.profit).toBeCloseTo(90);
     expect(r.returnPct).toBeCloseTo(2.426, 2);
     expect(r.breakEven).toBeCloseTo(3.71);
+  });
+
+  it('never shows a break-even price that still loses', () => {
+    const r = evaluateScenario(option(1, '3.80', '0.8'))!;
+    expect(roundPriceUp(r.breakEven)).toBe(3.7008);
+    expect(roundPriceUp(3.70081)).toBe(3.7009);
+    expect(roundPriceUp(3.7)).toBe(3.7);
   });
 
   it('reads Arabic digits and decimal mark', () => {
