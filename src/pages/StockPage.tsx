@@ -67,7 +67,7 @@ import { MerchantTransferDialog } from '@/features/stock/components/MerchantTran
 import { usePendingExchangeItems } from '@/features/stock/hooks/usePendingExchangeItems';
 import { batchUntaggedUSDT } from '@/features/stock/usdt-tagging';
 import type { LoanSource } from '@/features/stock/loan-ledger';
-import { Coins, Factory, Handshake, Layers, Package, Plus as PlusIcon, TrendingUp, Wallet } from 'lucide-react';
+import { Coins, Factory, Handshake, Layers, Package, Plus as PlusIcon, TrendingUp, Wallet, Calculator } from 'lucide-react';
 import {
   MerchantHero, ThBox, ThCard, ThChips, ThEmpty, ThHead, ThList, ThMain, ThRoot, ThSearch, ThSheet, ThTabs, ThTiles, ThTools,
   type ThStripe, type ThTone,
@@ -306,6 +306,7 @@ export default function StockPage() {
     () => new Set(state.batches.map((b) => extractImportedReference(b.note)).filter((r): r is string => !!r)),
     [state.batches],
   );
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
   const availableUsdt = useMemo(() => totalStock(derived), [derived]);
   const wacop = getWACOP(derived);
   const { data: exchangeBalances } = useExchangeBalances();
@@ -1140,7 +1141,6 @@ export default function StockPage() {
     ...connectedWallets.map((id) => ({ key: id, label: `${EXCHANGE_LABELS[id]} USDT`, value: fmtU(exchangeUsdtTotals[id]) })),
   ];
   const v2SearchValue = settings.searchQuery || '';
-  const priceCalculator = <PriceCalculator available={availableUsdt} averageCost={wacop} currency={baseFiat as 'QAR' | 'EGP'} />;
   const v2Refs = (v2 || taheito) ? orderReferences(state.batches, 'BAT') : new Map<string, string>();
 
   const renderBatchV2Card = (b: typeof perf[number]) => {
@@ -1304,12 +1304,13 @@ export default function StockPage() {
           primary={activeStockSection === 'batches' ? { label: t('addBatchTitle'), icon: <PlusIcon strokeWidth={2.2} />, onClick: () => { setBatchConfirmDetails(null); setAddBatchSheetOpen(true); } } : undefined}
           tabs={
             <ThTabs
-              label={t('stock')} active={activeStockSection}
-              onSelect={id => { setThShown(40); setActiveStockSection(id); }}
+              label={t('stock')} active={activeStockSection as typeof activeStockSection | 'calculator'}
+              onSelect={id => { if (id === 'calculator') { setCalculatorOpen(true); return; } setThShown(40); setActiveStockSection(id); }}
               tabs={[
                 { id: 'batches', label: t('stock'), icon: Package },
                 { id: 'suppliers', label: t('suppliers'), icon: Factory },
                 { id: 'transfers', label: t('mloanTab'), icon: Handshake },
+                { id: 'calculator', label: t('pcTab'), icon: Calculator },
               ]}
             />
           }
@@ -1319,7 +1320,6 @@ export default function StockPage() {
               <div className="th-bar">
               <ThChips chips={chips} selected={selectedMonth} onSelect={k => { setThShown(40); setSelectedMonth(k); }} />
               <ThTools>
-                {priceCalculator}
                 <ThSearch value={v2SearchValue} onChange={v => update({ searchQuery: v })} placeholder={t('sv2Search')} label={t('sv2Search')} />
                 <ExchangeReferenceSearch state={state} scope="stock" compact value={v2SearchValue} onValueChange={v => update({ searchQuery: v })} hideInput />
                 <span className="th-select">
@@ -1389,15 +1389,15 @@ export default function StockPage() {
           {activeStockSection === 'batches' && <OrdersV2Kpis compact cards={v2Kpis} extras={v2Extras} />}
           <OrdersV2Tabs
             colorful
-            active={activeStockSection}
-            onSelect={id => setActiveStockSection(id as typeof activeStockSection)}
+            active={activeStockSection as string}
+            onSelect={id => { if (id === 'calculator') setCalculatorOpen(true); else setActiveStockSection(id as typeof activeStockSection); }}
             tabs={[
               { id: 'batches', label: t('stock'), Icon: Package, tone: 'brand' },
               { id: 'suppliers', label: t('suppliers'), Icon: Factory, tone: 'warn' },
               { id: 'transfers', label: t('mloanTab'), Icon: Handshake, tone: 'good' },
+              { id: 'calculator', label: t('pcTab'), Icon: Calculator },
             ]}
           />
-          {activeStockSection === 'batches' && <div className="flex justify-center">{priceCalculator}</div>}
           {activeStockSection !== 'transfers' && (
             <>
               <OrdersV2SearchBar
@@ -1415,8 +1415,6 @@ export default function StockPage() {
       ) : (
         <>
       {activeStockSection !== 'transfers' && <ExchangeReferenceSearch state={state} scope="stock" compact />}
-
-      {activeStockSection === 'batches' && <div className="flex justify-end">{priceCalculator}</div>}
 
       {/* ─── SECTION TAB BAR ─── */}
       <div className="orders-tab-bar stock-sections" role="tablist">
@@ -1438,9 +1436,14 @@ export default function StockPage() {
         >
           🤝 {t('mloanTab')}
         </button>
+        <button type="button" onClick={() => setCalculatorOpen(true)} className="orders-tab-btn tone-brand">
+          🧮 {t('pcTab')}
+        </button>
       </div>
         </>
       )}
+
+      <PriceCalculator open={calculatorOpen} onOpenChange={setCalculatorOpen} available={availableUsdt} averageCost={wacop} currency={baseFiat as 'QAR' | 'EGP'} />
 
       {/* ── SUPPLIERS TAB — moved here from the old combined CRM page ── */}
       {activeStockSection === 'suppliers' && (
