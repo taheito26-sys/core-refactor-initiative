@@ -5,7 +5,7 @@ import { fmtTotal } from '@/lib/tracker-helpers';
 import { useT } from '@/lib/i18n';
 import { localCur } from '@/lib/currency-locale';
 import {
-  bestScenarioId, CALC_CURRENCIES, evaluateScenario, quotePair, roundBreakEven,
+  bestScenarioId, CALC_CURRENCIES, evaluateScenario, plainFigure, roundPriceUp,
   type CalcCurrency, type PriceScenario,
 } from '../price-scenarios';
 
@@ -13,79 +13,59 @@ const FIELD = 'mt-1 w-full rounded-lg border border-input bg-background px-2 py-
 const LABEL = 'text-[11px] font-semibold text-muted-foreground';
 
 /**
- * "What if I sell at this price": several options side by side, in any of the calculator's
- * currencies. USDT options start from the stock on hand and its average cost, and nothing typed
- * here is saved or changes any figure in the app.
+ * "What if I sell at this price": several options side by side. The currency list says what is being
+ * sold, and money is in the account's currency. Either the price for one or the total received can
+ * be typed. USDT options start from the stock on hand and its average cost, and nothing typed here
+ * is saved or changes any figure in the app.
  */
 export function PriceCalculator({ open, onOpenChange, available, averageCost, currency }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   available: number;
   averageCost: number | null;
-  /** The account's base currency, which purchase prices are in. */
+  /** The account's base currency, which purchase and selling prices are in. */
   currency: 'QAR' | 'EGP';
 }) {
   const t = useT();
   const [edited, setEdited] = useState<PriceScenario[] | null>(null);
 
-  const start = (id: number, unit: CalcCurrency): PriceScenario => {
-    const priced = unit !== currency ? currency : currency === 'QAR' ? 'EGP' : 'QAR';
-    const fromStock = unit === 'USDT';
-    return {
-      id,
-      unit,
-      amount: fromStock && available > 0 ? String(Math.floor(available)) : '',
-      costCurrency: priced,
-      cost: fromStock && averageCost ? String(Number(averageCost.toFixed(4))) : '',
-      saleCurrency: priced,
-      sell: '',
-      rate: '',
-      fee: '',
-    };
-  };
+  const start = (id: number, unit: CalcCurrency): PriceScenario => ({
+    id,
+    unit,
+    amount: unit === 'USDT' && available > 0 ? String(Math.floor(available)) : '',
+    cost: unit === currency ? '1' : unit === 'USDT' && averageCost ? String(Number(averageCost.toFixed(4))) : '',
+    sell: '',
+    total: '',
+    fee: '',
+  });
   const options = edited ?? [start(1, 'USDT'), start(2, 'USDT')];
   const patch = (id: number, next: Partial<PriceScenario>) =>
     setEdited(options.map(o => (o.id === id ? { ...o, ...next } : o)));
   const add = () => {
     const last = options[options.length - 1];
-    setEdited([...options, { ...last, id: last.id + 1, sell: '' }]);
+    setEdited([...options, { ...last, id: last.id + 1, sell: '', total: '' }]);
   };
-  // A figure typed for one currency means nothing in another, so changing a currency clears it.
-  const setCost = (o: PriceScenario, costCurrency: CalcCurrency) =>
-    patch(o.id, { costCurrency, cost: costCurrency === o.unit ? '1' : '', rate: '', fee: '' });
   const best = bestScenarioId(options);
 
-  // Arabic calls both USD and USDT "dollar", so USDT keeps its code to stay distinct.
+  // USDT keeps its code: Arabic would otherwise call it "dollar", the same as USD.
   const name = (c: CalcCurrency) => (c === 'USDT' ? 'USDT' : localCur(c, t.lang));
-  const perOne = (a: CalcCurrency, b: CalcCurrency) => {
-    const pair = quotePair(a, b);
-    return `1 ${name(pair.one)} = ? ${name(pair.in)}`;
-  };
-  const picker = (label: string, value: CalcCurrency, onChange: (c: CalcCurrency) => void) => (
+  const figure = (o: PriceScenario, label: string, value: string, onChange: (v: string) => void) => (
     <label className={LABEL}>
       {label}
-      <select value={value} onChange={e => onChange(e.target.value as CalcCurrency)} className={FIELD}>
-        {CALC_CURRENCIES.map(c => <option key={c} value={c}>{name(c)}</option>)}
-      </select>
+      <input type="text" inputMode="decimal" dir="ltr" value={value} onChange={e => onChange(e.target.value)} className={FIELD} />
     </label>
   );
-  const figure = (o: PriceScenario, key: 'amount' | 'cost' | 'sell' | 'rate' | 'fee', label: string) => (
-    <label className={LABEL}>
-      {label}
-      <input type="text" inputMode="decimal" dir="ltr" value={o[key]} onChange={e => patch(o.id, { [key]: e.target.value })} className={FIELD} />
-    </label>
-  );
-  const money = (value: number, c: CalcCurrency) => <><bdi dir="ltr">{fmtTotal(value)}</bdi> {name(c)}</>;
+  const money = (value: number) => <><bdi dir="ltr">{fmtTotal(value)}</bdi> {name(currency)}</>;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir={t.isRTL ? 'rtl' : 'ltr'} className="max-h-[90dvh] max-w-2xl overflow-y-auto p-4">
         <DialogTitle className="rtl:pr-8">{t('pcTitle')}</DialogTitle>
-        <DialogDescription>{t('pcHint')}</DialogDescription>
+        <DialogDescription>{t('pcHint').replace('{currency}', name(currency))}</DialogDescription>
         <div className="grid gap-3 sm:grid-cols-2">
           {options.map((o, index) => {
             const r = evaluateScenario(o);
-            const cross = o.costCurrency !== o.saleCurrency;
+            const byTotal = o.total.trim() !== '';
             return (
               <section key={o.id} aria-label={`${t('pcOption')} ${index + 1}`} className={`rounded-xl border p-3 ${best === o.id ? 'border-primary ring-1 ring-primary' : 'border-border'}`}>
                 <div className="mb-2 flex items-center gap-2">
@@ -98,27 +78,28 @@ export function PriceCalculator({ open, onOpenChange, available, averageCost, cu
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {picker(t('pcUnit'), o.unit, unit => patch(o.id, { ...start(o.id, unit) }))}
-                  {figure(o, 'amount', t('pcAmount'))}
-                  {picker(t('pcCostIn'), o.costCurrency, c => setCost(o, c))}
-                  {figure(o, 'cost', `${t('pcCost')} (${perOne(o.unit, o.costCurrency)})`)}
-                  {picker(t('pcSaleIn'), o.saleCurrency, saleCurrency => patch(o.id, { saleCurrency, sell: '', rate: '' }))}
-                  {figure(o, 'sell', `${t('pcSell')} (${perOne(o.unit, o.saleCurrency)})`)}
-                  {cross && figure(o, 'rate', `${t('pcRate')} (${perOne(o.costCurrency, o.saleCurrency)})`)}
-                  {figure(o, 'fee', `${t('pcFee')} (${name(o.costCurrency)})`)}
+                  <label className={LABEL}>
+                    {t('pcUnit')}
+                    <select value={o.unit} onChange={e => patch(o.id, start(o.id, e.target.value as CalcCurrency))} className={FIELD}>
+                      {CALC_CURRENCIES.map(c => <option key={c} value={c}>{name(c)}</option>)}
+                    </select>
+                  </label>
+                  {figure(o, t('pcAmount'), o.amount, amount => patch(o.id, { amount }))}
+                  {figure(o, t('pcCost'), o.cost, cost => patch(o.id, { cost }))}
+                  {figure(o, t('pcFee'), o.fee, fee => patch(o.id, { fee }))}
+                  {figure(o, t('pcSell'), byTotal ? (r ? plainFigure(r.price, 6) : '') : o.sell, sell => patch(o.id, { sell, total: '' }))}
+                  {figure(o, t('pcTotal'), byTotal ? o.total : (r ? plainFigure(r.revenue, 2) : ''), total => patch(o.id, { total, sell: '' }))}
                 </div>
                 {r ? (
                   <dl className="mt-3 space-y-1 border-t border-border pt-2 text-sm">
-                    {cross && <div className="flex justify-between gap-2"><dt>{t('pcRevenue')}</dt><dd className="font-bold">{money(r.revenueInSale, o.saleCurrency)}</dd></div>}
-                    <div className="flex justify-between gap-2"><dt>{t('pcRevenue')}</dt><dd className="font-bold">{money(r.revenue, o.costCurrency)}</dd></div>
-                    <div className="flex justify-between gap-2"><dt>{t('pcSpent')}</dt><dd>{money(r.spent, o.costCurrency)}</dd></div>
+                    <div className="flex justify-between gap-2"><dt>{t('pcRevenue')}</dt><dd className="font-bold">{money(r.revenue)}</dd></div>
+                    <div className="flex justify-between gap-2"><dt>{t('pcSpent')}</dt><dd>{money(r.spent)}</dd></div>
                     <div className={`flex justify-between gap-2 text-base font-extrabold ${r.profit < 0 ? 'text-destructive' : 'text-primary'}`}>
                       <dt>{r.profit < 0 ? t('pcLoss') : t('pcProfit')}</dt>
-                      <dd>{money(Math.abs(r.profit), o.costCurrency)}</dd>
+                      <dd>{money(Math.abs(r.profit))}</dd>
                     </div>
-                    {cross && <div className="flex justify-between gap-2 text-xs"><dt>{r.profit < 0 ? t('pcLoss') : t('pcProfit')}</dt><dd>{money(Math.abs(r.profitInSale), o.saleCurrency)}</dd></div>}
                     <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcReturn')}</dt><dd><bdi dir="ltr">{r.returnPct.toFixed(2)}%</bdi></dd></div>
-                    <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcBreakEven')}</dt><dd><bdi dir="ltr">{roundBreakEven(o, r.breakEven)}</bdi></dd></div>
+                    <div className="flex justify-between gap-2 text-xs text-muted-foreground"><dt>{t('pcBreakEven')}</dt><dd><bdi dir="ltr">{roundPriceUp(r.breakEven)}</bdi></dd></div>
                   </dl>
                 ) : (
                   <p className="mt-3 border-t border-border pt-2 text-xs text-muted-foreground">{t('pcFill')}</p>
