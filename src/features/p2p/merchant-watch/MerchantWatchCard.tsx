@@ -16,7 +16,7 @@ function DayBars({ values, labels, lang }: { values: Array<number | null>; label
   const max = Math.max(1, ...values.map(v => v ?? 0));
   const W = 224, H = 46, top = 12, gap = 6, bw = (W - gap * (values.length - 1)) / values.length;
   return (
-    <svg viewBox={`0 0 ${W} ${top + H + 14}`} className="w-full" role="img" aria-label={lang === 'ar' ? 'الطلبات يوميًا' : 'Orders per day'}>
+    <svg viewBox={`0 0 ${W} ${top + H + 14}`} className="flow-chart w-full" role="img" aria-label={lang === 'ar' ? 'الطلبات يوميًا' : 'Orders per day'}>
       {values.map((v, i) => {
         const h = v == null ? 0 : Math.max(v > 0 ? 3 : 1, (v / max) * H);
         const x = i * (bw + gap);

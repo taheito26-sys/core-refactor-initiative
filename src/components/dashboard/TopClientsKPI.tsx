@@ -89,7 +89,7 @@ export function TopClientsKPI({ top5ClientsByProfit, top5ClientsByVolume }: TopC
                 >
                   {/* Bar bg */}
                   <div style={{
-                    position: 'absolute', left: 0, top: 0, bottom: 0,
+                    position: 'absolute', insetInlineStart: 0, top: 0, bottom: 0,
                     width: `${barW}%`, background: color, opacity: 0.07,
                     borderRadius: 6, transition: 'width .3s ease',
                   }} />

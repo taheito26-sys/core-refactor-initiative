@@ -72,9 +72,9 @@ export function ProfitTrendCard({ points, now, lang, money, labels, profitHidden
                 <stop offset="1" style={{ stopColor: 'var(--dh-bar, var(--good))', stopOpacity: 0.45 }} />
               </linearGradient>
             </defs>
-            <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={8} height={20} />
-            <YAxis yAxisId="net" hide={profitHidden} tick={tick} tickLine={false} axisLine={false} width={36} tickCount={4} domain={[0, 'auto']} tickFormatter={compact} />
-            <YAxis yAxisId="vol" orientation="right" tick={tick} tickLine={false} axisLine={false} width={34} tickCount={4} domain={[0, 'auto']} tickFormatter={compact} />
+            <XAxis reversed={lang === 'ar'} dataKey="label" tick={tick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={8} height={20} />
+            <YAxis yAxisId="net" orientation={lang === 'ar' ? 'right' : 'left'} hide={profitHidden} tick={tick} tickLine={false} axisLine={false} width={36} tickCount={4} domain={[0, 'auto']} tickFormatter={compact} />
+            <YAxis yAxisId="vol" orientation={lang === 'ar' ? 'left' : 'right'} tick={tick} tickLine={false} axisLine={false} width={34} tickCount={4} domain={[0, 'auto']} tickFormatter={compact} />
             <Tooltip
               cursor={{ fill: 'color-mix(in srgb, var(--brand) 8%, transparent)' }}
               content={({ active, payload }) => {
