@@ -44,6 +44,14 @@ function convert(value: number, from: CalcCurrency, to: CalcCurrency, rate: numb
   return quotePair(from, to).one === from ? value * rate : value / rate;
 }
 
+/**
+ * What an amount of the sold currency is worth at a typed rate. The same currency can be on both
+ * sides, such as cash sold for money in the bank, and there the rate still applies.
+ */
+function atRate(amount: number, unit: CalcCurrency, currency: CalcCurrency, rate: number): number {
+  return quotePair(unit, currency).one === unit ? amount * rate : amount / rate;
+}
+
 /** A typed figure, with Arabic digits, an Arabic decimal mark or thousands commas. */
 export function parseFigure(text: string): number {
   const plain = text
@@ -72,9 +80,9 @@ export function evaluateScenario(s: PriceScenario): ScenarioResult | null {
   const rate = s.costCurrency === s.saleCurrency ? 1 : parseFigure(s.rate);
   const fee = s.fee.trim() ? parseFigure(s.fee) : 0;
   if (!(amount > 0) || !(cost > 0) || !(sell > 0) || !(rate > 0) || !(fee >= 0)) return null;
-  const revenueInSale = convert(amount, s.unit, s.saleCurrency, sell);
+  const revenueInSale = atRate(amount, s.unit, s.saleCurrency, sell);
   const revenue = convert(revenueInSale, s.saleCurrency, s.costCurrency, rate);
-  const spent = convert(amount, s.unit, s.costCurrency, cost) + fee;
+  const spent = atRate(amount, s.unit, s.costCurrency, cost) + fee;
   const profit = revenue - spent;
   const needed = convert(spent, s.costCurrency, s.saleCurrency, rate);
   const sellingStronger = quotePair(s.unit, s.saleCurrency).one === s.unit;

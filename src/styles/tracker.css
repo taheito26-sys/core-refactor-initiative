@@ -793,7 +793,7 @@
 
 /* Stock · Suppliers · Loans: one colour each from the theme, big enough to read at a glance. */
 .orders-tab-bar.stock-sections { display: flex; width: 100%; gap: 8px; padding: 6px; border-radius: 16px; background: color-mix(in srgb, var(--card-bg) 75%, transparent); border: 1px solid var(--line); box-shadow: none; }
-.orders-tab-bar.stock-sections .orders-tab-btn { --tone: var(--brand); flex: 1; justify-content: center; gap: 6px; padding: 8px 12px; font-size: 14px; white-space: nowrap; font-weight: 800; color: var(--text); border-radius: 12px; background: color-mix(in srgb, var(--tone) 16%, var(--card-bg)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 55%, transparent); }
+.orders-tab-bar.stock-sections .orders-tab-btn { --tone: var(--brand); flex: 1; justify-content: center; gap: 6px; padding: 5px 10px; font-size: 13px; white-space: nowrap; font-weight: 800; color: var(--text); border-radius: 12px; background: color-mix(in srgb, var(--tone) 16%, var(--card-bg)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 55%, transparent); }
 .orders-tab-bar.stock-sections .orders-tab-btn.tone-warn { --tone: var(--warn); }
 .orders-tab-bar.stock-sections .orders-tab-btn.tone-good { --tone: var(--good); }
 .orders-tab-bar.stock-sections .orders-tab-btn:hover { color: var(--text); background: color-mix(in srgb, var(--tone) 28%, var(--card-bg)); }
@@ -801,7 +801,7 @@
 .dark .orders-tab-bar.stock-sections .orders-tab-btn.active { background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 85%, var(--text)), color-mix(in srgb, var(--tone) 70%, var(--card-bg))); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 45%, transparent); }
 .orders-tab-bar.stock-sections .orders-tab-btn.active::after { display: none; }
 @media (max-width: 768px) {
-  .orders-tab-bar.stock-sections .orders-tab-btn { padding: 8px 4px; font-size: 12px; gap: 3px; }
+  .orders-tab-bar.stock-sections .orders-tab-btn { padding: 5px 3px; font-size: 11px; gap: 3px; }
 }
 
 /* On mobile, make it a full-width rail */
