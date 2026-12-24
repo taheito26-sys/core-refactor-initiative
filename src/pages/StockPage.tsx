@@ -7,6 +7,7 @@ import { LookupMenuPortal } from '@/components/shared/LookupMenuPortal';
 import { ModernSelect } from '@/components/shared/ModernSelect';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PriceCalculator } from '@/features/stock/components/PriceCalculator';
 import { useTrackerState } from '@/lib/useTrackerState';
 import {
   fmtU,
@@ -1139,6 +1140,7 @@ export default function StockPage() {
     ...connectedWallets.map((id) => ({ key: id, label: `${EXCHANGE_LABELS[id]} USDT`, value: fmtU(exchangeUsdtTotals[id]) })),
   ];
   const v2SearchValue = settings.searchQuery || '';
+  const priceCalculator = <PriceCalculator available={availableUsdt} averageCost={wacop} currency={baseFiat as 'QAR' | 'EGP'} />;
   const v2Refs = (v2 || taheito) ? orderReferences(state.batches, 'BAT') : new Map<string, string>();
 
   const renderBatchV2Card = (b: typeof perf[number]) => {
@@ -1317,6 +1319,7 @@ export default function StockPage() {
               <div className="th-bar">
               <ThChips chips={chips} selected={selectedMonth} onSelect={k => { setThShown(40); setSelectedMonth(k); }} />
               <ThTools>
+                {priceCalculator}
                 <ThSearch value={v2SearchValue} onChange={v => update({ searchQuery: v })} placeholder={t('sv2Search')} label={t('sv2Search')} />
                 <ExchangeReferenceSearch state={state} scope="stock" compact value={v2SearchValue} onValueChange={v => update({ searchQuery: v })} hideInput />
                 <span className="th-select">
@@ -1394,6 +1397,7 @@ export default function StockPage() {
               { id: 'transfers', label: t('mloanTab'), Icon: Handshake, tone: 'good' },
             ]}
           />
+          {activeStockSection === 'batches' && <div className="flex justify-center">{priceCalculator}</div>}
           {activeStockSection !== 'transfers' && (
             <>
               <OrdersV2SearchBar
@@ -1411,6 +1415,8 @@ export default function StockPage() {
       ) : (
         <>
       {activeStockSection !== 'transfers' && <ExchangeReferenceSearch state={state} scope="stock" compact />}
+
+      {activeStockSection === 'batches' && <div className="flex justify-end">{priceCalculator}</div>}
 
       {/* ─── SECTION TAB BAR ─── */}
       <div className="orders-tab-bar stock-sections" role="tablist">
