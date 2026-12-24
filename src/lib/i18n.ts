@@ -1466,6 +1466,7 @@ const translations = {
   customerPortalLinkedHint: { en: 'Linked to a customer portal account', ar: 'مرتبط بحساب في بوابة العملاء' },
   customerPortalOnly: { en: 'Portal account · not yet in your customer list', ar: 'حساب بوابة · غير مضاف لقائمة عملائك بعد' },
   customerCreateLogin: { en: 'Create login', ar: 'إنشاء دخول' },
+  customerPerformance: { en: 'Performance', ar: 'الأداء' },
   customerSyncToPortal: { en: 'Sync to portal', ar: 'مزامنة مع البوابة' },
   customerSyncDone: { en: '{n} orders synced to {name}\'s portal', ar: 'تمت مزامنة {n} طلب مع بوابة {name}' },
   customerSyncNoConnection: { en: 'No active portal connection for this customer', ar: 'لا يوجد اتصال نشط بالبوابة لهذا العميل' },

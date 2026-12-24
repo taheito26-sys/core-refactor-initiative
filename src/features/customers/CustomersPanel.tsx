@@ -19,6 +19,7 @@ import { AUTO_MIRROR_TRADES_TO_PORTAL, ensureStatementLinks, portalSignature, sy
 import { extractFunctionErrorMessage } from '@/lib/edge-function-error';
 import { supabase } from '@/integrations/supabase/client';
 import { ModernSelect } from '@/components/shared/ModernSelect';
+import { CustomerPerformanceSheet } from '@/features/customers/CustomerPerformanceSheet';
 import { keepsOwnCustomerNames, seedCustomerNameFields } from '@/features/customers/customer-edit';
 
 // ── Blank customer factory ────────────────────────────────────────────
@@ -116,6 +117,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
   const stateRef = useRef(state);
   stateRef.current = state;
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [performanceFor, setPerformanceFor] = useState<CustomerRow | null>(null);
   const commitState = (next: TrackerState) => {
     stateRef.current = next;
     applyState(next);
@@ -307,8 +309,14 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
     return map;
   }, [customers, connectedCustomers]);
 
+  // Every record of the same buyer, including one saved under their other-language name.
+  const buyerIds = (c: CustomerRow) => new Set([
+    ...customerIdGroup(state.customers ?? [], c.id),
+    ...(customerIdsByCanonicalName.get(canonicalizeName(c.name)) ?? []),
+  ]);
+
   const customerStats = (c: CustomerRow) => {
-    const groupIds = new Set(customerIdsByCanonicalName.get(canonicalizeName(c.name)) ?? [c.id]);
+    const groupIds = buyerIds(c);
     const trades = state.trades.filter(tr => !tr.voided && groupIds.has(tr.customerId));
     const totalUSDT = trades.reduce((s, tr) => s + tr.amountUSDT, 0);
     const totalRevenue = trades.reduce((s, tr) => s + tr.amountUSDT * tr.sellPriceQAR, 0);
@@ -541,6 +549,8 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                   Last trade: {s.lastTrade > 0 ? fmtDate(s.lastTrade) : '—'}
                 </div>
 
+                <button className="rowBtn" style={{ minHeight: 36, color: 'var(--brand)' }} onClick={() => setPerformanceFor(c)}>{t('customerPerformance')}</button>
+
                 {c.source === 'local' ? (
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button className="rowBtn" style={{ flex: 1, minHeight: 36 }} onClick={() => openEditCustomer(c)}>Edit</button>
@@ -615,6 +625,7 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 4 }}>
+                        <button className="rowBtn" onClick={() => setPerformanceFor(c)}>{t('customerPerformance')}</button>
                         {c.source === 'local' ? (
                           <>
                             <button className="rowBtn" onClick={() => openEditCustomer(c)}>Edit</button>
@@ -638,6 +649,16 @@ export function CustomersPanel({ state, applyState, derived }: { state: TrackerS
             </tbody>
           </table>
         </div>
+      )}
+
+      {performanceFor && (
+        <CustomerPerformanceSheet
+          name={resolveCustomerName(performanceFor, t.lang)}
+          ids={buyerIds(performanceFor)}
+          trades={state.trades}
+          appLang={t.lang === 'ar' ? 'ar' : 'en'}
+          onClose={() => setPerformanceFor(null)}
+        />
       )}
 
       {showCustModal && (
