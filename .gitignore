@@ -59,3 +59,12 @@ AuthKey_*.p8
 # Playwright MCP snapshots and traces
 .playwright-mcp/
 server/agent-build/
+
+# One-time production exports and local database backups
+/Legacy Database Export/
+/Migrate/
+*.dump
+*.pgdump
+*.sql.gz
+**/*_data_inserts_part*.sql
+[0-9][0-9]_auth_users.sql
