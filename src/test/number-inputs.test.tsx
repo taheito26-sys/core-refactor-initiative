@@ -17,6 +17,8 @@ describe('number fields', () => {
     expect(cleanNumberText('12a3.4.5 QAR')).toBe('123.45');
     expect(cleanNumberText('٣٫٧٥')).toBe('3.75');
     expect(cleanNumberText('-5-')).toBe('-5');
+    expect(cleanNumberText('−15')).toBe('-15');
+    expect(cleanNumberText('–١٥')).toBe('-15');
     expect(cleanNumberText('3,75')).toBe('3,75');
     expect(cleanPastedNumber('50,000.25')).toBe('50000.25');
     expect(cleanPastedNumber('3,75')).toBe('3,75');
