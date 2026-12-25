@@ -5,9 +5,11 @@ import "./index.css";
 import "./styles/rtl-flow.css";
 import { applyZoom, getStoredZoom } from "./lib/app-zoom";
 import { startAppUpdates } from './lib/app-updates';
+import { installNumberInputRule } from './platform/number-inputs';
 import { primeP2PAlarmAudio } from './features/exchanges/p2p-alarm-sound';
 
 applyZoom(getStoredZoom());
+installNumberInputRule();
 // Installed before the login screen so the sign-in click unlocks later alerts.
 primeP2PAlarmAudio();
 

@@ -76,7 +76,7 @@ export function LiquidityBoardTable({ filter, onOpenRelationship, onOpenChat, on
             <Input
               className="w-[100px] h-8 text-xs"
               placeholder={t('liquidityMinAmount') || 'Min amount'}
-              value={String(filters.minAmount || '')}
+              inputMode="decimal" value={String(filters.minAmount || '')}
               onChange={(e) => setFilters(s => ({ ...s, minAmount: Number(e.target.value) || 0 }))}
             />
             <Select value={filters.relationship} onValueChange={(v) => setFilters(s => ({ ...s, relationship: v as LiquidityFilters['relationship'] }))}>

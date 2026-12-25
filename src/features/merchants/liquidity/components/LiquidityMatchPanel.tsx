@@ -52,7 +52,7 @@ export function LiquidityMatchPanel({ rank, t }: Props) {
           </Select>
           <Input
             className="w-[140px] h-8 text-xs font-mono"
-            value={matchAmount}
+            inputMode="decimal" value={matchAmount}
             onChange={(e) => setMatchAmount(e.target.value)}
             placeholder={t('liquidityRequestedAmount') || 'Amount'}
           />
