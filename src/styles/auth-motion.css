@@ -55,7 +55,45 @@
 .auth-backdrop i:last-child { bottom: -35vmax; inset-inline-end: -25vmax; animation-duration: 11s; animation-direction: alternate-reverse; }
 @keyframes auth-drift { to { transform: translate3d(24vmax, 18vmax, 0) scale(1.3); } }
 
+/* ─── Playful extras ─── */
+.auth-slide-a { animation: auth-from-left 650ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; animation-delay: 450ms; }
+.auth-slide-b { animation: auth-from-right 650ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; animation-delay: 580ms; }
+@keyframes auth-from-left { from { opacity: 0; transform: translateX(-80px) rotate(-4deg); } }
+@keyframes auth-from-right { from { opacity: 0; transform: translateX(80px) rotate(4deg); } }
+
+.auth-logo { position: relative; display: inline-block; cursor: pointer; }
+.auth-logo > img { position: relative; animation: auth-swing 4s ease-in-out 1s infinite; transform-origin: 50% 20%; }
+.auth-logo::before, .auth-logo::after { content: ''; position: absolute; inset: 0; border-radius: 1rem; border: 2px solid var(--auth-accent); opacity: 0; animation: auth-ring 2.6s ease-out 900ms infinite; }
+.auth-logo::after { animation-delay: 2.2s; }
+@keyframes auth-swing { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(11deg); } 70% { transform: rotate(-9deg); } 78% { transform: rotate(6deg); } 86% { transform: rotate(-3deg); } }
+@keyframes auth-ring { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+
+.auth-word { display: inline-block; }
+.auth-word span { display: inline-block; animation: auth-letter 600ms cubic-bezier(0.34, 1.8, 0.64, 1) backwards, auth-hop 3.6s ease-in-out infinite; animation-delay: calc(250ms + var(--i) * 80ms), calc(1.6s + var(--i) * 110ms); }
+@keyframes auth-letter { from { opacity: 0; transform: translateY(-34px) scale(1.6) rotate(20deg); } }
+@keyframes auth-hop { 0%, 24%, 100% { transform: translateY(0); color: inherit; } 12% { transform: translateY(-8px); color: var(--auth-accent); } }
+
+.auth-shine { position: relative; overflow: hidden; }
+.auth-shine::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent); transform: translateX(-120%) skewX(-20deg); animation: auth-shine 2.8s ease-in-out 1.4s infinite; }
+@keyframes auth-shine { 0% { transform: translateX(-120%) skewX(-20deg); } 45%, 100% { transform: translateX(360%) skewX(-20deg); } }
+
+.auth-backdrop b { position: absolute; bottom: -3rem; display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(212, 175, 55, 0.55); background: rgba(212, 175, 55, 0.12); color: #d4af37; font-size: calc(var(--s) * 0.36); opacity: 0; animation: auth-coin var(--t) linear var(--d) infinite; }
+@keyframes auth-coin {
+  0% { transform: translate3d(0, 0, 0) rotateY(0); opacity: 0; }
+  10% { opacity: 0.55; }
+  50% { transform: translate3d(22px, -55vh, 0) rotateY(360deg); }
+  85% { opacity: 0.4; }
+  100% { transform: translate3d(-12px, -112vh, 0) rotateY(720deg); opacity: 0; }
+}
+
+.auth-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 20; }
+.auth-burst b { position: absolute; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; margin: -0.8rem; border-radius: 50%; background: #d4af37; color: #111; font-size: 0.7rem; animation: auth-burst 600ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@keyframes auth-burst { from { transform: translate(0, 0) scale(0.3); } to { transform: translate(var(--x), var(--y)) scale(1.1) rotate(320deg); opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .auth-slide-a, .auth-slide-b { animation: auth-fade 250ms ease-out backwards; }
+  .auth-logo > img, .auth-logo::before, .auth-logo::after, .auth-word span, .auth-shine::after { animation: none; }
+  .auth-backdrop b, .auth-burst { display: none; }
   .auth-in, .auth-mark { animation: auth-fade 250ms ease-out backwards; }
   .auth-backdrop i, .auth-check path { animation: none; }
   .auth-field, .auth-field label, .auth-reveal svg, .auth-swap > *, .auth-btn.auth-btn, .auth-error { transition: none; }

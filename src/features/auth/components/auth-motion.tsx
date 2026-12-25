@@ -55,6 +55,69 @@ export function ButtonLabel({ children, busy, done }: { children: React.ReactNod
   );
 }
 
+const COINS = ['₮', 'ر.ق', '$', 'ج.م', '₮', 'ر.ق', '$', '₮', 'ج.م', '₮', 'ر.ق', '$'];
+
+/** Drifting glows and currency coins behind the sign-in form. */
+export function AuthBackdrop({ className }: { className?: string }) {
+  return (
+    <div className={cn('auth-backdrop', className)} aria-hidden="true">
+      <i />
+      <i />
+      {COINS.map((coin, i) => (
+        <b
+          key={i}
+          style={{ left: `${(i * 29 + 4) % 92}%`, '--s': `${30 + ((i * 11) % 26)}px`, '--t': `${8 + ((i * 3) % 7)}s`, '--d': `${-((i * 17) % 11)}s` } as CSSProperties}
+        >
+          {coin}
+        </b>
+      ))}
+    </div>
+  );
+}
+
+/** Coins flying out from the centre of a button when sign-in succeeds. */
+export function CoinBurst() {
+  return (
+    <span className="auth-burst" aria-hidden="true">
+      {Array.from({ length: 16 }, (_, i) => {
+        const angle = (i / 16) * Math.PI * 2;
+        const reach = i % 2 ? 90 : 150;
+        return (
+          <b key={i} style={{ '--x': `${Math.round(Math.cos(angle) * reach)}px`, '--y': `${Math.round(Math.sin(angle) * reach)}px` } as CSSProperties}>
+            {COINS[i % 4]}
+          </b>
+        );
+      })}
+    </span>
+  );
+}
+
+/** A word whose letters drop in one by one and then take turns hopping. */
+export function BouncyWord({ text }: { text: string }) {
+  // Kept left to right so the separate letters do not reorder on an Arabic page.
+  return (
+    <span className="auth-word" dir="ltr" role="img" aria-label={text}>
+      {[...text].map((letter, i) => (
+        <span key={i} style={step(i)} aria-hidden="true">{letter}</span>
+      ))}
+    </span>
+  );
+}
+
+/** A spin and squash when the logo is tapped. */
+export function jiggle(element: HTMLElement) {
+  if (!element.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  element.animate(
+    [
+      { transform: 'scale(1) rotate(0)' },
+      { transform: 'scale(1.35, 0.75) rotate(0)' },
+      { transform: 'scale(0.85, 1.2) rotate(180deg)' },
+      { transform: 'scale(1) rotate(360deg)' },
+    ],
+    { duration: 700, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+  );
+}
+
 /** A short sideways shake for a rejected form. */
 export function shake(element: HTMLElement | null) {
   if (!element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
