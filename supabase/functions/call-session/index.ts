@@ -232,33 +232,18 @@ Deno.serve(async (req: Request) => {
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Verify user - try getUser first, fall back to JWT decode if session not found
-    const jwt = authHeader.slice(7);
-    let userId: string;
-    const { data: { user: authUser }, error: authErr } = await adminClient.auth.getUser(jwt);
-    if (authErr || !authUser) {
-      // Session may have been cleaned up but JWT is still valid
-      // Decode the JWT payload to extract the user ID
-      try {
-        const parts = jwt.split(".");
-        if (parts.length !== 3) throw new Error("Malformed JWT");
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-        if (!payload.sub || typeof payload.sub !== "string") throw new Error("Missing sub claim");
-        // Check expiration
-        const now = Math.floor(Date.now() / 1000);
-        if (payload.exp && payload.exp < now) {
-          return json({ error: "Token expired" }, 401);
-        }
-        userId = payload.sub;
-        console.log("[auth-diag] Fallback to JWT decode, session lookup failed:", authErr?.message);
-      } catch (decodeErr) {
-        console.error("call-session auth failed:", authErr?.message, decodeErr);
-        return json({ error: "Invalid token" }, 401);
-      }
-    } else {
-      userId = authUser.id;
+    // Only Auth can establish the identity used by privileged room queries.
+    const jwt = authHeader.slice(7).trim();
+    if (!jwt) return json({ error: "Missing authorization" }, 401);
+    const verified = await adminClient.auth.getUser(jwt).catch(() => null);
+    const status = verified?.error?.status;
+    if (!verified || (verified.error && (!status || status >= 500 || status === 429))) {
+      return json({ error: "Authentication unavailable" }, 503);
     }
-    const user = { id: userId };
+    const user = verified.data?.user;
+    if (verified.error || !user?.id) {
+      return json({ error: "Invalid session" }, 401);
+    }
 
     // User-scoped client for RPCs that rely on auth.uid()
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -302,29 +287,26 @@ Deno.serve(async (req: Request) => {
 
     // ── Validate call policy ─────────────────────────────────────────────
     if (roomId && (action === "start" || action === "join")) {
-      const { data: room } = await adminClient
+      const { data: room, error: roomError } = await adminClient
         .from("chat_rooms")
         .select("policy_id")
         .eq("id", roomId)
         .maybeSingle();
 
-      if (room?.policy_id) {
+      if (roomError) return json({ error: "Room lookup unavailable" }, 503);
+      if (!room) return json({ error: "Room unavailable" }, 403);
+      if (room.policy_id) {
         const { data: policy } = await adminClient
           .from("chat_room_policies")
           .select("allow_calls")
           .eq("id", room.policy_id)
           .maybeSingle();
 
-        if (policy && !policy.allow_calls) {
+        if (!policy?.allow_calls) {
           return json({ error: "Calls are not allowed in this room" }, 403);
         }
       }
     }
-
-    // Build ICE config with fresh TURN credentials
-    const iceConfig = (action === "start" || action === "join")
-      ? await buildIceConfig()
-      : null;
 
     // ── START ─────────────────────────────────────────────────────────────
     if (action === "start") {
@@ -332,7 +314,7 @@ Deno.serve(async (req: Request) => {
       const { data, error: startErr } = await userClient.rpc("chat_initiate_call", {
         _room_id: roomId!,
         _call_id: requestedCallId,
-        _ice_config: iceConfig,
+        _ice_config: null, // Never persist temporary credentials in the call record.
       });
 
       if (startErr) {
@@ -355,26 +337,22 @@ Deno.serve(async (req: Request) => {
         call_id: resolvedCallId,
         signaling_url: signalingUrl,
         token,
-        ice_config: iceConfig,
+        ice_config: await buildIceConfig(),
         signaling_mode: signalingMode,
       });
     }
 
     // ── JOIN ──────────────────────────────────────────────────────────────
     if (action === "join") {
-      let resolvedCallId = callId || null;
-      let resolvedRoomId = roomId!;
-
       let callQuery = adminClient
         .from("chat_calls")
         .select("id, room_id, status")
+        .eq("room_id", roomId!)
         .in("status", ["ringing", "active"])
         .order("started_at", { ascending: false })
         .limit(1);
 
-      callQuery = callId
-        ? callQuery.eq("id", callId)
-        : callQuery.eq("room_id", roomId!);
+      if (callId) callQuery = callQuery.eq("id", callId);
 
       const { data: call, error: callErr } = await callQuery.maybeSingle();
 
@@ -387,8 +365,8 @@ Deno.serve(async (req: Request) => {
         return json({ error: "No active call found" }, 404);
       }
 
-      resolvedCallId = call.id;
-      resolvedRoomId = call.room_id;
+      const resolvedCallId = call.id;
+      const resolvedRoomId = call.room_id;
 
       const { data: memberCheck } = await adminClient
         .from("chat_room_members")
@@ -416,7 +394,7 @@ Deno.serve(async (req: Request) => {
         call_id: resolvedCallId,
         signaling_url: signalingUrl,
         token,
-        ice_config: iceConfig,
+        ice_config: await buildIceConfig(),
         signaling_mode: signalingMode,
       });
     }
