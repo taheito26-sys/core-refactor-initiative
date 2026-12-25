@@ -1,6 +1,6 @@
 import { withAuthDeadline } from '@/features/auth/auth-request';
 import { loginErrorKey } from '@/features/auth/login-error';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/auth-context';
 import { useT } from '@/lib/i18n';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Loader2, ScanFace, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import { ButtonLabel, FloatingField, shake, step } from '@/features/auth/components/auth-motion';
 import {
   describePasskeyError,
   getPasskeyAvailability,
@@ -48,6 +49,13 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const t = useT();
   const { settings, update } = useTheme();
+  // Set while a sign-in from this screen is under way, so its success can be shown before leaving.
+  const signingIn = useRef(false);
+  const [success, setSuccess] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The last message stays in place while the error slot closes.
+  const lastError = useRef('');
+  if (loginError) lastError.current = loginError;
 
   const handleUsernameLogin = async () => {
     if (loading) return;
@@ -58,10 +66,12 @@ export default function LoginPage() {
           ? 'أدخل اسم المستخدم أو البريد الإلكتروني وكلمة المرور'
           : 'Enter your username or email and your password',
       );
+      shake(formRef.current);
       return;
     }
     setLoginError('');
     setBusy('password');
+    signingIn.current = true;
     try {
       // No portal is recorded here: where this account belongs is decided from
       // the profiles it actually has, once the session resolves.
@@ -70,16 +80,24 @@ export default function LoginPage() {
       // credentials that are known to work.
       void saveLogin(identifier, password, remember);
     } catch (error) {
+      signingIn.current = false;
       setLoginError(t(loginErrorKey(error)));
+      shake(formRef.current);
     } finally {
       setBusy(null);
     }
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/dashboard', { replace: true });
+    if (!isAuthenticated) return;
+    const leave = () => navigate('/dashboard', { replace: true });
+    if (!signingIn.current) {
+      leave();
+      return;
     }
+    setSuccess(true);
+    const timer = window.setTimeout(leave, 500);
+    return () => window.clearTimeout(timer);
   }, [isAuthenticated, navigate]);
 
   useEffect(() => {
@@ -138,9 +156,11 @@ export default function LoginPage() {
     if (loading) return;
     setLoginError('');
     setBusy('passkey');
+    signingIn.current = true;
     try {
       const result = await signInWithDevicePasskey();
       if (result.ok) return; // the session listener redirects to the dashboard
+      signingIn.current = false;
       if (isPasskeyCancellation(result.error)) return;
       const message = describePasskeyError(result.error, t.isRTL);
       setLoginError(message);
@@ -154,6 +174,7 @@ export default function LoginPage() {
     <div
       className="flex min-h-[100dvh] w-full overflow-x-hidden bg-[#0a0a0f] lg:bg-background"
       dir={t.isRTL ? 'rtl' : 'ltr'}
+      style={{ '--auth-accent': '#d4af37' } as CSSProperties}
     >
       {/* ── Desktop Left Panel ── */}
       <div className="hidden lg:flex lg:w-[55%] relative overflow-hidden">
@@ -167,8 +188,9 @@ export default function LoginPage() {
         <div className="absolute inset-0 opacity-[0.03]" style={{
           backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
         }} />
+        <div className="auth-backdrop" aria-hidden="true"><i /><i /></div>
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          <div className="flex items-center gap-3">
+          <div className="auth-mark flex items-center gap-3">
             <img src="/favicon.png?v=3" alt="Raseed" className="h-12 w-12 rounded-xl shadow-lg" />
             <div>
               <div className="text-white font-black text-lg tracking-tight">RASEED</div>
@@ -176,7 +198,7 @@ export default function LoginPage() {
             </div>
           </div>
           <div className="space-y-6">
-            <div>
+            <div className="auth-in" style={step(2)}>
               <h1 className="text-4xl font-black text-white leading-[1.1] tracking-tight">
                 {t('qatarPowered')}
               </h1>
@@ -210,6 +232,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 lg:hidden opacity-[0.025]" style={{
           backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
         }} />
+        <div className="auth-backdrop lg:hidden" aria-hidden="true"><i /><i /></div>
         {/* Desktop: normal bg */}
         <div className="absolute inset-0 hidden lg:block bg-background" />
         <div
@@ -253,18 +276,18 @@ export default function LoginPage() {
               <div className="w-full max-w-sm space-y-5 lg:space-y-8">
                 {/* Mobile: Logo + Branding */}
                 <div className="lg:hidden flex flex-col items-center gap-3">
-                  <img src="/favicon.png?v=3" alt="Raseed" className="h-16 w-16 rounded-2xl shadow-2xl shadow-[#d4af37]/20" />
-                  <div className="text-center">
+                  <img src="/favicon.png?v=3" alt="Raseed" className="auth-mark h-16 w-16 rounded-2xl shadow-2xl shadow-[#d4af37]/20" />
+                  <div className="auth-in text-center" style={step(1)}>
                     <div className="text-xl font-black text-white tracking-tight">RASEED</div>
                     <div className="text-[9px] text-[#d4af37] font-semibold uppercase tracking-[0.25em] mt-1">P2P Intelligence</div>
                   </div>
-                  <h1 className="text-sm font-bold text-white/70 text-center mt-1 leading-snug">
+                  <h1 style={step(2)} className="auth-in text-sm font-bold text-white/70 text-center mt-1 leading-snug">
                     {t('qatarPowered')}
                   </h1>
                 </div>
 
                 {/* Desktop: Welcome text */}
-                <div className="hidden lg:block text-start">
+                <div className="auth-in hidden lg:block text-start" style={step(2)}>
                   <h2 className="text-2xl font-black text-foreground tracking-tight">{t('welcomeBack')}</h2>
                   <p className="text-sm text-muted-foreground mt-1">{t('secureTrading')}</p>
                 </div>
@@ -273,11 +296,12 @@ export default function LoginPage() {
                     email, a customer the username their merchant issued. Where
                     the account lands is resolved from its profiles afterwards,
                     so nobody has to know which "portal" they belong to. */}
-                <div className="space-y-2.5">
+                <div className="auth-in space-y-2.5" style={step(3)}>
                   <p className="text-[10px] font-semibold text-white/40 lg:text-muted-foreground uppercase tracking-[0.15em]">
                     {t.isRTL ? 'تسجيل الدخول' : 'Sign in'}
                   </p>
                   <form
+                    ref={formRef}
                     className="space-y-2.5"
                     autoComplete="on"
                     onSubmit={e => { e.preventDefault(); handleUsernameLogin(); }}
@@ -285,41 +309,47 @@ export default function LoginPage() {
                     {/* name/id/autocomplete are what let iOS offer its own
                         AutoFill when the page runs in Safari; the saved-login
                         store covers the standalone web app, where it cannot. */}
-                    <label htmlFor="login-username" className="sr-only">
-                      {t.isRTL ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
-                    </label>
-                    <input
-                      id="login-username"
-                      name="username"
-                      type="text"
-                      inputMode="email"
-                      autoComplete="username"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      enterKeyHint="next"
-                      placeholder={t.isRTL ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
-                      value={username}
-                      onChange={e => setUsername(e.target.value)}
-                      disabled={loading}
-                      className="w-full h-12 rounded-xl px-4 text-sm bg-white/[0.06] text-white placeholder:text-white/40 lg:bg-muted lg:text-foreground lg:placeholder:text-muted-foreground border border-white/10 lg:border-input focus:outline-none focus:ring-2 focus:ring-[#d4af37]/50"
-                    />
-                    <label htmlFor="login-password" className="sr-only">
-                      {t.isRTL ? 'كلمة المرور' : 'Password'}
-                    </label>
-                    <input
-                      id="login-password"
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      enterKeyHint="go"
-                      placeholder={t.isRTL ? 'كلمة المرور' : 'Password'}
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      disabled={loading}
-                      className="w-full h-12 rounded-xl px-4 text-sm bg-white/[0.06] text-white placeholder:text-white/40 lg:bg-muted lg:text-foreground lg:placeholder:text-muted-foreground border border-white/10 lg:border-input focus:outline-none focus:ring-2 focus:ring-[#d4af37]/50"
-                    />
-                    {loginError && <p className="text-xs text-red-400 lg:text-destructive">{loginError}</p>}
+                    <div className="text-white lg:text-foreground">
+                      <FloatingField
+                        id="login-username"
+                        label={t.isRTL ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
+                        name="username"
+                        type="text"
+                        inputMode="email"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        enterKeyHint="next"
+                        value={username}
+                        onChange={e => setUsername(e.target.value)}
+                        disabled={loading}
+                        aria-describedby={loginError ? 'login-error' : undefined}
+                        className="bg-white/[0.06] text-white lg:bg-muted lg:text-foreground border-white/10 lg:border-input"
+                      />
+                    </div>
+                    <div className="text-white lg:text-foreground">
+                      <FloatingField
+                        id="login-password"
+                        label={t.isRTL ? 'كلمة المرور' : 'Password'}
+                        name="password"
+                        type="password"
+                        autoComplete="current-password"
+                        enterKeyHint="go"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        disabled={loading}
+                        aria-describedby={loginError ? 'login-error' : undefined}
+                        className="bg-white/[0.06] text-white lg:bg-muted lg:text-foreground border-white/10 lg:border-input"
+                      />
+                    </div>
+                    <div className="auth-error" data-on={!!loginError}>
+                      <div>
+                        {lastError.current && (
+                          <p id="login-error" role={loginError ? 'alert' : undefined} aria-hidden={!loginError} className="text-xs text-red-400 lg:text-destructive">{lastError.current}</p>
+                        )}
+                      </div>
+                    </div>
                     <label className="flex items-center gap-2 pt-0.5 text-[11px] font-medium text-white/50 lg:text-muted-foreground cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -331,8 +361,8 @@ export default function LoginPage() {
                       />
                       {t.isRTL ? 'تذكرني على هذا الجهاز' : 'Remember me on this device'}
                     </label>
-                    <Button type="submit" className="w-full h-12 text-sm font-semibold rounded-xl lg:bg-primary lg:text-primary-foreground max-lg:bg-[#d4af37] max-lg:text-black max-lg:hover:bg-[#d4af37]/90" size="lg" disabled={loading}>
-                      {busy === 'password' ? <Loader2 className="h-5 w-5 animate-spin" /> : (t.isRTL ? 'تسجيل الدخول' : 'Sign in')}
+                    <Button type="submit" className="auth-btn w-full h-12 text-sm font-semibold rounded-xl lg:bg-primary lg:text-primary-foreground max-lg:bg-[#d4af37] max-lg:text-black max-lg:hover:bg-[#d4af37]/90" size="lg" disabled={loading || success} aria-busy={busy === 'password'}>
+                      <ButtonLabel busy={busy === 'password'} done={success}>{t.isRTL ? 'تسجيل الدخول' : 'Sign in'}</ButtonLabel>
                     </Button>
                   </form>
                   {/* Only shown on devices that can actually run a platform
@@ -344,7 +374,7 @@ export default function LoginPage() {
                       size="lg"
                       onClick={handlePasskeyLogin}
                       disabled={loading}
-                      className="w-full h-12 text-sm font-semibold gap-2 rounded-xl border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15 hover:text-[#d4af37] lg:border-input lg:bg-transparent lg:text-foreground lg:hover:bg-muted"
+                      className="auth-btn w-full h-12 text-sm font-semibold gap-2 rounded-xl border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15 hover:text-[#d4af37] lg:border-input lg:bg-transparent lg:text-foreground lg:hover:bg-muted"
                     >
                       {busy === 'passkey' ? (
                         <Loader2 className="h-5 w-5 animate-spin" />
@@ -356,35 +386,34 @@ export default function LoginPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 text-[10px] text-white/30 lg:text-muted-foreground/60">
+                <div style={step(4)} className="auth-in flex items-center gap-3 text-[10px] text-white/30 lg:text-muted-foreground/60">
                   <div className="h-px flex-1 bg-white/10 lg:bg-border" />
                   <span>{t.isRTL ? 'أو' : 'or'}</span>
                   <div className="h-px flex-1 bg-white/10 lg:bg-border" />
                 </div>
 
                 {/* Google Sign In */}
+                <div className="auth-in" style={step(5)}>
                 <Button type="button"
                   className={cn(
-                    'w-full h-12 text-sm font-semibold gap-3 rounded-xl shadow-sm',
+                    'auth-btn w-full h-12 text-sm font-semibold gap-3 rounded-xl shadow-sm',
                     'lg:bg-primary lg:text-primary-foreground',
                     'max-lg:bg-white max-lg:text-black max-lg:hover:bg-white/90'
                   )}
                   size="lg" onClick={handleGoogleLogin} disabled={loading}>
-                  {busy === 'google' ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <svg className="h-5 w-5" viewBox="0 0 24 24">
-                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
-                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                    </svg>
-                  )}
+                  <svg className="h-5 w-5" viewBox="0 0 24 24">
+                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
+                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                  </svg>
                   {t('continueWithGoogle')}
+                  {busy === 'google' && <Loader2 className="h-5 w-5 animate-spin" />}
                 </Button>
+                </div>
 
                 {/* Security */}
-                <div className="flex items-center justify-center gap-2 text-[10px] text-white/30 lg:text-muted-foreground/60">
+                <div style={step(6)} className="auth-in flex items-center justify-center gap-2 text-[10px] text-white/30 lg:text-muted-foreground/60">
                   <Shield className="h-3 w-3" />
                   <span>{t.isRTL ? 'محمي بتشفير المؤسسات' : 'Protected by enterprise-grade encryption'}</span>
                 </div>
