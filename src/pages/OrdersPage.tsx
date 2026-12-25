@@ -6010,7 +6010,7 @@ export default function OrdersPage() {
                                         <div className="lbl" style={{ fontSize: 9 }}>USDT {t('quantity')}</div>
                                         <div className="inputBox" style={{ padding: '3px 6px' }}>
                                           <input
-                                            type="text" placeholder="0"
+                                            type="text" inputMode="decimal" placeholder="0"
                                             value={alloc.allocatedUsdt}
                                             onChange={e => {
                                               if (e.target.value === '' || /^-?\d*\.?\d*$/.test(e.target.value))
@@ -6024,7 +6024,7 @@ export default function OrdersPage() {
                                         <div className="lbl" style={{ fontSize: 9 }}>{t('costBasisQar')}</div>
                                         <div className="inputBox" style={{ padding: '3px 6px' }}>
                                           <input
-                                            type="text" placeholder="3.65"
+                                            type="text" inputMode="decimal" placeholder="3.65"
                                             value={alloc.merchantCostPerUsdt}
                                             onChange={e => {
                                               if (e.target.value === '' || /^-?\d*\.?\d*$/.test(e.target.value))

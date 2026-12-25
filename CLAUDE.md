@@ -221,6 +221,12 @@ TypeScript is deliberately loose: `strict: false`, `strictNullChecks: false`, `n
 unused-vars lint disabled. Do not turn these on as a drive-by change — a large amount of code
 depends on them.
 
+### Number fields take numbers only
+
+Owner rule, for every screen: `src/platform/number-inputs.ts` cleans any field that is `type="number"`
+or has `inputMode="decimal"` / `"numeric"`. Give each new number field one of those; do not filter per
+field. A field that must accept letters (credit terms, references, account numbers) must have neither.
+
 ### The keyboard must never cover the field being typed in
 
 A global rule for every screen, sheet and dialog, handled in one place per surface — do not patch it

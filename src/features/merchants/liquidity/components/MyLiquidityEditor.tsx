@@ -88,7 +88,7 @@ function SideCard({
               <Label className="text-[11px] text-muted-foreground">{t('liquidityPublishedAmount') || 'Published amount'}</Label>
               <Input
                 className="h-8 text-xs font-mono"
-                value={String(exactAmount ?? '')}
+                inputMode="decimal" value={String(exactAmount ?? '')}
                 onChange={(e) => onExactChange(e.target.value ? Number(e.target.value) : null)}
               />
             </div>
@@ -100,7 +100,7 @@ function SideCard({
                 <Label className="text-[11px] text-muted-foreground">{t('liquidityMin') || 'Min'}</Label>
                 <Input
                   className="h-8 text-xs font-mono"
-                  value={String(rangeMin ?? '')}
+                  inputMode="decimal" value={String(rangeMin ?? '')}
                   onChange={(e) => onRangeMinChange(e.target.value ? Number(e.target.value) : null)}
                 />
               </div>
@@ -108,7 +108,7 @@ function SideCard({
                 <Label className="text-[11px] text-muted-foreground">{t('liquidityMax') || 'Max'}</Label>
                 <Input
                   className="h-8 text-xs font-mono"
-                  value={String(rangeMax ?? '')}
+                  inputMode="decimal" value={String(rangeMax ?? '')}
                   onChange={(e) => onRangeMaxChange(e.target.value ? Number(e.target.value) : null)}
                 />
               </div>
@@ -139,7 +139,7 @@ function SideCard({
             <Label className="text-[11px] text-muted-foreground">{t('liquidityReserveBuffer') || 'Reserve buffer'}</Label>
             <Input
               className="h-8 text-xs font-mono"
-              value={String(reserveBuffer || '')}
+              inputMode="decimal" value={String(reserveBuffer || '')}
               onChange={(e) => onReserveBufferChange(Number(e.target.value) || 0)}
             />
           </div>
