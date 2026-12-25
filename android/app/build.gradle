@@ -28,6 +28,11 @@ android {
         }
     }
     buildTypes {
+        // Both distributed variants keep the established updater filenames and certificate.
+        debug {
+            debuggable false
+            jniDebuggable false
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

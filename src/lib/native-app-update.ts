@@ -13,7 +13,7 @@ export interface AndroidRelease {
   versionName: string;
   apkUrl: string;
   size?: number;
-  sha256?: string;
+  sha256: string;
 }
 
 export interface NativeDownloadProgress {
@@ -39,7 +39,7 @@ interface AppUpdaterPlugin {
     url: string;
     versionCode: number;
     versionName: string;
-    sha256?: string;
+    sha256: string;
   }): Promise<NativeUpdateResult>;
   install(): Promise<NativeUpdateResult>;
   addListener(
@@ -81,14 +81,17 @@ export function parseAndroidRelease(value: unknown, variant: 'full' | 'lite' = '
   const versionCode = Number(raw.versionCode);
   const versionName = typeof raw.versionName === 'string' ? raw.versionName.trim() : '';
   const apkUrl = typeof raw.apkUrl === 'string' ? raw.apkUrl.trim() : '';
-  if (!Number.isInteger(versionCode) || versionCode <= 0 || !versionName) return null;
-  if (!apkUrl.startsWith('https://')) return null;
+  if (!Number.isInteger(versionCode) || versionCode <= 0 || versionCode > 2100000000) return null;
+  if (!/^\d+(?:\.\d+){1,3}$/.test(versionName)) return null;
+  const suffix = variant === 'lite' ? 'lite' : 'debug';
+  if (apkUrl !== `https://raw.githubusercontent.com/taheito26-sys/core-refactor-initiative/main/downloads/raseed-v${versionName}-${suffix}.apk`) return null;
+  if (typeof raw.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(raw.sha256)) return null;
   return {
     versionCode,
     versionName,
     apkUrl,
     size: Number.isFinite(Number(raw.size)) ? Number(raw.size) : undefined,
-    sha256: typeof raw.sha256 === 'string' && raw.sha256.trim() ? raw.sha256.trim() : undefined,
+    sha256: raw.sha256,
   };
 }
 

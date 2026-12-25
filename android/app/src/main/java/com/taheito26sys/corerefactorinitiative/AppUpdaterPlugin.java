@@ -134,12 +134,13 @@ public class AppUpdaterPlugin extends Plugin {
         String versionName = call.getString("versionName", "");
         String sha256 = call.getString("sha256", "");
 
-        if (url == null || !url.startsWith("https://")) {
-            call.reject("The update URL must use HTTPS");
-            return;
-        }
-        if (versionCode <= 0L) {
-            call.reject("The update version is invalid");
+        String suffix = AppVariant.canReadSms(getContext()) ? "debug" : "lite";
+        String expectedUrl = "https://raw.githubusercontent.com/taheito26-sys/core-refactor-initiative/main/downloads/"
+            + "raseed-v" + versionName + "-" + suffix + ".apk";
+        if (versionCode <= 0L || versionCode > 2100000000L || versionName == null
+            || !versionName.matches("[0-9]+(?:[.][0-9]+){1,3}") || !expectedUrl.equals(url)
+            || sha256 == null || !sha256.matches("[0-9a-fA-F]{64}")) {
+            call.reject("Invalid Android release metadata");
             return;
         }
         if (versionCode <= installedVersionCode()) {
@@ -159,8 +160,10 @@ public class AppUpdaterPlugin extends Plugin {
         // Reuse a finished download instead of downloading the same APK twice.
         File existing = downloadedFile();
         long storedCode = prefs.getLong(KEY_VERSION_CODE, 0L) & VERSION_CODE_MASK;
-        if (existing != null && existing.exists() && existing.length() > 0
-            && storedCode == versionCode
+        boolean sameRelease = storedCode == versionCode
+            && versionName.equals(prefs.getString(KEY_VERSION_NAME, ""))
+            && sha256.equalsIgnoreCase(prefs.getString(KEY_SHA256, ""));
+        if (sameRelease && existing != null && existing.exists() && existing.length() > 0
             && downloadStatus(downloadId) == DownloadManager.STATUS_SUCCESSFUL) {
             startInstaller();
             JSObject result = new JSObject();
@@ -170,7 +173,7 @@ public class AppUpdaterPlugin extends Plugin {
         }
         if (downloadId != -1L) {
             int status = downloadStatus(downloadId);
-            if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING) {
+            if (sameRelease && (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING)) {
                 startProgress();
                 JSObject result = new JSObject();
                 result.put("status", "downloading");
@@ -364,7 +367,7 @@ public class AppUpdaterPlugin extends Plugin {
             notifyListeners("downloadFailed", failed, true);
             return;
         }
-        if (!verifyChecksum(file)) {
+        if (!verifyChecksum(file) || !matchesInstalledApp(file)) {
             file.delete();
             prefs.edit().clear().apply();
             downloadId = -1L;
@@ -395,9 +398,28 @@ public class AppUpdaterPlugin extends Plugin {
         }
     }
 
+    private boolean matchesInstalledApp(File file) {
+        PackageManager pm = getContext().getPackageManager();
+        PackageInfo apk = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_PERMISSIONS);
+        if (apk == null || !getContext().getPackageName().equals(apk.packageName)) return false;
+        long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? apk.getLongVersionCode() : apk.versionCode;
+        if (code <= installedVersionCode() || code != (prefs.getLong(KEY_VERSION_CODE, 0L) & VERSION_CODE_MASK)
+            || !prefs.getString(KEY_VERSION_NAME, "").equals(apk.versionName)) return false;
+        // Android's package installer also enforces the existing signing certificate.
+        boolean sms = false;
+        if (apk.requestedPermissions != null) {
+            for (String permission : apk.requestedPermissions) {
+                if (android.Manifest.permission.READ_SMS.equals(permission)) sms = true;
+                if (android.Manifest.permission.RECEIVE_SMS.equals(permission)
+                    && !AppVariant.canReadSms(getContext())) return false;
+            }
+        }
+        return sms == AppVariant.canReadSms(getContext());
+    }
+
     private boolean verifyChecksum(File file) {
         String expected = prefs.getString(KEY_SHA256, "");
-        if (expected == null || expected.trim().isEmpty()) return true;
+        if (expected == null || !expected.matches("[0-9a-fA-F]{64}")) return false;
         try (InputStream input = new FileInputStream(file)) {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] buffer = new byte[64 * 1024];

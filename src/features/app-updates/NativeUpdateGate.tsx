@@ -37,15 +37,10 @@ export function NativeUpdateGate() {
           AppUpdater.getPendingUpdate(),
         ]);
         if (!alive) return;
-        if (pending.status === 'ready') {
-          setRelease({ versionCode: 0, versionName: pending.versionName || '', apkUrl: '' });
-          setPhase('ready');
-          return;
-        }
         const available = await fetchAndroidRelease(version.variant === 'lite' ? 'lite' : 'full');
         if (!alive || !available || available.versionCode <= version.versionCode) return;
         setRelease(available);
-        setPhase('available');
+        setPhase(pending.status === 'ready' && pending.versionName === available.versionName ? 'ready' : 'available');
       } catch {
         // An update check must never stop the app from opening.
       }

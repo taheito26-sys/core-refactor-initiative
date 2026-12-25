@@ -39,6 +39,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
+    webContentsDebuggingEnabled: false,
     captureInput: true,
     // Android 15+ forces edge-to-edge for targetSdk 35+. Keep the WebView
     // inside the system bars on those devices so the app does not depend on

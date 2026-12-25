@@ -14,6 +14,7 @@ describe('Android transport and backup policy', () => {
     expect(new URL(config.server!.url!).protocol).toBe('https:');
     expect(config.server?.cleartext).toBe(false);
     expect(config.android?.allowMixedContent).toBe(false);
+    expect(config.android?.webContentsDebuggingEnabled).toBe(false);
   });
 
   it('denies cleartext in the manifest and network security configuration', () => {
