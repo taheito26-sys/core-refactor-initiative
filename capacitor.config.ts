@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     // for native changes; the in-app updater installs those in place.
     url: "https://qtrp2ptracker.vercel.app",
     errorPath: "offline.html",
-    cleartext: true,
+    cleartext: false,
     androidScheme: "https",
     iosScheme: "https",
   },
@@ -38,7 +38,7 @@ const config: CapacitorConfig = {
     },
   },
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     captureInput: true,
     // Android 15+ forces edge-to-edge for targetSdk 35+. Keep the WebView
     // inside the system bars on those devices so the app does not depend on
