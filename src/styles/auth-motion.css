@@ -1,0 +1,62 @@
+/* Motion for the sign-in screens. Only transform, opacity and shadow move, apart from the error slot. */
+
+.auth-in { animation: auth-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+.auth-mark { animation: auth-mark 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes auth-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes auth-mark { from { opacity: 0; transform: scale(0.82); } }
+@keyframes auth-fade { from { opacity: 0; } }
+
+/* ─── Floating label fields ─── */
+.auth-field { position: relative; transition: transform 200ms ease-out; }
+.auth-field:focus-within { transform: translateY(-1px); }
+.auth-field input { padding-top: 1.05rem; padding-bottom: 0.2rem; transition: border-color 200ms ease-out, box-shadow 200ms ease-out; }
+.auth-field input:focus { border-color: var(--auth-accent); box-shadow: 0 6px 20px -10px var(--auth-accent); }
+.auth-field label {
+  position: absolute; inset-inline-start: 1rem; top: 50%; pointer-events: none; line-height: 1.2;
+  max-width: calc(100% - 4rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 0.875rem; opacity: 0.6; transform: translateY(-50%); transform-origin: left center;
+  transition: transform 180ms ease-out, opacity 180ms ease-out;
+}
+[dir='rtl'] .auth-field label { transform-origin: right center; }
+.auth-field input:focus ~ label,
+.auth-field input:not(:placeholder-shown) ~ label { transform: translateY(-112%) scale(0.74); opacity: 0.85; }
+.auth-field input:autofill ~ label { transform: translateY(-112%) scale(0.74); }
+.auth-field input:-webkit-autofill ~ label { transform: translateY(-112%) scale(0.74); }
+.auth-field input::placeholder { color: transparent; }
+.auth-field.auth-hint input:focus::placeholder { color: hsl(var(--muted-foreground)); }
+
+.auth-reveal { position: absolute; inset-inline-end: 0.25rem; top: 50%; width: 2.5rem; height: 2.5rem; transform: translateY(-50%); }
+.auth-reveal svg { position: absolute; inset: 0; margin: auto; transition: opacity 180ms ease-out, transform 180ms ease-out; }
+.auth-reveal svg[data-on='false'] { opacity: 0; transform: rotate(-45deg) scale(0.6); }
+
+/* ─── Buttons ─── */
+.auth-btn.auth-btn { transition: transform 140ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out, opacity 200ms ease-out; }
+@media (hover: hover) {
+  .auth-btn.auth-btn:hover:not(:disabled) { box-shadow: 0 10px 24px -12px var(--auth-accent); transform: translateY(-1px); }
+}
+.auth-btn.auth-btn:active:not(:disabled) { transform: scale(0.98); }
+.auth-swap { display: grid; place-items: center; }
+.auth-swap > * { grid-area: 1 / 1; transition: opacity 180ms ease-out, transform 180ms ease-out; }
+.auth-swap > [data-on='false'] { opacity: 0; transform: translateY(6px); }
+.auth-check path { stroke-dasharray: 24; animation: auth-draw 360ms ease-out both; }
+@keyframes auth-draw { from { stroke-dashoffset: 24; } }
+
+/* ─── Error message ─── */
+.auth-error { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms ease-out, opacity 220ms ease-out; }
+.auth-error[data-on='true'] { grid-template-rows: 1fr; opacity: 1; }
+.auth-error.auth-error[data-on='false'] { margin-top: 0; }
+.auth-error > div { overflow: hidden; min-height: 0; }
+
+/* ─── Backdrop ─── */
+.auth-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-backdrop i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 55, 0.13), transparent 62%); animation: auth-drift 22s ease-in-out infinite alternate; }
+.auth-backdrop i:first-child { top: -30vmax; inset-inline-start: -25vmax; }
+.auth-backdrop i:last-child { bottom: -35vmax; inset-inline-end: -25vmax; animation-duration: 29s; animation-direction: alternate-reverse; }
+@keyframes auth-drift { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-in, .auth-mark { animation: auth-fade 250ms ease-out backwards; }
+  .auth-backdrop i, .auth-check path { animation: none; }
+  .auth-field, .auth-field label, .auth-reveal svg, .auth-swap > *, .auth-btn.auth-btn, .auth-error { transition: none; }
+  .auth-field:focus-within, .auth-btn.auth-btn:hover:not(:disabled), .auth-btn.auth-btn:active:not(:disabled) { transform: none; }
+}

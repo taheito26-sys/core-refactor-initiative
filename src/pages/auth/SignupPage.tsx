@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/auth-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Loader2 } from 'lucide-react';
@@ -10,6 +9,7 @@ import { toast } from 'sonner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CUSTOMER_COUNTRIES } from '@/features/customer/customer-portal';
 import { useT } from '@/lib/i18n';
+import { ButtonLabel, FloatingField, shake, step } from '@/features/auth/components/auth-motion';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
@@ -18,6 +18,8 @@ export default function SignupPage() {
   const [role, setRole] = useState<'merchant' | 'customer'>('merchant');
   const [country, setCountry] = useState(CUSTOMER_COUNTRIES[0]);
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const { signup, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const t = useT();
@@ -26,14 +28,17 @@ export default function SignupPage() {
     e.preventDefault();
     if (password !== confirmPassword) {
       toast.error(t('customerPasswordsMismatch'));
+      shake(formRef.current);
       return;
     }
     if (password.length < 8) {
       toast.error(t('customerPasswordTooShort'));
+      shake(formRef.current);
       return;
     }
     if (role === 'customer' && !country) {
       toast.error(t('customerCountryRequired'));
+      shake(formRef.current);
       return;
     }
     setLoading(true);
@@ -57,17 +62,17 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4" style={{ '--auth-accent': 'hsl(var(--primary))' } as CSSProperties}>
+      <Card className="auth-in w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+          <div className="auth-mark mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
             <TrendingUp className="h-6 w-6 text-primary" />
           </div>
           <CardTitle className="text-2xl">{t('customerSignupTitle')}</CardTitle>
           <CardDescription>{t('customerSignupDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form ref={formRef} onSubmit={handleSubmit} className="auth-in space-y-4" style={step(2)}>
             {/* Role picker */}
             <div className="space-y-2">
               <Label>{t('customerRoleLabel')}</Label>
@@ -119,42 +124,44 @@ export default function SignupPage() {
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">{t('customerEmail')}</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">{t('customerPassword')}</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('customerConfirmPassword')}</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('customerCreateAccount')}
+            <FloatingField
+              id="email"
+              label={t('customerEmail')}
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              showHint
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="border-input bg-background"
+            />
+            <FloatingField
+              id="password"
+              label={t('customerPassword')}
+              type="password"
+              autoComplete="new-password"
+              placeholder="••••••••"
+              showHint
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="border-input bg-background"
+            />
+            <FloatingField
+              id="confirmPassword"
+              label={t('customerConfirmPassword')}
+              type="password"
+              autoComplete="new-password"
+              placeholder="••••••••"
+              showHint
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              className="border-input bg-background"
+            />
+            <Button type="submit" className="auth-btn w-full h-11" disabled={loading} aria-busy={loading}>
+              <ButtonLabel busy={loading}>{t('customerCreateAccount')}</ButtonLabel>
             </Button>
           </form>
 
@@ -170,13 +177,17 @@ export default function SignupPage() {
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            className="auth-btn w-full h-11"
+            disabled={googleBusy}
             onClick={async () => {
+              setGoogleBusy(true);
               try {
                 await loginWithGoogle();
               } catch (err: unknown) {
                 const message = err instanceof Error ? err.message : t('customerSignupFailed');
                 toast.error(message);
+              } finally {
+                setGoogleBusy(false);
               }
             }}
           >
@@ -187,6 +198,7 @@ export default function SignupPage() {
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
             </svg>
             Sign up with Google
+            {googleBusy && <Loader2 className="h-4 w-4 animate-spin" />}
           </Button>
 
           <p className="mt-4 text-center text-sm text-muted-foreground">
