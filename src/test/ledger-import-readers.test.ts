@@ -5,6 +5,9 @@ import { assessOcrTextQuality, extractTextFromImage } from '@/services/ledgerImp
 import { canSaveImportedRows } from '@/services/ledgerImport/guards';
 import { parseLedgerText } from '@/services/ledgerImport/parser';
 
+const getSession = vi.hoisted(() => vi.fn());
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession } } }));
+
 const tesseractMocks = vi.hoisted(() => ({
   createWorker: vi.fn(),
   recognize: vi.fn(),
@@ -29,6 +32,8 @@ function mockFile(name: string, content: string): File {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  getSession.mockReset();
   tesseractMocks.createWorker.mockReset();
   tesseractMocks.recognize.mockReset();
   tesseractMocks.terminate.mockReset();
@@ -57,25 +62,26 @@ describe('ledger import readers and guards', () => {
   });
 
   it('image pipeline does not decode raw image bytes as text reader fallback', async () => {
-    vi.stubEnv('VITE_OCR_SERVICE_URL', 'https://ocr.test/extract');
+    vi.stubEnv('VITE_OCR_SERVICE_URL', '/api/ocr/extract');
+    getSession.mockResolvedValue({ data: { session: { access_token: 'test-session' } } });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ text: '', engine: 'easyocr', metadata: { mean_confidence: 0 } }),
     }));
 
-    const file = {
-      name: 'photo.jpg',
-      type: 'image/jpeg',
-      size: 100,
-      arrayBuffer: async () => { throw new Error('should not read raw bytes'); },
-    } as unknown as File;
-
+    const file = new File(['image'], 'photo.jpg', { type: 'image/jpeg' });
     const ocr = await extractTextFromImage(file);
+    expect(fetch).toHaveBeenCalledWith(new URL('/api/ocr/extract', location.origin).href, expect.objectContaining({
+      headers: { Authorization: 'Bearer test-session' }, redirect: 'error', credentials: 'omit',
+    }));
     expect(ocr.ranOcr).toBe(true);
     expect(ocr.warning).toBeTruthy();
   });
 
-  it('reads images locally when no hosted OCR service is configured', async () => {
+  it.each(['', 'https://other.test/api/ocr/extract', '/api/ocr/extract', '/api/other'])(
+    'keeps images local without a trusted endpoint and session (%s)', async (endpoint) => {
+    vi.stubEnv('VITE_OCR_SERVICE_URL', endpoint);
+    getSession.mockResolvedValue({ data: { session: endpoint === '/api/ocr/extract' ? null : { access_token: 'test-session' } } });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     tesseractMocks.recognize.mockResolvedValue({

@@ -1,6 +1,5 @@
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
-const DEFAULT_OCR_ENDPOINT = '/api/ocr/extract';
 
 export interface OcrExtractionResult {
   text: string;
@@ -31,10 +30,6 @@ export function assessOcrTextQuality(text: string): { isValid: boolean; reason: 
   return { isValid: true, reason: null };
 }
 
-function getOcrEndpoint(): string {
-  return import.meta.env.VITE_OCR_SERVICE_URL || DEFAULT_OCR_ENDPOINT;
-}
-
 export async function extractTextFromImage(file: File): Promise<OcrExtractionResult> {
   const validation = validateImageFile(file);
   if (validation) throw new Error(validation);
@@ -45,16 +40,28 @@ export async function extractTextFromImage(file: File): Promise<OcrExtractionRes
     return extractTextLocally(file);
   }
 
-  const endpoint = getOcrEndpoint();
-  const formData = new FormData();
-  formData.append('image', file);
-
-  console.debug('[ledger-import:image] selected file', { name: file.name, type: file.type, size: file.size });
-  console.debug('[ledger-import:image] OCR endpoint', endpoint);
-
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 70_000);
   try {
-    const response = await fetch(endpoint, {
+    // Never forward a Supabase session to another origin or follow an upload redirect.
+    const endpoint = new URL(import.meta.env.VITE_OCR_SERVICE_URL, location.origin);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+    if (endpoint.origin !== location.origin || (endpoint.protocol !== 'https:' && !local)
+        || endpoint.pathname !== '/api/ocr/extract' || endpoint.search || endpoint.hash) {
+      return extractTextLocally(file);
+    }
+    const { supabase } = await import('@/integrations/supabase/client');
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return extractTextLocally(file);
+    const formData = new FormData();
+    formData.append('image', file, 'ledger-image');
+    const response = await fetch(endpoint.href, {
       method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: controller.signal,
       body: formData,
     });
 
@@ -85,9 +92,11 @@ export async function extractTextFromImage(file: File): Promise<OcrExtractionRes
       warning: quality.isValid ? null : (quality.reason || 'OCR output quality is low'),
       metadata: payload.metadata,
     };
-  } catch (err) {
-    console.warn('[ledger-import:image] OCR backend unavailable, using local OCR', err);
+  } catch {
+    console.warn('[ledger-import:image] OCR backend unavailable, using local OCR');
     return extractTextLocally(file);
+  } finally {
+    clearTimeout(deadline);
   }
 }
 
