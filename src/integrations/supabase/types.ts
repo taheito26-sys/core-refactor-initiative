@@ -2898,6 +2898,8 @@ export type Database = {
           amount: number
           created_at: string
           currency: string
+          decided_at: string | null
+          decided_by: string | null
           deal_id: string
           id: string
           notes: string | null
@@ -2909,6 +2911,8 @@ export type Database = {
           amount: number
           created_at?: string
           currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
           deal_id: string
           id?: string
           notes?: string | null
@@ -2920,6 +2924,8 @@ export type Database = {
           amount?: number
           created_at?: string
           currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
           deal_id?: string
           id?: string
           notes?: string | null
@@ -5719,7 +5725,7 @@ export type Database = {
         Returns: undefined
       }
       reject_settlement: {
-        Args: { _actor_id: string; _settlement_id: string }
+        Args: { _actor_id?: string; _settlement_id: string }
         Returns: undefined
       }
       respond_customer_order_request: {

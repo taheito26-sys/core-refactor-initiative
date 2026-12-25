@@ -162,8 +162,7 @@ export function useInlineSettlementApprove() {
     mutationFn: async (settlementId: string) => {
       const { error } = await supabase.rpc('approve_settlement', {
         _settlement_id: settlementId,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -176,15 +175,12 @@ export function useInlineSettlementApprove() {
 }
 
 export function useInlineSettlementReject() {
-  const { userId } = useAuth();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (settlementId: string) => {
       const { error } = await supabase.rpc('reject_settlement', {
         _settlement_id: settlementId,
-        _actor_id: userId!,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
+      });
       if (error) throw error;
     },
     onSuccess: () => {

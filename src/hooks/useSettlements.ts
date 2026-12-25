@@ -106,7 +106,6 @@ export function useSubmitSettlement() {
 
 export function useApproveSettlement() {
   const qc = useQueryClient();
-  const { userId } = useAuth();
 
   return useMutation({
     mutationFn: async (input: { id: string; approved: boolean }) => {
@@ -114,8 +113,7 @@ export function useApproveSettlement() {
         // Risk 3: atomic RPC — approves settlement + marks period settled in one transaction
         const { error } = await supabase.rpc('approve_settlement', {
           _settlement_id: input.id,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any);
+        });
         if (error) throw error;
       } else {
         // Risk 3: atomic RPC — rejects settlement + resets period + creates reversal entry
@@ -123,9 +121,7 @@ export function useApproveSettlement() {
         // Risk 5 (original_entry_id on reversal), Risk 6 (double-reversal guard)
         const { error } = await supabase.rpc('reject_settlement', {
           _settlement_id: input.id,
-          _actor_id: userId!,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any);
+        });
         if (error) throw error;
       }
     },
