@@ -620,7 +620,7 @@ export function useWebRTC(roomId: string | null): UseWebRTCReturn {
             return urls.some((u) => typeof u === 'string' && u.startsWith('turn'));
           });
           if (!hasTurn) {
-            console.warn('[WebRTC] startCall: ICE config has no TURN servers — cross-network calls behind symmetric NAT may fail. Configure CLOUDFLARE_TURN_TOKEN or TURN_URL on the call-session edge function.');
+            console.warn('[WebRTC] startCall: ICE config has no TURN servers — cross-network calls behind symmetric NAT may fail. Configure CLOUDFLARE_TURN_TOKEN and CLOUDFLARE_TURN_KEY_ID on the call-session edge function.');
           }
 
           // Propagate callId to signaling channels BEFORE setting relay URLs
@@ -640,7 +640,7 @@ export function useWebRTC(roomId: string | null): UseWebRTCReturn {
           // Keep iceConfig as DEFAULT_ICE_CONFIG (resilient-ice.ts STUN list).
           // TURN credentials won't be available in this path, but STUN will work
           // for non-symmetric NAT. Cross-network calls behind symmetric NAT require
-          // TURN — configure CLOUDFLARE_TURN_TOKEN or TURN_URL on the edge function.
+          // TURN — configure CLOUDFLARE_TURN_TOKEN and CLOUDFLARE_TURN_KEY_ID on the edge function.
           callId = await signaling.initiateCall(roomId);
         }
       } else {

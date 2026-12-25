@@ -13,3 +13,9 @@ else
   result=$?
   if [[ $result -ne 1 ]]; then exit "$result"; fi
 fi
+
+# The committed Vite defaults are public configuration only.
+if git show :.env | grep -Ev '^[[:space:]]*(#.*)?$|^(VITE_)?SUPABASE_(PROJECT_ID|URL|PUBLISHABLE_KEY)=|^VITE_SIGNAL_RELAY_URLS=' >/dev/null; then
+  echo 'Only public Supabase settings and relay URLs belong in the tracked .env file.' >&2
+  exit 1
+fi

@@ -72,22 +72,8 @@ async function buildSignalingToken(
 // Default ICE configuration — matches frontend resilient-ice.ts
 interface IceServer { urls: string | string[]; username?: string; credential?: string }
 
-function buildTurnEntries(
-  host: string,
-  username: string,
-  credential: string,
-): IceServer[] {
-  return [
-    { urls: `turn:${host}:3478`, username, credential },
-    { urls: `turn:${host}:443?transport=tcp`, username, credential },
-    { urls: `turns:${host}:443?transport=tcp`, username, credential },
-  ];
-}
-
-// ── Cloudflare TURN credential generator ─────────────────────────────────────
-// Calls Cloudflare's TURN API to generate ephemeral credentials (default 24h).
-// Falls back to static TURN_URL/TURN_USERNAME/TURN_CREDENTIAL env vars if
-// Cloudflare secrets are not configured.
+// The provider token stays on the server. Each authorized caller receives
+// temporary credentials, or just public STUN servers if the provider is down.
 async function fetchCloudflareTurnServers(): Promise<IceServer[]> {
   const token = Deno.env.get("CLOUDFLARE_TURN_TOKEN");
   const keyId = Deno.env.get("CLOUDFLARE_TURN_KEY_ID");
@@ -107,14 +93,12 @@ async function fetchCloudflareTurnServers(): Promise<IceServer[]> {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ttl: 86400 }),
+        body: JSON.stringify({ ttl: 3600 }),
         signal: cfAbort.signal,
       },
     );
-    clearTimeout(cfTimeout);
     if (!res.ok) {
-      const errBody = await res.text();
-      console.error(`[TURN-diag] Cloudflare API error: status=${res.status} body=${errBody}`);
+      console.error(`[TURN-diag] Cloudflare API error: status=${res.status}`);
       return [];
     }
     const data = await res.json();
@@ -129,42 +113,12 @@ async function fetchCloudflareTurnServers(): Promise<IceServer[]> {
     const hasCreds = turnOnly.length > 0 && !!turnOnly[0].username && !!turnOnly[0].credential;
     console.log(`[TURN-diag] Cloudflare OK: totalServers=${allServers.length} turnServers=${turnOnly.length} hasCreds=${hasCreds}`);
     return turnOnly;
-  } catch (err) {
-    clearTimeout(cfTimeout);
-    console.error("[TURN-diag] Cloudflare TURN fetch failed:", err);
+  } catch {
+    console.error("[TURN-diag] Cloudflare TURN fetch failed");
     return [];
+  } finally {
+    clearTimeout(cfTimeout);
   }
-}
-
-// Static fallback: reads TURN_URL / TURN_USERNAME / TURN_CREDENTIAL env vars
-function loadStaticTurnServers(): IceServer[] {
-  const out: IceServer[] = [];
-
-  const pushFromEnv = (
-    url: string | undefined,
-    username: string | undefined,
-    credential: string | undefined,
-  ) => {
-    if (!url || !username || !credential) return;
-    const host = url.replace(/^turns?:/, "").replace(/[:?].*$/, "");
-    out.push(...buildTurnEntries(host, username, credential));
-  };
-
-  pushFromEnv(
-    Deno.env.get("TURN_URL") || undefined,
-    Deno.env.get("TURN_USERNAME") || undefined,
-    Deno.env.get("TURN_CREDENTIAL") || undefined,
-  );
-
-  for (const n of [2, 3, 4] as const) {
-    pushFromEnv(
-      Deno.env.get(`TURN_URL_${n}`) || undefined,
-      Deno.env.get(`TURN_URL_${n}_USERNAME`) || undefined,
-      Deno.env.get(`TURN_URL_${n}_CREDENTIAL`) || undefined,
-    );
-  }
-
-  return out;
 }
 
 const STUN_SERVERS: IceServer[] = [
@@ -178,14 +132,7 @@ const STUN_SERVERS: IceServer[] = [
 ];
 
 async function buildIceConfig() {
-  let turnServers = await fetchCloudflareTurnServers();
-  const source = turnServers.length > 0 ? "cloudflare" : "static";
-  if (turnServers.length === 0) {
-    turnServers = loadStaticTurnServers();
-  }
-  const totalIce = STUN_SERVERS.length + turnServers.length;
-  console.log(`[TURN-diag] buildIceConfig: source=${source} stunCount=${STUN_SERVERS.length} turnCount=${turnServers.length} totalIceServers=${totalIce}`);
-
+  const turnServers = await fetchCloudflareTurnServers();
   // Graceful degradation: if no TURN servers are available, return STUN-only config.
   // The frontend's resilient-ice.ts has its own STUN list; cross-network calls will
   // still work if both peers are behind full-cone or port-restricted NAT.

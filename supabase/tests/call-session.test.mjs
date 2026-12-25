@@ -101,3 +101,18 @@ test('join must match the authorized room and its policy', async () => {
   assert.equal((await invoke('join')).status, 403);
   assert.equal(relayRequests, 0);
 });
+
+test('no provider means public STUN only, even with old static settings', async () => {
+  const original = Deno.env.get;
+  try {
+    Deno.env.get = key => ({ TURN_URL: 'turn:example.test', TURN_USERNAME: 'user', TURN_CREDENTIAL: 'legacy' })[key];
+    const response = await invoke('join');
+    assert.equal(response.status, 200);
+    const { ice_config } = await response.json();
+    assert.ok(ice_config.iceServers.length > 0);
+    assert.ok(ice_config.iceServers.every(s => s.urls.startsWith('stun:') && !s.credential));
+    assert.equal(relayRequests, 0);
+  } finally {
+    Deno.env.get = original;
+  }
+});

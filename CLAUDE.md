@@ -297,7 +297,7 @@ development, that is what is firing.
   between your reads is a real possibility, not a hypothetical. After running the script, tell the
   merchant to refresh/reopen the app once so the fix is picked up everywhere.
 
-Secrets consumed only by Edge Functions (`RELAY_HMAC_SECRET`, `SIGNALING_RELAY_URL`, `TURN_*`,
+Secrets consumed only by Edge Functions (`RELAY_HMAC_SECRET`, `SIGNALING_RELAY_URL`,
 `CLOUDFLARE_TURN_*`) are set in the Supabase dashboard, not in `.env`.
 
 ## 8. Key subsystems
@@ -368,7 +368,7 @@ Zustand-backed chat (`src/lib/chat-store.ts`), Supabase Realtime for messages/pr
 WebRTC calls in `hooks/useWebRTC.ts` with signaling abstracted over multiple channels
 (`lib/signaling/`: Supabase channel + WebSocket relay, coordinated by `multi-channel.ts`) and ICE
 handling in `lib/resilient-ice.ts`. TURN is required for symmetric-NAT peers; ICE config comes
-from the `call-session` Edge Function with `VITE_TURN_*` as client fallback. There is also a
+from the `call-session` Edge Function. The client fallback uses public STUN servers only. There is also a
 privacy/DLP layer (`lib/privacy-engine.ts`, `hooks/useDLPGuard.ts`, watermarking, screenshot
 protection).
 
@@ -433,7 +433,7 @@ Commit messages are short imperative summaries, frequently with a PR number suff
 
 ## 11. Gotchas
 
-- **`.env` is committed** and contains Supabase and TURN values. Do not add new secrets to it and
+- **`.env` is committed** and contains only public Supabase settings and signaling URLs. Do not add new secrets to it and
   do not echo its contents into logs, PRs, or issues. `.env.local` is gitignored.
 - `src/lib/auth-context.tsx` is **dead code** — nothing imports it. The live provider is
   `@/features/auth/auth-context`. Do not "fix" the unused one.
