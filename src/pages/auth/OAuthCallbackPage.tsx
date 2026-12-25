@@ -54,7 +54,6 @@ export default function OAuthCallbackPage() {
         readOAuthCallbackPayload(window.location.search, window.location.hash);
 
       console.info('[OAuthCallback] Callback route opened', {
-        search: window.location.search,
         hasHash: Boolean(window.location.hash),
         hasCode: Boolean(code),
         hasAccessToken: Boolean(accessToken),
@@ -63,11 +62,7 @@ export default function OAuthCallbackPage() {
 
       if (providerError || providerErrorDescription) {
         const message = providerErrorDescription || providerError || 'Google sign-in was cancelled or rejected.';
-        console.error('[OAuthCallback] OAuth provider returned an error', {
-          error: providerError,
-          errorDescription: providerErrorDescription,
-          search: window.location.search,
-        });
+        console.error('[OAuthCallback] OAuth provider returned an error');
         toast.error(message);
 
         if (isMounted && !redirectedRef.current) {
@@ -133,32 +128,16 @@ export default function OAuthCallbackPage() {
           await browserPlugin.close();
         }
 
-        // Let guards decide based on role (merchant → /dashboard, customer → /c/home)
-        const storedRole = localStorage.getItem('p2p_signup_role');
-        const defaultPath = storedRole === 'customer' ? '/c/home' : '/dashboard';
-        const returnPath = sessionStorage.getItem('oauth:return-path') || defaultPath;
         sessionStorage.removeItem('oauth:return-path');
         sessionStorage.removeItem('oauth:started-at');
-
-        console.info('[OAuthCallback] Session established', {
-          userId: session.user.id,
-          email: session.user.email,
-          returnPath,
-        });
+        console.info('[OAuthCallback] Session established');
       } catch (err: unknown) {
         const rawMessage = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
         const message = rawMessage.toLowerCase().includes('state not found or expired')
           ? 'Google sign-in expired on this device. Please try again from the login page.'
           : rawMessage;
 
-        console.error('[OAuthCallback] Failed to finalize Google OAuth session', {
-          error: err,
-          search: window.location.search,
-          hash: window.location.hash,
-          startedAt: sessionStorage.getItem('oauth:started-at'),
-          returnPath: sessionStorage.getItem('oauth:return-path'),
-        });
-
+        console.error('[OAuthCallback] Failed to finalize Google OAuth session');
         toast.error(message);
 
         if (isMounted && !redirectedRef.current) {
@@ -183,7 +162,6 @@ export default function OAuthCallbackPage() {
       const finalRoute = sessionStorage.getItem('oauth:return-path') || defaultRoute;
       sessionStorage.removeItem('oauth:return-path');
       sessionStorage.removeItem('oauth:started-at');
-      console.info('[OAuthCallback] Navigating to authenticated route', { finalRoute });
       navigate(finalRoute, { replace: true });
     }
   }, [isAuthenticated, navigate]);
@@ -192,10 +170,7 @@ export default function OAuthCallbackPage() {
     const timer = setTimeout(() => {
       if (!redirectedRef.current) {
         const message = 'Google sign-in timed out before a session was created.';
-        console.error('[OAuthCallback] OAuth callback timed out', {
-          search: window.location.search,
-          hash: window.location.hash,
-        });
+        console.error('[OAuthCallback] OAuth callback timed out');
         toast.error(message);
         redirectedRef.current = true;
         navigate('/login', { replace: true });

@@ -342,8 +342,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const login = useCallback(async (email: string, password: string) => {
-    console.info('[Auth] Starting password login', { email: email.trim().toLowerCase() });
-
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
@@ -361,7 +359,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.info('[Auth] Starting Google OAuth with Supabase', {
       runtime: flowContext.runtime,
       redirectTo: flowContext.oauthRedirectTo,
-      returnPath: window.location.pathname + window.location.search,
       useNativeBrowser,
     });
 

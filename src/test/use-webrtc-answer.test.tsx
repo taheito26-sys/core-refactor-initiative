@@ -703,6 +703,7 @@ describe('useWebRTC answerIncoming', () => {
   });
 
   it('reports tab_closed through the beforeunload handler for an active call', async () => {
+    supabaseMock.auth.getSession.mockResolvedValueOnce({ data: { session: { access_token: 'test-unload' } } });
     const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const { useWebRTC } = await import('@/features/chat/hooks/useWebRTC');
     const { result } = renderHook(() => useWebRTC('room-1'));
@@ -719,6 +720,7 @@ describe('useWebRTC answerIncoming', () => {
       expect.stringContaining('/rest/v1/rpc/chat_end_call'),
       expect.objectContaining({
         method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer test-unload' }),
         keepalive: true,
         body: JSON.stringify({ _call_id: 'call-started', _end_reason: 'tab_closed' }),
       }),

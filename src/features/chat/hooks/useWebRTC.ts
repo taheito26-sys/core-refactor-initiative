@@ -186,15 +186,28 @@ export function useWebRTC(roomId: string | null): UseWebRTCReturn {
     } catch { /* not available */ }
   }, []);
 
-  // Keep WS channel auth token in sync with session
+  // The unload handler cannot await protected storage. Keep the current
+  // token in memory alongside signaling and clear it on sign-out.
+  const tokenRef = useRef<string | null>(null);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      signaling.setAuthToken(session?.access_token ?? null);
-    });
+    let current = true;
+    let receivedEvent = false;
+    const updateToken = (token: string | null) => {
+      tokenRef.current = token;
+      signaling.setAuthToken(token);
+    };
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      signaling.setAuthToken(session?.access_token ?? null);
+      receivedEvent = true;
+      updateToken(session?.access_token ?? null);
     });
-    return () => subscription.unsubscribe();
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (current && !receivedEvent) updateToken(session?.access_token ?? null);
+    });
+    return () => {
+      current = false;
+      subscription.unsubscribe();
+      tokenRef.current = null;
+    };
   }, [signaling]);
 
   // Incoming call ref — kept in sync with state so async handlers see current value
@@ -1248,19 +1261,11 @@ export function useWebRTC(roomId: string | null): UseWebRTCReturn {
         const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/chat_end_call?apikey=${encodeURIComponent(anonKey)}`;
         const body = JSON.stringify({ _call_id: unloadCallId, _end_reason: unloadReason });
 
-        const sessionStr = localStorage.getItem('sb-' + import.meta.env.VITE_SUPABASE_PROJECT_ID + '-auth-token');
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
           'apikey': anonKey,
         };
-        if (sessionStr) {
-          try {
-            const session = JSON.parse(sessionStr);
-            if (session?.access_token) {
-              headers['Authorization'] = `Bearer ${session.access_token}`;
-            }
-          } catch { /* ignore */ }
-        }
+        if (tokenRef.current) headers.Authorization = `Bearer ${tokenRef.current}`;
 
         try {
           fetch(url, {

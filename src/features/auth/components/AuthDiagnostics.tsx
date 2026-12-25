@@ -29,7 +29,7 @@ export function AuthDiagnostics() {
           ? new Date(Number(sessionStorage.getItem('oauth:started-at'))).toLocaleTimeString()
           : '—',
         returnPath: sessionStorage.getItem('oauth:return-path') || '—',
-        currentPath: window.location.pathname + window.location.search,
+        currentPath: window.location.pathname,
         hasSession: localStorage.getItem(authTokenKey) ? 'Yes' : 'No',
       });
     };
