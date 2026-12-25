@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clearBankSmsStorage, getLocalScopeOwner } from '@/lib/session-scope';
 import { App } from '@capacitor/app';
 import { applySmsBatch, latestSmsTimestamp, loadCache, saveCache, type BankBalanceCache } from './cache';
 import { normalizeSender, upgradeSmsKey } from './links';
 import { parseTransactionBatch, type BankTransaction } from './transactions';
 import { addTransactions, loadBackfilled, loadTransactions, saveBackfilled, saveTransactions } from './transactions-cache';
-import { fetchBalanceSms, getSmsPermission, isSmsBalanceSupported, onSmsReceived, requestSmsPermission, setLinkedSenders } from './native';
+import { fetchBalanceSms, getSmsPermission, isSmsBalanceSupported, onSmsReceived, requestSmsPermission, retireSmsQueue } from './native';
 
 // A bank search looks back this far for balance messages.
 const DISCOVERY_LOOKBACK_MS = 90 * 24 * 60 * 60 * 1000;
+const CONSENT_KEY = 'bank-sms-consent:v1';
 const DISCOVERED_KEY = 'bank-sms-discovered:v1';
 const IGNORED_KEY = 'bank-sms-ignored:v1';
 
@@ -29,19 +31,28 @@ function writeValue(key: string, value: string) {
  * a bank search (automatic once, then on request) reads every balance message
  * so the merchant can choose which banks to link.
  */
-export function useBankSmsBalances(linkedSenders: string[]) {
+export function useBankSmsBalances(userId: string, linkedSenders: string[]) {
   const supported = isSmsBalanceSupported();
-  const [cache, setCache] = useState<BankBalanceCache>(() => loadCache());
+  const [cache, setCache] = useState<BankBalanceCache>({});
   const [permission, setPermission] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');
   const [syncing, setSyncing] = useState(false);
-  const [ignored, setIgnored] = useState<string[]>(() => [...new Set(readList(IGNORED_KEY).map(upgradeSmsKey))]);
+  const [ignored, setIgnored] = useState<string[]>([]);
   const cacheRef = useRef(cache);
   cacheRef.current = cache;
-  const [transactions, setTransactions] = useState<BankTransaction[]>(() => loadTransactions());
+  const [transactions, setTransactions] = useState<BankTransaction[]>([]);
   const txRef = useRef(transactions);
   txRef.current = transactions;
   const sendersKey = useMemo(() => [...new Set(linkedSenders)].sort().join('\n'), [linkedSenders]);
   const senders = useMemo(() => (sendersKey ? sendersKey.split('\n') : []), [sendersKey]);
+
+  // Android grants permission to the entire app. Consent is specific to this
+  // account and is removed on sign-out, account changes and permission loss.
+  const active = useRef(false);
+  const accessCheck = useRef(0);
+  const authorized = useCallback(() => {
+    if (!active.current || getLocalScopeOwner() !== userId) return false;
+    try { return localStorage.getItem(CONSENT_KEY) === userId; } catch { return false; }
+  }, [userId]);
 
   const apply = useCallback((messages: Parameters<typeof applySmsBatch>[1]) => {
     const current = cacheRef.current;
@@ -66,7 +77,7 @@ export function useBankSmsBalances(linkedSenders: string[]) {
   }, []);
 
   const sync = useCallback(async () => {
-    if (!supported || !senders.length) return;
+    if (!authorized() || !senders.length) return;
     setSyncing(true);
     try {
       const balanceSince = latestSmsTimestamp(cacheRef.current) || Date.now() - DISCOVERY_LOOKBACK_MS;
@@ -76,6 +87,7 @@ export function useBankSmsBalances(linkedSenders: string[]) {
       const latestTx = txRef.current.reduce((max, t) => Math.max(max, t.timestamp), 0);
       const since = fresh ? Date.now() - DISCOVERY_LOOKBACK_MS : Math.min(balanceSince, latestTx || balanceSince);
       const messages = await fetchBalanceSms(since, senders);
+      if (!authorized()) return;
       apply(messages);
       applyTransactions(messages, senders);
       if (fresh) saveBackfilled([...loadBackfilled(), ...senders.map(normalizeSender)]);
@@ -84,20 +96,22 @@ export function useBankSmsBalances(linkedSenders: string[]) {
     } finally {
       setSyncing(false);
     }
-  }, [supported, senders, apply, applyTransactions]);
+  }, [authorized, senders, apply, applyTransactions]);
 
   const discover = useCallback(async () => {
-    if (!supported) return;
+    if (!authorized()) return;
     setSyncing(true);
     try {
-      apply(await fetchBalanceSms(Date.now() - DISCOVERY_LOOKBACK_MS));
+      const messages = await fetchBalanceSms(Date.now() - DISCOVERY_LOOKBACK_MS);
+      if (!authorized()) return;
+      apply(messages);
       writeValue(DISCOVERED_KEY, '1');
     } catch {
       // Keep whatever was found before.
     } finally {
       setSyncing(false);
     }
-  }, [supported, apply]);
+  }, [authorized, apply]);
 
   const ignore = useCallback((key: string) => {
     setIgnored((list) => {
@@ -107,46 +121,49 @@ export function useBankSmsBalances(linkedSenders: string[]) {
     });
   }, []);
 
-  const requestAccess = useCallback(async () => {
-    if (!supported) return;
-    const state = await requestSmsPermission();
-    setPermission(state === 'granted' ? 'granted' : state === 'denied' ? 'denied' : 'prompt');
-    if (state === 'granted' && !readFlag(DISCOVERED_KEY)) await discover();
-  }, [supported, discover]);
+  const checkAccess = useCallback(async (request = false) => {
+    if (!active.current || getLocalScopeOwner() !== userId) return;
+    const check = ++accessCheck.current;
+    const state = await (request ? requestSmsPermission() : getSmsPermission()).catch(() => 'prompt' as const);
+    if (check !== accessCheck.current || !active.current || getLocalScopeOwner() !== userId) return;
+    if (request && state === 'granted') writeValue(CONSENT_KEY, userId);
+    if (state !== 'granted' || !authorized()) {
+      clearBankSmsStorage();
+      cacheRef.current = {};
+      txRef.current = [];
+      setCache(cacheRef.current);
+      setTransactions(txRef.current);
+      setIgnored([]);
+      setPermission(state === 'denied' ? 'denied' : 'prompt');
+      return;
+    }
+    cacheRef.current = loadCache();
+    txRef.current = loadTransactions();
+    setCache(cacheRef.current);
+    setTransactions(txRef.current);
+    setIgnored([...new Set(readList(IGNORED_KEY).map(upgradeSmsKey))]);
+    setPermission('granted');
+    if (!readFlag(DISCOVERED_KEY)) await discover();
+    await sync();
+  }, [userId, authorized, discover, sync]);
 
-  const granted = permission === 'granted';
+  const requestAccess = useCallback(() => checkAccess(true), [checkAccess]);
 
   useEffect(() => {
-    if (supported && granted) void setLinkedSenders(senders);
-  }, [supported, granted, senders]);
-
-  useEffect(() => {
     if (!supported) return;
-    let cancelled = false;
-    const handles: Array<{ remove: () => Promise<void> | void }> = [];
-
-    (async () => {
-      const state = await getSmsPermission().catch(() => 'prompt' as const);
-      if (cancelled) return;
-      setPermission(state === 'granted' ? 'granted' : state === 'denied' ? 'denied' : 'prompt');
-      if (state !== 'granted') return;
-      if (!readFlag(DISCOVERED_KEY)) void discover();
-      else void sync();
-      const received = await onSmsReceived(() => void sync());
-      const resumed = await App.addListener('resume', () => void sync());
-      if (cancelled) {
-        void received.remove();
-        void resumed.remove();
-        return;
-      }
-      handles.push(received, resumed);
-    })();
-
+    active.current = true;
+    void retireSmsQueue();
+    void checkAccess();
+    const handles = [
+      onSmsReceived(() => { if (authorized()) void sync(); }),
+      App.addListener('resume', () => void checkAccess()),
+    ];
     return () => {
-      cancelled = true;
-      handles.forEach((h) => void h.remove());
+      active.current = false;
+      accessCheck.current++;
+      for (const handle of handles) void handle.then(h => h.remove()).catch(() => {});
     };
-  }, [supported, granted, sync, discover]);
+  }, [supported, authorized, checkAccess, sync]);
 
   const balances = useMemo(() => Object.values(cache), [cache]);
   return { supported, permission, syncing, balances, transactions, ignored, sync, discover, ignore, requestAccess };

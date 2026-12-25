@@ -20,6 +20,16 @@ import { clearTrackerStorage } from './tracker-backup';
 
 const SCOPE_OWNER_KEY = 'tracker_storage_owner';
 
+/** Bank messages have separate keys, including caches from older releases. */
+export function clearBankSmsStorage(storage?: Storage): void {
+  const store = safeStorage(storage);
+  if (!store) return;
+  for (let i = store.length - 1; i >= 0; i--) {
+    const key = store.key(i);
+    if (key?.startsWith('bank-sms-')) store.removeItem(key);
+  }
+}
+
 function safeStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
   try {
@@ -51,6 +61,8 @@ export function claimLocalScope(userId: string, storage?: Storage): boolean {
   const owner = getLocalScopeOwner(store);
   if (owner === userId) return false;
 
+  // Never adopt SMS data from an unowned installation.
+  clearBankSmsStorage(store);
   const wiped = owner !== null;
   if (wiped) clearTrackerStorage(store);
 
@@ -69,6 +81,7 @@ export function claimLocalScope(userId: string, storage?: Storage): boolean {
 export function releaseLocalScope(storage?: Storage): void {
   const store = safeStorage(storage);
   if (!store) return;
+  clearBankSmsStorage(store);
   clearTrackerStorage(store);
   try {
     store.removeItem(SCOPE_OWNER_KEY);

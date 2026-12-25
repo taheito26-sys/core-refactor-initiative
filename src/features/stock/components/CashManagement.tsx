@@ -3222,8 +3222,11 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
   const balances = useMemo(() => getAllAccountBalances(accounts, ledger), [accounts, ledger]);
 
   // ── Bank SMS links: a linked bank account's balance follows its SMS ──
-  const [smsBalances, setSmsBalances] = useState<ParsedBalance[]>([]);
-  const [smsTransactions, setSmsTransactions] = useState<BankTransaction[]>([]);
+  const [smsRead, setSmsRead] = useState<{ owner: string; balances: ParsedBalance[]; transactions: BankTransaction[] }>();
+  // Discard the previous account's results immediately, before child effects run.
+  const ownSms = smsRead && smsRead.owner === user?.id ? smsRead : undefined;
+  const smsBalances = ownSms?.balances;
+  const smsTransactions = ownSms?.transactions;
   useEffect(() => {
     if (!cloudLoaded) return;
     // Accounts linked by the first version were named "<sender> <digits>";
@@ -3239,7 +3242,10 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     // card balance. Drop the adjustments SMS reconciliation wrote for them and
     // reconcile once more from the bank account's own newest balance.
     // Only a device that can read the SMS may do this; it rebuilds the balance right after.
-    const stale = isSmsBalanceSupported() ? accounts.filter(a => a.smsLink && (a.smsLink.rule ?? 1) < SMS_LINK_RULE) : [];
+    if (!smsBalances?.length) return;
+    const available = new Set(smsBalances.map(smsLinkKey));
+    const stale = isSmsBalanceSupported() ? accounts.filter(a => a.smsLink
+      && available.has(smsLinkKey(a.smsLink)) && (a.smsLink.rule ?? 1) < SMS_LINK_RULE) : [];
     if (stale.length) {
       const ids = new Set(stale.map(a => a.id));
       const nextLedger = ledgerWithoutSmsEntries(ledger, ids, state.watchFundingCursor != null);
@@ -3247,7 +3253,6 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
       applyState({ ...state, cashAccounts: nextAccounts, cashLedger: nextLedger, cashQAR: deriveCashQAR(nextAccounts, nextLedger) });
       return;
     }
-    if (!smsBalances.length) return;
     const plans = planSmsReconciliation(accounts, ledger, smsBalances, Date.now());
     if (!plans.length) return;
     const entries = plans
@@ -3278,7 +3283,7 @@ export function CashManagement({ state, applyState, applyStateAndCommit, cleared
     applyState({ ...state, cashAccounts: accounts.map(a => (a.id === accountId ? { ...a, smsLink: undefined } : a)) });
     toast.success(t('smsUnlinked'));
   };
-  const smsPanel = <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onBalances={setSmsBalances} onTransactions={setSmsTransactions} />;
+  const smsPanel = <BankSmsBalancesPanel accounts={accounts} balances={balances} onLink={linkSmsAccount} onUnlink={unlinkSmsAccount} onRead={setSmsRead} />;
 
   const activeAccounts = accounts.filter(a => a.status === 'active');
   const totalQAR = useMemo(() => deriveCashQAR(accounts, ledger), [accounts, ledger]);

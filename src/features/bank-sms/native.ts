@@ -27,29 +27,20 @@ export async function requestSmsPermission(): Promise<SmsPermissionState> {
   return (await plugin.requestPermissions()).sms;
 }
 
-/**
- * Inbox messages newer than `sinceMs` plus any queued while the app was closed.
- * With `senders`, only those banks are read; the result is filtered here as
- * well because an older APK ignores the option.
- */
+/** Read from the permission-protected inbox. Older APKs ignore sender filters. */
 export async function fetchBalanceSms(sinceMs: number, senders?: string[]): Promise<RawSms[]> {
-  const [inbox, pending] = await Promise.all([
-    plugin.readInbox(senders ? { sinceMs, senders } : { sinceMs }),
-    plugin.drainPending(),
-  ]);
-  const messages = [...inbox.messages, ...pending.messages];
+  const { messages } = await plugin.readInbox(senders ? { sinceMs, senders } : { sinceMs });
   if (!senders) return messages;
   const allowed = new Set(senders.map(normalizeSender));
   return messages.filter((m) => allowed.has(normalizeSender(m.address)));
 }
 
-/** Tells the native receiver which banks it may queue while the app is closed. Older APKs lack it. */
-export async function setLinkedSenders(senders: string[]): Promise<void> {
-  try {
-    await plugin.setLinkedSenders({ senders });
-  } catch {
-    // Older APK: incoming SMS are still filtered in fetchBalanceSms.
-  }
+/** Stop older Android builds from duplicating SMS bodies in preferences.
+ * The inbox remains available for catch-up on app resume. */
+export async function retireSmsQueue(): Promise<void> {
+  if (!isSmsBalanceSupported()) return;
+  await plugin.setLinkedSenders({ senders: [] }).catch(() => {});
+  await plugin.drainPending().catch(() => {});
 }
 
 export function onSmsReceived(cb: () => void): Promise<PluginListenerHandle> {

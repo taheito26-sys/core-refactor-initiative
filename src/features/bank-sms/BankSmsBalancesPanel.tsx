@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Landmark, Link2Off, ListOrdered, Plus, RefreshCw, Search, Smartphone } from 'lucide-react';
 import '@/styles/cash-lux.css';
+import { useAuth } from '@/features/auth/auth-context';
 import { useT } from '@/lib/i18n';
 import type { CashAccount } from '@/lib/tracker-helpers';
 import { useBankSmsBalances } from './useBankSmsBalances';
@@ -19,10 +20,7 @@ interface Props {
   balances: Map<string, number>;
   onLink: (sms: ParsedBalance, target: SmsLinkTarget) => void;
   onUnlink: (accountId: string) => void;
-  /** Receives every balance read, so the page can bring linked accounts in line. */
-  onBalances?: (balances: ParsedBalance[]) => void;
-  /** Receives the individual parsed movements for the linked-account history. */
-  onTransactions?: (transactions: BankTransaction[]) => void;
+  onRead?: (data: { owner: string; balances: ParsedBalance[]; transactions: BankTransaction[] }) => void;
 }
 
 /**
@@ -30,11 +28,16 @@ interface Props {
  * to a cash account; after that only linked banks are read and their SMS
  * balance drives the account. Renders nothing elsewhere.
  */
-export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onBalances, onTransactions }: Props) {
+export function BankSmsBalancesPanel(props: Props) {
+  const { userId } = useAuth();
+  return userId ? <AccountSmsPanel key={userId} userId={userId} {...props} /> : null;
+}
+
+function AccountSmsPanel({ userId, accounts, balances, onLink, onUnlink, onRead }: Props & { userId: string }) {
   const t = useT();
   const linked = accounts.filter((a) => a.smsLink);
   const senders = useMemo(() => linked.map((a) => a.smsLink!.sender), [linked]);
-  const sms = useBankSmsBalances(senders);
+  const sms = useBankSmsBalances(userId, senders);
   const [showTransactions, setShowTransactions] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [target, setTarget] = useState<string>('new');
@@ -53,8 +56,9 @@ export function BankSmsBalancesPanel({ accounts, balances, onLink, onUnlink, onB
     [sms.balances, accounts, sms.ignored],
   );
 
-  useEffect(() => { onBalances?.(sms.balances); }, [sms.balances, onBalances]);
-  useEffect(() => { onTransactions?.(sms.transactions); }, [sms.transactions, onTransactions]);
+  useEffect(() => {
+    onRead?.({ owner: userId, balances: sms.balances, transactions: sms.transactions });
+  }, [userId, sms.balances, sms.transactions, onRead]);
 
   if (!sms.supported) return null;
   const locale = t.lang === 'ar' ? 'ar' : 'en';

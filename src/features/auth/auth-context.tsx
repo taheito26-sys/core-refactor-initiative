@@ -1,7 +1,7 @@
 import { withAuthDeadline, profileReadFailure } from './auth-request';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { claimLocalScope, releaseLocalScope } from '@/lib/session-scope';
+import { claimLocalScope, clearBankSmsStorage, releaseLocalScope } from '@/lib/session-scope';
 import { resetTrackerSyncSession } from '@/lib/tracker-sync';
 import type { User, Session } from '@supabase/supabase-js';
 import {
@@ -312,6 +312,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Calling getSession() in parallel causes the "lock stolen" race.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
+        if (_event === 'SIGNED_OUT') clearBankSmsStorage();
         void syncAuthState(newSession, _event === 'INITIAL_SESSION');
       }
     );
