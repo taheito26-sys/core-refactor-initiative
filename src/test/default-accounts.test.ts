@@ -1,3 +1,4 @@
+import { buildStateFrom, mergeLocalAndCloud } from '@/lib/tracker-state';
 import { describe, expect, it } from 'vitest';
 import {
   eligibleDefaultAccounts,
@@ -66,6 +67,22 @@ describe('default cash accounts', () => {
     const withStock = withDefaultCashAccount(withSale, 'stock', 'qar');
     expect(withStock.defaultSaleCashAccountId).toBe('qar');
     expect(withStock.defaultStockCashAccountId).toBe('qar');
-    expect(withDefaultCashAccount(withStock, 'sale', '').defaultSaleCashAccountId).toBeUndefined();
+    expect(withDefaultCashAccount(withStock, 'sale', '').defaultSaleCashAccountId).toBe('');
+  });
+});
+
+describe('a saved default survives reload', () => {
+  const stored = { defaultSaleCashAccountId: 'qar', defaultStockCashAccountId: 'bank' };
+
+  it('is kept when the state is rebuilt from storage', () => {
+    const { state: rebuilt } = buildStateFrom(stored);
+    expect(rebuilt.defaultSaleCashAccountId).toBe('qar');
+    expect(rebuilt.defaultStockCashAccountId).toBe('bank');
+  });
+
+  it('stays removed after unsaving, even if this device still holds the old value', () => {
+    const cleared = JSON.parse(JSON.stringify(withDefaultCashAccount(buildStateFrom(stored).state, 'sale', '')));
+    const merged = mergeLocalAndCloud(stored, cleared);
+    expect(buildStateFrom(merged).state.defaultSaleCashAccountId).toBe('');
   });
 });

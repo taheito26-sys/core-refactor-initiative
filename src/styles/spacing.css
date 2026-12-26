@@ -67,8 +67,6 @@ html body .app-page-content :is(.dh-stat, .dh-tile, .ov2-kpi) { padding: var(--s
   html body .app-page-content .ov2-c-bottom { grid-template-columns: minmax(0, 1fr) !important; flex-wrap: wrap !important; gap: var(--sp-1) !important; }
   html body .app-page-content .ov2-stats { flex: 1 1 100% !important; grid-column: 1 / -1 !important; }
   html body .app-page-content .ov2-details { width: 100% !important; height: var(--tap) !important; grid-column: 1 / -1 !important; grid-row: auto !important; display: flex !important; align-items: center; justify-content: center; gap: var(--sp-1); }
-  html body .app-page-content dd,
-  html body .app-page-content dd * { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 }
 html body .app-page-content .tracker-root.ov2 .ov2-kpis.compact .ov2-kpi h3 { -webkit-line-clamp: 3; }
 html body .chat-desk .chat-desk-names { padding-inline: var(--sp-2); }
