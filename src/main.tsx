@@ -4,7 +4,6 @@ import App from "./App";
 import "./index.css";
 import "./styles/rtl-flow.css";
 import "./styles/micro-motion.css";
-import "./styles/spacing.css";
 import { applyZoom, getStoredZoom } from "./lib/app-zoom";
 import { startAppUpdates } from './lib/app-updates';
 import { installNumberInputRule } from './platform/number-inputs';
