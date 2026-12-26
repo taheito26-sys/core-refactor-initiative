@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/motion/HoldButton';
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
 import { resolveDefaultCashAccountId, withDefaultCashAccount } from '@/features/cash/default-accounts';
 import { BatchConsumption } from '@/features/stock/components/BatchConsumption';
@@ -2400,13 +2401,13 @@ export default function StockPage() {
               <DialogFooter style={{ gap: 8, flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', position: isMobile ? 'sticky' : 'static', bottom: isMobile ? 0 : undefined, background: isMobile ? 'linear-gradient(to top, var(--bg) 75%, transparent)' : undefined, paddingTop: isMobile ? 8 : 0 }}>
                 <button className="btn secondary" style={{ minWidth: 72 }} onClick={() => setEditingBatchId(null)}>{t('cancel')}</button>
                 <div style={{ display: 'flex', gap: 8, width: isMobile ? '100%' : undefined }}>
-                  <button
-                    onClick={deleteBatch}
+                  <HoldButton
+                    onConfirm={deleteBatch}
                     style={{ padding: '8px 14px', minHeight: isMobile ? 40 : undefined, flex: isMobile ? 1 : undefined, borderRadius: 6, background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 30%, transparent)', color: 'var(--bad)', fontWeight: 600, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-                    {t('deleteBatch')}
-                  </button>
+                    {t('holdToDelete')}
+                  </HoldButton>
                   <button
                     onClick={saveBatchEdit}
                     style={{ padding: '8px 18px', minHeight: isMobile ? 40 : undefined, flex: isMobile ? 1 : undefined, borderRadius: 6, background: 'var(--good)', color: '#000', fontWeight: 700, fontSize: 12, border: 'none', cursor: 'pointer' }}

@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/motion/HoldButton';
 import type { ExchangeId } from '@/features/exchanges/types';
 import { trackerOrderAmounts } from '@/features/exchanges/order-coverage';
 import { isFullBuyerName, isMeaningfulBuyerName, normalizeBuyerName } from '@/lib/buyer-name';
@@ -6959,12 +6960,12 @@ export default function OrdersPage() {
               })()}
               <DialogFooter style={{ gap: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', ...mobileDialogFooterStyle }}>
                 {!isApproved && (
-                  <button
-                    onClick={deleteTrade}
+                  <HoldButton
+                    onConfirm={deleteTrade}
                     style={{ padding: '7px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 30%, transparent)', color: 'var(--bad)', fontWeight: 600, fontSize: 11, cursor: 'pointer', minHeight: isMobile ? 42 : undefined, width: isMobile ? '100%' : undefined }}
                   >
-                    {t('delete')}
-                  </button>
+                    {t('holdToDelete')}
+                  </HoldButton>
                 )}
                 <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', width: isMobile ? '100%' : undefined }}>
                   <button className="btn secondary" style={{ minWidth: 80, minHeight: isMobile ? 42 : undefined, width: isMobile ? '100%' : undefined }} onClick={() => setEditingTradeId(null)}>{t('cancel')}</button>
@@ -7098,12 +7099,12 @@ export default function OrdersPage() {
           </div>
           <DialogFooter style={{ gap: 8, flexDirection: 'row', justifyContent: 'flex-end', ...mobileDialogFooterStyle }}>
             <button className="btn secondary" onClick={() => setDeleteDealConfirm(null)} style={isMobile ? { minHeight: 42, width: '100%' } : undefined}>{t('cancel')}</button>
-            <button
-              onClick={() => deleteDealConfirm && deleteDeal(deleteDealConfirm)}
+            <HoldButton
+              onConfirm={() => deleteDealConfirm && deleteDeal(deleteDealConfirm)}
               style={{ padding: '9px 18px', borderRadius: 6, background: 'var(--bad)', color: '#fff', fontWeight: 700, fontSize: 12, border: 'none', cursor: 'pointer', minHeight: isMobile ? 42 : undefined, width: isMobile ? '100%' : undefined }}
             >
-              {t('delete')}
-            </button>
+              {t('holdToDelete')}
+            </HoldButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
