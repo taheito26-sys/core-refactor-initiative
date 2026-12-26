@@ -63,7 +63,7 @@ export interface AppSettings {
   baseFiatCurrency: 'QAR' | 'EGP';
   language: 'en' | 'ar';
   /** Colour palette of the customer portal's phone pages: emerald, gold, ocean or navy. */
-  portalPalette?: 'emerald' | 'gold' | 'ocean' | 'navy';
+  portalPalette?: 'emerald' | 'gold' | 'ocean' | 'navy' | 'violet';
   searchQuery: string;
   lowStockThreshold: number;
   priceAlertThreshold: number;

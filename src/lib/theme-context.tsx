@@ -5,7 +5,6 @@ import { applyThemeToDOM, getTheme, detectOptimalFontSize, FONT_CONFIG } from '.
 import { supabase } from '@/integrations/supabase/client';
 import { applyPortalPalette, DEFAULT_PORTAL_PALETTE } from './portal-palette';
 import { APP_DESIGN_EVENT, isAppDesign, readStoredDesign, type AppDesign } from './app-design';
-import { taheitoLayoutAndTheme } from './theme/taheito';
 
 export * from './theme/types';
 export * from './theme/layouts';
@@ -89,7 +88,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // The design (New, Classic or Taheito) changes how the theme is applied, so a switch re-applies it at once.
+  // The design (New or Classic) changes how the theme is applied, so a switch re-applies it at once.
   const [appDesign, setAppDesign] = useState<AppDesign>(readStoredDesign);
   useEffect(() => {
     const onDesign = (e: Event) => {
@@ -190,7 +189,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const discard = useCallback(() => { setDraft(saved); setDirty(false); }, [saved]);
 
-  const { layout: currentLayout, theme: currentTheme } = appDesign === 'taheito' ? taheitoLayoutAndTheme(draft.portalPalette) : getTheme(draft.layout, draft.theme);
+  const { layout: currentLayout, theme: currentTheme } = getTheme(draft.layout, draft.theme);
 
   return (
     <ThemeContext.Provider value={{

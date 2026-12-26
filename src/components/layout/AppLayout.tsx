@@ -15,7 +15,6 @@ import { useNotificationPresence } from '@/hooks/useNotificationPresence';
 import { useReadReceiptSync } from '@/hooks/useReadReceiptSync';
 import { useAutoVaultBackup } from '@/hooks/useAutoVaultBackup';
 import { P2POrderAlertOverlay } from '@/features/exchanges/components/P2POrderAlertOverlay';
-import '@/styles/taheito-merchant.css';
 
 export function AppLayout() {
   const location = useLocation();
