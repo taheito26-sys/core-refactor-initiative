@@ -1,9 +1,10 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
 import { parseTrc20Transfers } from '../../../../supabase/functions/_shared/tron';
-import { fetchAuditBalances, fetchAuditRecords } from '../address-audit-api';
+import { fetchAuditBalances, fetchAuditRecords, fetchUsedGasFreeAddress } from '../address-audit-api';
 import { bucketTransfers, summarizeTransfers, topCounterparties, transfersToCsv, type AuditPeriod } from '../address-audit';
 
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -13,6 +14,8 @@ const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-6)
 const TRANSFERS_SHOWN = 100;
 
 const cell: CSSProperties = { padding: '4px 6px', borderTop: '1px solid var(--line)', whiteSpace: 'nowrap', textAlign: 'start', maxWidth: 'none', overflow: 'visible', textOverflow: 'clip' };
+// The window sits outside the page's own button colours, so each button names its colour.
+const button: CSSProperties = { color: 'var(--text)', borderColor: 'var(--line)' };
 const heading: CSSProperties = { fontSize: 10, fontWeight: 800, textTransform: 'uppercase', color: 'var(--muted)' };
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
@@ -39,6 +42,7 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
   const [period, setPeriod] = useState<AuditPeriod>('day');
 
   const balances = useQuery({ queryKey: ['address-audit-balances', address], queryFn: () => fetchAuditBalances(address), staleTime: 60_000, retry: false });
+  const gasFree = useQuery({ queryKey: ['address-audit-gasfree', address], queryFn: () => fetchUsedGasFreeAddress(address), staleTime: 300_000, retry: 1 });
   const history = useInfiniteQuery({
     queryKey: ['address-audit-records', address],
     queryFn: ({ pageParam }) => fetchAuditRecords(address, pageParam),
@@ -85,14 +89,19 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ ...heading, color: 'var(--text)' }}>{t('auditTitle')} · USDT TRC20</div>
       <div className="mono" dir="ltr" style={{ fontSize: 10, overflowWrap: 'anywhere' }}>{address}</div>
+      {gasFree.data && (
+        <div style={{ fontSize: 11, color: 'var(--warn)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          {t('auditHasGasFree')}
+          <button type="button" className="rowBtn" style={button} onClick={() => onOpen(gasFree.data)}>{t('auditOpenGasFree')} <span className="mono" dir="ltr">{short(gasFree.data)}</span></button>
+        </div>
+      )}
 
       {history.isLoading && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{t('auditLoading')}</div>}
       {history.isError && (
         <div style={{ fontSize: 11, color: 'var(--bad)' }}>
           {t('auditFailed')}{' '}
-          <button type="button" className="rowBtn" onClick={() => { void (history.data ? history.fetchNextPage() : history.refetch()); }}>{t('auditRetry')}</button>
+          <button type="button" className="rowBtn" style={button} onClick={() => { void (history.data ? history.fetchNextPage() : history.refetch()); }}>{t('auditRetry')}</button>
         </div>
       )}
 
@@ -101,7 +110,7 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
           {history.hasNextPage && (
             <div style={{ fontSize: 11, color: 'var(--warn)' }}>
               {t('auditPartial').replace('{date}', totals.first ? new Date(totals.first).toLocaleDateString() : '—')}{' '}
-              <button type="button" className="rowBtn" disabled={history.isFetchingNextPage} onClick={() => { void history.fetchNextPage(); }}>
+              <button type="button" className="rowBtn" style={button} disabled={history.isFetchingNextPage} onClick={() => { void history.fetchNextPage(); }}>
                 {history.isFetchingNextPage ? t('auditLoading') : t('auditLoadOlder')}
               </button>
             </div>
@@ -122,11 +131,11 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
             <>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {(['day', 'week', 'month'] as const).map((p) => (
-                  <button key={p} type="button" className="rowBtn" aria-pressed={period === p} style={period === p ? { borderColor: 'var(--brand)', color: 'var(--brand)', fontWeight: 800 } : undefined} onClick={() => setPeriod(p)}>
+                  <button key={p} type="button" className="rowBtn" aria-pressed={period === p} style={period === p ? { borderColor: 'var(--brand)', color: 'var(--brand)', fontWeight: 800 } : button} onClick={() => setPeriod(p)}>
                     {t(p === 'day' ? 'auditByDay' : p === 'week' ? 'auditByWeek' : 'auditByMonth')}
                   </button>
                 ))}
-                <button type="button" className="rowBtn" style={{ marginInlineStart: 'auto' }} onClick={download}>⬇ CSV</button>
+                <button type="button" className="rowBtn" style={{ ...button, marginInlineStart: 'auto' }} onClick={download}>⬇ CSV</button>
               </div>
 
               <Table head={[t('auditPeriod'), t('auditReceived'), t('auditSent'), t('auditNet')]}>
@@ -169,5 +178,27 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
         </>
       )}
     </div>
+  );
+}
+
+/** The report in a full-screen window that stays until Close is pressed. */
+export function AddressAuditDialog({ address, onOpen, onClose }: { address: string; onOpen: (next: string) => void; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="tracker-root left-0 top-0 flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 p-0 !animate-none sm:rounded-none [&>button]:hidden"
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px', paddingTop: 'calc(10px + env(safe-area-inset-top, 0px))', borderBottom: '1px solid var(--line)' }}>
+          <DialogTitle style={{ fontSize: 13 }}>{t('auditTitle')} · USDT TRC20</DialogTitle>
+          <button type="button" className="btn secondary" style={button} onClick={onClose}>✕ {t('close')}</button>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12, paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
+          <AddressAuditReport key={address} address={address} onOpen={onOpen} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

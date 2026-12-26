@@ -1224,6 +1224,8 @@ const translations = {
   mfixApply: { en: 'Apply fix', ar: 'تطبيق التصحيح' },
   mfixDone: { en: 'Stock adjusted and records marked as fixed', ar: 'تم تعديل المخزون ووسم السجلات كمعالجة' },
   mfixFailed: { en: 'Stock was adjusted but the records could not be marked as fixed — ignore them manually', ar: 'تم تعديل المخزون لكن تعذر وسم السجلات — تجاهلها يدويًا' },
+  auditHasGasFree: { en: 'This wallet also uses a GasFree address. Its transfers are not counted here.', ar: 'هذه المحفظة تستخدم أيضاً عنوان GasFree. تحويلاته غير محسوبة هنا.' },
+  auditOpenGasFree: { en: 'Open GasFree report', ar: 'افتح تقرير GasFree' },
   auditTitle: { en: 'Address audit', ar: 'تدقيق العنوان' },
   auditBalance: { en: 'Balance now', ar: 'الرصيد الحالي' },
   auditReceived: { en: 'Received', ar: 'المستلم' },
