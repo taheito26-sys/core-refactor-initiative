@@ -71,15 +71,13 @@ export interface ExchangeP2POrder {
   created_at: string;
 }
 
-// Status vocabulary differs by exchange (Binance's C2C API vs. OKX's), so
-// this is a blocklist rather than an allowlist of one known-good string —
-// anything that plainly isn't a finished trade (cancelled, still pending,
-// under appeal, failed, expired) is excluded; unrecognized-but-plausible
-// statuses stay visible rather than getting silently hidden.
-const NON_COMPLETED_P2P_STATUS_PATTERN = /cancel|pending|appeal|fail|expire|reject/i;
+// Only a status that says the trade finished counts. Anything else, including an order still
+// open (TRADING, BUYER_PAYED, DISTRIBUTING) when it was synced, may yet be cancelled. "4" is
+// Binance's numeric code for COMPLETED.
+const COMPLETED_P2P_STATUSES = new Set(['COMPLETED', 'COMPLETE', 'DONE', 'SUCCESS', 'FILLED', '4']);
 
 export function isCompletedP2POrder(status: string): boolean {
-  return !NON_COMPLETED_P2P_STATUS_PATTERN.test(status);
+  return COMPLETED_P2P_STATUSES.has(String(status ?? '').trim().toUpperCase());
 }
 
 export type ExchangeTransferKind = 'pay' | 'network' | 'p2p' | 'internal';

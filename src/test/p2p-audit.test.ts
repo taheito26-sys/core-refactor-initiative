@@ -22,6 +22,12 @@ describe('auditCompletedP2POrders', () => {
     expect(a.total).toBe(0);
   });
 
+  it('counts only finished orders, not ones still open when they were synced', () => {
+    const open = ['PENDING', 'TRADING', 'BUYER_PAYED', 'DISTRIBUTING', 'IN_APPEAL', 'CANCELLED_BY_SYSTEM', 'UNKNOWN'];
+    const a = auditCompletedP2POrders({ ...base, orders: [...open.map(status => mk({ id: status, status })), mk({ id: 'done', status: 'completed' })] });
+    expect(a.rows.map(r => r.order.id)).toEqual(['done']);
+  });
+
   it('counts an order as registered by live link or imported reference', () => {
     const live = auditCompletedP2POrders({
       ...base, orders: [mk({ linked_at: 'x', linked_entity_id: 't1' }), mk({ id: 'o2', order_number: '9' })],
