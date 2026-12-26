@@ -27,12 +27,8 @@ interactions on a light background with a red accent.
 Instagram reel `Dgig3Y7J2PI` by ale.uiux, 38 seconds. One booking screen is fixed step by step. It first shows that
 adding more space everywhere makes it worse, then applies five rules with the same content and colours.
 
-| Rule | In this app (`src/styles/spacing.css`) |
-| --- | --- |
-| One scale: 8, 16, 24 | tokens `--sp-1`, `--sp-2`, `--sp-3`, used by the shared page rules |
-| 8 inside a group, 24 between groups | page sections 24 apart; tiles and tabs 8 apart |
-| One margin, everything starts on one line | 16 on every page inside the merchant shell |
-| Equal padding on every side of a card | 16 for cards, 8 for small tiles |
-| Buttons 48 tall, 8 apart | main buttons, tabs and search on phones |
+The rules: one scale of 8, 16 and 24; 8 inside a group and 24 between groups; one side margin; equal padding on a card;
+48 tall buttons with 8 between them.
 
-Not covered: spacing inside individual dialogs, rows and forms still uses each page's own values.
+Applied to every page on 2026-12-26, then removed the same day because the owner said it broke the app. Do not
+re-apply it as one global stylesheet.
