@@ -66,7 +66,7 @@ export function AuthBackdrop({ className }: { className?: string }) {
       {COINS.map((coin, i) => (
         <b
           key={i}
-          style={{ left: `${(i * 29 + 4) % 92}%`, '--s': `${30 + ((i * 11) % 26)}px`, '--t': `${8 + ((i * 3) % 7)}s`, '--d': `${-((i * 17) % 11)}s` } as CSSProperties}
+          style={{ left: `${(i * 29 + 4) % 92}%`, '--s': `${30 + ((i * 11) % 26)}px`, '--t': `${56 + ((i * 3) % 7) * 7}s`, '--d': `${-((i * 17) % 11) * 7}s` } as CSSProperties}
         >
           {coin}
         </b>
