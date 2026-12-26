@@ -9,7 +9,7 @@ import { useExchangeTransfers } from '../hooks/useExchangeTransfers';
 import { useExchangeOrderLinks } from '../hooks/useExchangeOrderLinks';
 import { MIN_REFERENCE_QUERY, normalizeReferenceQuery, searchReferences, type DetailRow, type ExchangeReferenceHit, type ReferenceScope } from '../reference-search';
 import { EXCHANGE_LABELS, type ExchangeId, EXCHANGE_IDS } from '../types';
-import { AddressAuditReport } from './AddressAuditReport';
+import { AddressAuditDialog } from './AddressAuditReport';
 import { cleanTronAddress } from '../../../../supabase/functions/_shared/tron';
 
 const DetailList = ({ rows }: { rows: DetailRow[] }) => (
@@ -123,6 +123,10 @@ export function ExchangeReferenceSearch({
 
   if (hideInput && !searchable) return null;
 
+  // Closing the window clears the search, so the same address can be searched again.
+  const audit = auditAddress ? <AddressAuditDialog address={auditAddress} onOpen={setQuery} onClose={() => setQuery('')} /> : null;
+  if (hideInput && audit) return audit;
+
   return (
     <div className="panel" style={{ padding: compact ? 8 : 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
       {!hideInput && <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -137,7 +141,7 @@ export function ExchangeReferenceSearch({
         {query && <button type="button" className="rowBtn" onClick={() => { setQuery(''); setLookedUp(''); }}>✕</button>}
       </div>}
 
-      {auditAddress && <AddressAuditReport key={auditAddress} address={auditAddress} onOpen={setQuery} />}
+      {audit}
 
       {query && !searchable && <div style={{ fontSize: 10, color: 'var(--muted)' }}>{t('refTooShort')}</div>}
 

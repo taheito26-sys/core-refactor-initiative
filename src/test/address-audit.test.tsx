@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bucketTransfers, summarizeTransfers, topCounterparties, transfersToCsv } from '@/features/exchanges/address-audit';
 import { fetchUsedGasFreeAddress } from '@/features/exchanges/address-audit-api';
-import { AddressAuditReport } from '@/features/exchanges/components/AddressAuditReport';
+import { AddressAuditDialog, AddressAuditReport } from '@/features/exchanges/components/AddressAuditReport';
 import { parseTrc20Transfers, USDT_TRC20_CONTRACT, type TronTransferRow } from '../../supabase/functions/_shared/tron';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
@@ -86,5 +86,18 @@ describe('GasFree address of a wallet', () => {
     expect(await fetchUsedGasFreeAddress(wallet)).toBe(gasFree);
     answer([]);
     expect(await fetchUsedGasFreeAddress(wallet)).toBeNull();
+  });
+});
+
+describe('address audit window', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('closes on the Close button', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const onClose = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}><AddressAuditDialog address={USDT_TRC20_CONTRACT} onOpen={() => {}} onClose={onClose} /></QueryClientProvider>);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /close$/ }));
+    expect(onClose).toHaveBeenCalled();
   });
 });
