@@ -1,3 +1,4 @@
+import { CountUp } from '@/components/motion/CountUp';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUp, ArrowDown, CalendarDays, Check, Clock, ChevronDown, ChevronLeft, ChevronRight, Copy, Filter, LayoutGrid, List, MessageCircle,
@@ -72,7 +73,7 @@ export function OrdersV2Kpis({ cards, extras, compact }: { cards: V2Kpi[]; extra
         {cards.map(k => (
           <section key={k.key} className="ov2-kpi" style={{ ['--tone' as string]: toneVar(k.tone) }}>
             <header><span className="ov2-ic"><k.Icon /></span><h3 title={k.label}>{k.label}</h3>{k.action}</header>
-            <div className="ov2-kval" style={k.valueTone ? { color: toneVar(k.valueTone) } : undefined}><b>{k.value}</b>{compact && k.unit && <small>{k.unit}</small>}</div>
+            <div className="ov2-kval" style={k.valueTone ? { color: toneVar(k.valueTone) } : undefined}><b><CountUp value={k.value} /></b>{compact && k.unit && <small>{k.unit}</small>}</div>
             {!compact && k.unit && <div className="ov2-kunit">{k.unit}</div>}
             {k.delta != null && (
               <div className={cn('ov2-kdelta', k.delta >= 0 ? 'up' : 'down')} title={k.deltaLabel}>

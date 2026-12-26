@@ -6,6 +6,7 @@
  * Passes destination_cash_account_id to respondSharedOrder on approval.
  */
 
+import { SlideToConfirm } from '@/components/motion/SlideToConfirm';
 import { useState } from 'react';
 import { Check, ChevronRight, Loader2, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -266,12 +267,13 @@ export function AcceptOrderModal({
               <button onClick={onClose} className="flex-1 h-11 rounded-xl border border-border/50 text-sm font-semibold hover:bg-muted">
                 {L('Cancel', 'إلغاء')}
               </button>
-              <button
-                disabled={!selectedId || approveMutation.isPending || noAccounts}
-                onClick={() => approveMutation.mutate()}
-                className="flex-1 h-11 rounded-xl bg-emerald-600 text-sm font-bold text-white disabled:opacity-50">
-                {approveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : L('Approve', 'موافقة')}
-              </button>
+              <SlideToConfirm
+                className="flex-1"
+                disabled={!selectedId || noAccounts}
+                busy={approveMutation.isPending}
+                label={L('Slide to approve', 'اسحب للموافقة')}
+                onConfirm={() => approveMutation.mutate()}
+              />
             </>
           )}
         </div>

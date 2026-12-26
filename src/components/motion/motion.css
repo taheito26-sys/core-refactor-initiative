@@ -1,0 +1,35 @@
+/* Micro-interactions: hold to delete, slide to approve, pull to refresh and the success tick.
+   Logical properties keep every one of them running right to left in Arabic. */
+.hold-btn { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold-btn::after { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 0; background: currentColor; opacity: .28; transition: width 150ms ease-out; pointer-events: none; }
+.hold-btn.holding::after { width: 100%; transition: width var(--hold) linear; }
+
+.slide-confirm { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 170px; height: 44px; border-radius: 999px; border: 1px solid rgba(5, 150, 105, .4); background: rgba(5, 150, 105, .12); color: #047857; font-size: 12px; font-weight: 700; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.slide-confirm > span { padding-inline: 46px 12px; white-space: nowrap; pointer-events: none; }
+.slide-confirm > i { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; background: rgba(5, 150, 105, .22); pointer-events: none; }
+.slide-confirm > button { position: absolute; top: 2px; inset-inline-start: 2px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #059669; color: #fff; cursor: grab; touch-action: none; }
+.slide-confirm > button svg { width: 18px; height: 18px; }
+[dir="rtl"] .slide-confirm > button svg { transform: scaleX(-1); }
+.slide-confirm.settling > button, .slide-confirm.settling > i { transition: inset-inline-start 180ms ease-out, width 180ms ease-out; }
+.slide-confirm[aria-busy="true"] { opacity: .6; pointer-events: none; }
+.dark .slide-confirm { color: #34d399; }
+
+[data-pull-refresh] { overscroll-behavior-y: contain; }
+.pull-refresh { position: fixed; z-index: 90; top: env(safe-area-inset-top, 0px); left: 50%; display: flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: hsl(var(--background)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); box-shadow: 0 6px 18px rgba(0, 0, 0, .16); font-size: 12px; font-weight: 700; pointer-events: none; }
+.pull-refresh svg { width: 16px; height: 16px; }
+.pull-refresh.spinning svg { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+
+.done-tick { overflow: visible; width: 20px; height: 20px; animation: done-pop 320ms cubic-bezier(.34, 1.8, .64, 1) both; }
+.done-tick circle { fill: #16a34a; }
+.done-tick path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; animation: done-draw 380ms ease-out 140ms both; }
+.done-tick .done-burst { opacity: 0; transform-origin: 10px 10px; animation: done-burst 520ms ease-out 200ms both; }
+.done-tick .done-burst line { stroke: #16a34a; stroke-width: 1.6; stroke-linecap: round; }
+@keyframes done-burst { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.25); } }
+@keyframes done-pop { from { transform: scale(.3); } }
+@keyframes done-draw { from { stroke-dashoffset: 20; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .done-tick, .done-tick path, .done-tick .done-burst, .pull-refresh.spinning svg { animation: none; }
+  .slide-confirm.settling > button, .slide-confirm.settling > i { transition: none; }
+}

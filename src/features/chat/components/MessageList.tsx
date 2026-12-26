@@ -203,7 +203,7 @@ function ReactionBar({ reactions, onReact, isMe }: { reactions: ReactionSummary[
     <div className={cn('flex flex-wrap gap-0.5 -mt-1.5 relative z-10', isMe ? 'justify-end' : 'justify-start')}>
       {reactions.map((r) => (
         <button key={r.emoji} onClick={() => onReact(r.emoji)}
-          className={cn('flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs shadow-sm border transition-colors',
+          className={cn('chat-reaction flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs shadow-sm border transition-colors',
             r.reacted_by_me ? 'bg-primary/15 border-primary/30' : 'bg-card border-border/40')}>
           <span>{r.emoji}</span>
           {r.count > 1 && <span className="text-[9px] font-bold text-muted-foreground">{r.count}</span>}

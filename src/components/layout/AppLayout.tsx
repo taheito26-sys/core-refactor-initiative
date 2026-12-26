@@ -1,3 +1,4 @@
+import { PullToRefresh } from '@/components/motion/PullToRefresh';
 import { TradingReservations } from '@/features/watches/WatchReservations';
 
 import { Outlet, useLocation } from 'react-router-dom';
@@ -78,7 +79,7 @@ export function AppLayout() {
              <Outlet />
           </div>
         ) : (
-          <div className="app-content-scroll flex-1 min-h-0 overflow-y-auto">
+          <div data-pull-refresh className="app-content-scroll flex-1 min-h-0 overflow-y-auto">
             <div className="app-page-shell">
               <div className="app-page-content">
                 {['/trading/stock', '/trading/cash', '/trading/orders'].includes(location.pathname) && <TradingReservations />}
@@ -94,6 +95,8 @@ export function AppLayout() {
 
       {/* Blocks the app if display_name or merchant_id are missing */}
       <RequiredFieldsModal />
+
+      <PullToRefresh />
 
       {/* Loud alert for an open Binance P2P order, on every merchant page */}
       <P2POrderAlertOverlay />

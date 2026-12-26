@@ -1,3 +1,4 @@
+import { PullToRefresh } from '@/components/motion/PullToRefresh';
 import {isDemoPath,demoRoute} from '@/features/watches/watch-demo';
 import {watchPage} from '@/features/watches/watch-dashboard';
 import {useWatchAccess} from '@/features/watches/useWatchAccess';
@@ -174,6 +175,7 @@ export function CustomerLayout() {
             nav below so it never covers the last bit of content (or, on
             the chat route, the message composer). */}
         <main
+          data-pull-refresh={isChatRoute ? undefined : true}
           className={cn('flex-1 min-h-0', isChatRoute ? 'overflow-hidden' : 'overflow-y-auto')}
           style={ownsShell ? { background: 'var(--th-page, #f1f8f5)' } : isMobile ? { paddingBottom: 'calc(56px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))' } : undefined}
         >
@@ -190,6 +192,7 @@ export function CustomerLayout() {
             <div className={cn('mx-auto w-full px-4 py-4', isWideRoute ? 'lg:max-w-6xl' : 'lg:max-w-2xl')}><Outlet /></div>
           )}
         </main>
+        <PullToRefresh />
 
         {/* Mobile bottom nav — 4 primary items + More. `fixed` (not just
             relying on the flex/h-dvh column above to clip exactly right)

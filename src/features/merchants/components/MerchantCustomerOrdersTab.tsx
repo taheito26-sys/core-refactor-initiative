@@ -1,3 +1,4 @@
+import { SlideToConfirm } from '@/components/motion/SlideToConfirm';
 import { useEffect, useMemo, useState } from 'react';
 import { OrderRetractControls } from '@/features/orders/components/OrderRetractControls';
 import { useAuth } from '@/features/auth/auth-context';
@@ -739,14 +740,10 @@ export default function MerchantCustomerOrdersTab({ merchantId, isAdminView }: P
                     ) : (
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {canApprove && (
-                          <button
-                            onClick={() => { setActioningId(order.id); approveMutation.mutate({ order }); }}
-                            disabled={isActioning}
-                            style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)', borderRadius: 8, padding: '5px 12px', fontSize: 11, fontWeight: 700, cursor: 'pointer', opacity: isActioning ? 0.5 : 1 }}
-                          >
-                            {isActioning ? <Loader2 style={{ width: 12, height: 12 }} className="animate-spin" /> : <Check style={{ width: 12, height: 12 }} />}
-                            Approve
-                          </button>
+                          <SlideToConfirm
+                            busy={isActioning}
+                            onConfirm={() => { setActioningId(order.id); approveMutation.mutate({ order }); }}
+                          />
                         )}
                         {canReject && (
                           <button
