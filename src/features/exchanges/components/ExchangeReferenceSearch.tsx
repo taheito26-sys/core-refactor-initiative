@@ -9,6 +9,8 @@ import { useExchangeTransfers } from '../hooks/useExchangeTransfers';
 import { useExchangeOrderLinks } from '../hooks/useExchangeOrderLinks';
 import { MIN_REFERENCE_QUERY, normalizeReferenceQuery, searchReferences, type DetailRow, type ExchangeReferenceHit, type ReferenceScope } from '../reference-search';
 import { EXCHANGE_LABELS, type ExchangeId, EXCHANGE_IDS } from '../types';
+import { AddressAuditReport } from './AddressAuditReport';
+import { cleanTronAddress } from '../../../../supabase/functions/_shared/tron';
 
 const DetailList = ({ rows }: { rows: DetailRow[] }) => (
   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, max-content) 1fr', gap: '2px 10px', fontSize: 10 }}>
@@ -69,6 +71,9 @@ export function ExchangeReferenceSearch({
     [query, orders, transfers, linksByOrder, state, scope],
   );
   const searchable = normalized.length >= MIN_REFERENCE_QUERY;
+  // A Tron address (bare or inside a link) opens its audit report on the Stock page.
+  const found = cleanTronAddress(query);
+  const auditAddress = scope === 'stock' && /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(found) ? found : '';
   const nothingFound = searchable && result.exchange.length === 0 && result.tracker.length === 0;
 
   const refresh = () => Promise.all([
@@ -131,6 +136,8 @@ export function ExchangeReferenceSearch({
         />
         {query && <button type="button" className="rowBtn" onClick={() => { setQuery(''); setLookedUp(''); }}>✕</button>}
       </div>}
+
+      {auditAddress && <AddressAuditReport key={auditAddress} address={auditAddress} onOpen={setQuery} />}
 
       {query && !searchable && <div style={{ fontSize: 10, color: 'var(--muted)' }}>{t('refTooShort')}</div>}
 
@@ -203,7 +210,7 @@ export function ExchangeReferenceSearch({
         </div>
       )}
 
-      {nothingFound && (
+      {nothingFound && !auditAddress && (
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
             {lookedUp === normalized ? t('refNotFoundAnywhere') : t('refNotInHistory')}
