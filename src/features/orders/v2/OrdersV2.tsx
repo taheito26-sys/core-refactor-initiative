@@ -114,16 +114,25 @@ export function OrdersV2Tabs<T extends string>({ tabs, active, onSelect, scroll,
 }
 
 // ── Search ──
-export function OrdersV2SearchBar({ value, onChange, placeholder, onFilter, filterActive, filterLabel }: {
+export function OrdersV2SearchBar({ value, onChange, placeholder, onFilter, filterActive, filterLabel, searchLabel }: {
   value: string; onChange: (v: string) => void; placeholder: string; onFilter?: () => void; filterActive?: boolean; filterLabel?: string;
+  /** Adds a Search button under this label. */
+  searchLabel?: string;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Read from the box itself: some phones fill it without sending a change event.
+  const search = () => {
+    onChange(inputRef.current?.value ?? value);
+    inputRef.current?.blur();
+  };
   return (
     <div className="ov2-search">
       <label className="ov2-search-box">
         <Search />
-        <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} />
+        <input ref={inputRef} value={value} onChange={e => onChange(e.target.value)} onKeyDown={searchLabel ? e => { if (e.key === 'Enter') search(); } : undefined} enterKeyHint={searchLabel ? 'search' : undefined} placeholder={placeholder} autoComplete="off" spellCheck={false} />
         {value && <button type="button" onClick={() => onChange('')} aria-label="Clear"><X /></button>}
       </label>
+      {searchLabel && <button type="button" className="ov2-filterbtn ov2-searchbtn" onClick={search}>{searchLabel}</button>}
       {onFilter && (
         <button type="button" className={cn('ov2-filterbtn', filterActive && 'on')} onClick={onFilter} aria-label={filterLabel} title={filterLabel}>
           <Filter />{filterActive && <i />}
