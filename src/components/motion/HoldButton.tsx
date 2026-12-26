@@ -30,6 +30,8 @@ export function HoldButton({ onConfirm, className, style, children, disabled, ..
       disabled={disabled}
       className={cn('hold-btn', holding && 'holding', className)}
       style={{ ...style, '--hold': `${HOLD_MS}ms` } as CSSProperties}
+      // A screen reader sends a click with no pointer behind it, so it is asked to confirm instead.
+      onClick={e => { if (e.detail === 0 && window.confirm(e.currentTarget.textContent || '')) onConfirm(); }}
       onPointerDown={e => { if (!e.button) start(); }}
       onPointerUp={stop}
       onPointerLeave={stop}

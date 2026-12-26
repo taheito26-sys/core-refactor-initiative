@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { scaledText } from '@/components/motion/CountUp';
 import { HOLD_MS, HoldButton } from '@/components/motion/HoldButton';
-import { SlideToConfirm, slidFarEnough } from '@/components/motion/SlideToConfirm';
+import { SlideToConfirm, slidFarEnough, trackOffset } from '@/components/motion/SlideToConfirm';
 import { canPullFrom, PullToRefresh } from '@/components/motion/PullToRefresh';
 
 vi.mock('@/lib/theme-context', async () => ({ ...await vi.importActual<object>('@/lib/theme-context'), useTheme: () => ({ settings: { language: 'en' } }) }));
@@ -36,7 +37,7 @@ describe('slide to approve', () => {
     const onConfirm = vi.fn();
     render(<SlideToConfirm onConfirm={onConfirm} />);
     const knob = screen.getByRole('button', { name: 'Slide to approve' });
-    fireEvent.click(knob);
+    fireEvent.click(knob, { detail: 1 });
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.keyDown(knob, { key: 'Enter' });
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -71,5 +72,32 @@ describe('the pull gesture', () => {
     expect(reload).not.toHaveBeenCalled();
     await drag(0, 240);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('app zoom and screen readers', () => {
+  it('measures a drag in the track\'s own units', () => {
+    expect(trackOffset(64, 0.5, 128)).toBe(128);
+    expect(trackOffset(128, 2, 128)).toBe(64);
+  });
+
+  it('asks before acting on a click that has no pointer behind it', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    const onConfirm = vi.fn();
+    render(<HoldButton onConfirm={onConfirm}>Hold to delete</HoldButton>);
+    fireEvent.click(screen.getByRole('button'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+});
+
+describe('count up', () => {
+  it('keeps the format and ends on the exact figure', () => {
+    expect(scaledText('44,400 QAR', 0.5)).toBe('22,200 QAR');
+    expect(scaledText('+3.70', 0.5)).toBe('+1.85');
+    expect(scaledText('44,400.5', 1)).toBe('44,400.5');
+    expect(scaledText('••••', 0.2)).toBe('••••');
   });
 });

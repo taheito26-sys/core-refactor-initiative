@@ -1,0 +1,10 @@
+/* Small touches applied across the app: tab bar, reactions, undo and zoom. Reference: docs/video-references.md. */
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-bottom-nav__item.is-active .mobile-bottom-nav__icon { animation: tap-pop 380ms cubic-bezier(.34, 1.8, .64, 1); }
+  .chat-reaction { animation: tap-pop 320ms cubic-bezier(.34, 1.8, .64, 1) both; }
+  button svg[class*="lucide-undo"] { transition: transform 320ms cubic-bezier(.34, 1.8, .64, 1); }
+  button:active svg[class*="lucide-undo"] { transform: rotate(-160deg); transition-duration: 120ms; }
+  button svg[class*="lucide-zoom"] { transition: transform 220ms cubic-bezier(.34, 1.8, .64, 1); }
+  button:active svg[class*="lucide-zoom"] { transform: scale(1.35); }
+}
+@keyframes tap-pop { from { transform: scale(.55); } }

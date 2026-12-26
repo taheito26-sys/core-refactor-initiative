@@ -20,13 +20,16 @@
 .pull-refresh.spinning svg { animation: pull-spin .8s linear infinite; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 
-.done-tick { width: 20px; height: 20px; animation: done-pop 320ms cubic-bezier(.34, 1.8, .64, 1) both; }
+.done-tick { overflow: visible; width: 20px; height: 20px; animation: done-pop 320ms cubic-bezier(.34, 1.8, .64, 1) both; }
 .done-tick circle { fill: #16a34a; }
 .done-tick path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; animation: done-draw 380ms ease-out 140ms both; }
+.done-tick .done-burst { opacity: 0; transform-origin: 10px 10px; animation: done-burst 520ms ease-out 200ms both; }
+.done-tick .done-burst line { stroke: #16a34a; stroke-width: 1.6; stroke-linecap: round; }
+@keyframes done-burst { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.25); } }
 @keyframes done-pop { from { transform: scale(.3); } }
 @keyframes done-draw { from { stroke-dashoffset: 20; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .done-tick, .done-tick path, .pull-refresh.spinning svg { animation: none; }
+  .done-tick, .done-tick path, .done-tick .done-burst, .pull-refresh.spinning svg { animation: none; }
   .slide-confirm.settling > button, .slide-confirm.settling > i { transition: none; }
 }
