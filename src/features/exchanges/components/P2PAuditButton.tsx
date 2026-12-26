@@ -14,6 +14,7 @@ import { dismissExchangeRecord, fetchFreshExchangeOrder, restoreExchangeRecord, 
 import type { ExchangeOrderPayload } from './ExchangeInbox';
 import { monthKeyToRange } from '../month-range';
 import { auditCompletedP2POrders, type P2PAuditRow } from '../p2p-audit';
+import { isCompletedP2POrder } from '../types';
 
 const fmtN = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
 
@@ -88,6 +89,11 @@ export function P2PAuditButton({
       // carries the total quantity taken and the listed price as they stand now.
       const fresh = await fetchFreshExchangeOrder(r.order);
       const o = fresh ?? r.order;
+      if (!isCompletedP2POrder(o.status)) {
+        await refreshOrders();
+        toast.error(L('This order is not completed on the exchange', 'هذا الطلب غير مكتمل في المنصة'));
+        return;
+      }
       const isPartial = r.status === 'partial';
       const remaining = r.missingUSDT > 0 && isPartial ? r.missingUSDT : Number(o.amount);
       const needsQarRate = o.fiat.toUpperCase() !== 'QAR';
