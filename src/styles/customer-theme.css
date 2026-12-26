@@ -120,6 +120,32 @@
   --th-i1: #f6b24e; --th-i2: #9b83e8; --th-i3: #5f9df2; --th-i4: #55c196;
   --th-b1: #fff8ee; --th-b2: #f5f2ff; --th-b3: #eff5ff; --th-b4: #edf9f3;
 }
+:root[data-portal-palette="violet"] {
+  --th-ink: #2e1065;
+  --th-a: #7c3aed;
+  --th-a2: #a78bfa;
+  --th-ad: #5b21b6;
+  --th-al: #ede9fe;
+  --th-all: #f3eeff;
+  --th-all2: #faf5ff;
+  --th-page: #f6f2fd;
+  --th-prog: #f7f3fe;
+  --th-edge: #c4b5fd;
+  --th-rgb: 124, 58, 237;
+  --th-h1: #1e0a45;
+  --th-h2: #4c1d95;
+  --th-hue: hue-rotate(40deg);
+  --th-bell: #35156e;
+  --th-c1a: #8b5cf6;
+  --th-c1b: #6d28d9;
+  --th-c2a: #4f46e5;
+  --th-c2b: #3730a3;
+  --th-vol: linear-gradient(100deg, #1e0a45, #2e1065 55%, #4c1d95);
+  --th-vn: #c4b5fd;
+  --th-track: #e6defa;
+  --th-i1: #8b5cf6; --th-i2: #4f46e5; --th-i3: #a78bfa; --th-i4: #6d28d9;
+  --th-b1: #faf5ff; --th-b2: #eef0ff; --th-b3: #f5f1ff; --th-b4: #f1ecfd;
+}
 .ch-root, .ch-nav {
   --ch-navy: var(--th-ink);
   --ch-blue: var(--th-a);

@@ -3,7 +3,7 @@
 // from CSS tokens; the palette chosen here switches which set of tokens apply.
 // The tokens themselves live in src/styles/customer-theme.css.
 
-export type PortalPaletteId = 'emerald' | 'gold' | 'ocean' | 'navy';
+export type PortalPaletteId = 'emerald' | 'gold' | 'ocean' | 'navy' | 'violet';
 
 export interface PortalPalette {
   id: PortalPaletteId;
@@ -19,6 +19,7 @@ export const PORTAL_PALETTES: PortalPalette[] = [
   { id: 'gold', name: { en: 'Gold & Charcoal', ar: 'ذهبي وفحمي' }, swatches: ['#232832', '#c58a0e', '#f6e8c4'] },
   { id: 'ocean', name: { en: 'Ocean Teal', ar: 'تركوازي المحيط' }, swatches: ['#08485b', '#0891b2', '#d3f1f8'] },
   { id: 'navy', name: { en: 'Navy Blue', ar: 'أزرق ملكي' }, swatches: ['#17306e', '#2f73f4', '#dbe8ff'] },
+  { id: 'violet', name: { en: 'Royal Violet', ar: 'البنفسجي الملكي' }, swatches: ['#4c1d95', '#7c3aed', '#ede9fe'] },
 ];
 
 /** An unknown or missing saved value falls back to the default. */

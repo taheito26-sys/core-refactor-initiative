@@ -723,8 +723,6 @@ const translations = {
   thHeroClearHint: { en: '{n} orders in this view', ar: '{n} طلبات في هذا العرض' },
   thNoMatch: { en: 'Nothing matches these filters.', ar: 'لا يوجد ما يطابق هذه التصفية.' },
   thShowMore: { en: 'Show {n} more', ar: 'عرض {n} أخرى' },
-  ov2LayoutTaheito: { en: 'Taheito', ar: 'تاهيتو' },
-  taheitoPalette: { en: 'Palette', ar: 'الألوان' },
   themeColors: { en: 'Colours', ar: 'الألوان' },
   themeFeatured: { en: 'Featured colours', ar: 'ألوان مختارة' },
   ov2LayoutLabel: { en: 'Page layout', ar: 'تصميم الصفحة' },

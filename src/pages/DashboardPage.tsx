@@ -26,7 +26,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { CustomKpis, type KpiPeriod } from '@/features/dashboard/components/CustomKpis';
 import type { KpiOption } from '@/features/dashboard/kpi-catalog';
 import { DashboardHome, type HomeTile } from '@/features/dashboard/components/home/DashboardHome';
-import { TaheitoDashboard } from '@/features/dashboard/components/home/TaheitoDashboard';
 import { useBanqueMisrRate } from '@/features/dashboard/hooks/useBanqueMisrRate';
 import { useDashboardFilters } from '@/features/dashboard/dashboard-filters';
 import {
@@ -65,8 +64,6 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
   const { settings } = useTheme();
   const t = useT();
   const [netHidden] = useHiddenNetProfit();
-  const [pageDesign] = useHomeDesign();
-  const DashboardView = pageDesign === 'taheito' ? TaheitoDashboard : DashboardHome;
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const isAdminWorkspace = Boolean(isAdminView);
@@ -708,7 +705,7 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
   return (
     <div className="tracker-root dashboard-home-root" dir={t.isRTL ? 'rtl' : 'ltr'} style={{ minHeight: '100%' }}>
       {topSlot}
-      <DashboardView
+      <DashboardHome
         points={points}
         allPoints={allPoints}
         win={win}
@@ -727,7 +724,7 @@ function DashboardHomePage({ adminUserId, adminMerchantId, adminTrackerState, is
         onGo={navigate}
       >
         <CustomKpis trackerOptions={homeKpiOptions} lang={t.lang === 'ar' ? 'ar' : 'en'} period={kpiPeriod} onPeriod={setKpiPeriod} />
-      </DashboardView>
+      </DashboardHome>
 
       {showCashBox && !isAdminView && (
         <CashBoxManager

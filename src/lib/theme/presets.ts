@@ -83,6 +83,10 @@ export const PRESET_THEMES: Record<string, ThemeDef> = {
     bg: '#F7F0FC', panel2: '#EDDEF7', panel3: '#D9B8EC', text: '#352043', muted: '#796386', muted2: '#A088AF',
     brand: '#9238B5', brand2: '#64277E', line: '53,32,67', tint: '146,56,181',
   }), chartBar: '#BC80D5', chartLine: '#64277E', cashTone: '#9238B5' },
+  p_violet: { ...light({
+    bg: '#FAF5FF', panel2: '#EDE9FE', panel3: '#C4B5FD', text: '#2E1065', muted: '#635384', muted2: '#8B7BAE',
+    brand: '#7C3AED', brand2: '#4C1D95', line: '76,29,149', tint: '124,58,237',
+  }), chartBar: '#A78BFA', chartLine: '#4C1D95', cashTone: '#7C3AED' },
   p_graphite: {
     bg: '#16191E', panel: '#22262D', panel2: '#2C313A', panel3: '#3B424D',
     text: '#F3F4F6', muted: '#B0B7C2', muted2: '#87919F',
@@ -112,4 +116,5 @@ export const PRESET_NAMES: Record<string, { en: string; ar: string }> = {
   p_sunset: { en: 'Sunset', ar: 'غروب الشمس' },
   p_amethyst: { en: 'Amethyst', ar: 'جمشت' },
   p_graphite: { en: 'Graphite', ar: 'جرافيت' },
+  p_violet: { en: 'Royal Violet', ar: 'البنفسجي الملكي' },
 };
