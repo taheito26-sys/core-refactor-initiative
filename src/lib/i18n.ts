@@ -145,6 +145,8 @@ const translations = {
   search: { en: 'Search...', ar: 'بحث...' },
   synced: { en: '● Synced', ar: '● متزامن' },
   signOut: { en: 'Sign out', ar: 'تسجيل خروج' },
+  expandMenu: { en: 'Show pages', ar: 'إظهار الصفحات' },
+  collapseMenu: { en: 'Hide pages', ar: 'إخفاء الصفحات' },
   menu: { en: 'Menu', ar: 'القائمة' },
   country: { en: 'Country', ar: 'البلد' },
   diagnostics: { en: 'Diagnostics', ar: 'التشخيص' },
