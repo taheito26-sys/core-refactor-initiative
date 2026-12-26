@@ -221,6 +221,11 @@ TypeScript is deliberately loose: `strict: false`, `strictNullChecks: false`, `n
 unused-vars lint disabled. Do not turn these on as a drive-by change — a large amount of code
 depends on them.
 
+### One spacing rule for every page
+
+Owner rule: every page looks consistent. `src/styles/spacing.css` sets the scale (8, 16, 24), the one side margin,
+the gap between groups and the 48px phone buttons. A new page adds no margin of its own around its root.
+
 ### Number fields take numbers only
 
 Owner rule, for every screen: `src/platform/number-inputs.ts` cleans any field that is `type="number"`
