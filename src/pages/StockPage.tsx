@@ -1243,6 +1243,7 @@ export default function StockPage() {
                 value={v2SearchValue}
                 onChange={v => update({ searchQuery: v })}
                 placeholder={t('sv2Search')}
+                searchLabel={t('searchButton')}
                 onFilter={() => setV2FilterOpen(true)}
                 filterActive={hasActiveStockFilters}
                 filterLabel={t('ov2Filters')}
