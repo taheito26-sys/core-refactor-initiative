@@ -217,7 +217,7 @@ export function RoomInfoPanel({ room, onClose }: Props) {
                 members.slice(0, 8).map((member) => (
                   <div key={member.id} className="flex items-center gap-3">
                     {member.avatar_url ? (
-                      <img src={member.avatar_url} alt={member.display_name ?? member.user_id} className="h-9 w-9 rounded-full object-cover" />
+                      <img loading="lazy" decoding="async" src={member.avatar_url} alt={member.display_name ?? member.user_id} className="h-9 w-9 rounded-full object-cover" />
                     ) : (
                       <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center text-[11px] font-bold text-foreground">
                         {initials(member.display_name ?? member.user_id)}

@@ -246,7 +246,7 @@ function RoomRow({
             'rounded-full p-[2px]',
             isOnline ? 'ring-2 ring-emerald-500' : isAway ? 'ring-2 ring-amber-400' : '',
           )}>
-            <img
+            <img loading="lazy" decoding="async"
               src={room.display_avatar}
               alt={displayName}
               className="h-10 w-10 rounded-full object-cover"

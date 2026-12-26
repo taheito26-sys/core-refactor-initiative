@@ -119,7 +119,7 @@ export function NewChatModal({ meId, onSelectRoom, onClose }: Props) {
                 )}
               >
                 {m.avatar_url ? (
-                  <img src={m.avatar_url} alt={m.display_name} className="h-10 w-10 rounded-full object-cover" />
+                  <img loading="lazy" decoding="async" src={m.avatar_url} alt={m.display_name} className="h-10 w-10 rounded-full object-cover" />
                 ) : (
                   <div
                     className="h-10 w-10 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0"
