@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Loader2, ScanFace, Shield } from 'lucide-react';
 import { toast } from 'sonner';
-import { ButtonLabel, FloatingField, shake, step } from '@/features/auth/components/auth-motion';
+import { AuthBackdrop, BouncyWord, ButtonLabel, CoinBurst, FloatingField, jiggle, shake, step } from '@/features/auth/components/auth-motion';
 import {
   describePasskeyError,
   getPasskeyAvailability,
@@ -96,7 +96,7 @@ export default function LoginPage() {
       return;
     }
     setSuccess(true);
-    const timer = window.setTimeout(leave, 500);
+    const timer = window.setTimeout(leave, 600);
     return () => window.clearTimeout(timer);
   }, [isAuthenticated, navigate]);
 
@@ -188,12 +188,12 @@ export default function LoginPage() {
         <div className="absolute inset-0 opacity-[0.03]" style={{
           backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
         }} />
-        <div className="auth-backdrop" aria-hidden="true"><i /><i /></div>
+        <AuthBackdrop />
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="auth-mark flex items-center gap-3">
             <img src="/favicon.png?v=3" alt="Raseed" className="h-12 w-12 rounded-xl shadow-lg" />
             <div>
-              <div className="text-white font-black text-lg tracking-tight">RASEED</div>
+              <div className="text-white font-black text-2xl tracking-tight"><BouncyWord text="RASEED" /></div>
               <div className="text-[#d4af37] text-[10px] font-semibold uppercase tracking-[0.2em]">P2P Intelligence</div>
             </div>
           </div>
@@ -232,7 +232,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 lg:hidden opacity-[0.025]" style={{
           backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
         }} />
-        <div className="auth-backdrop lg:hidden" aria-hidden="true"><i /><i /></div>
+        <AuthBackdrop className="lg:hidden" />
         {/* Desktop: normal bg */}
         <div className="absolute inset-0 hidden lg:block bg-background" />
         <div
@@ -276,9 +276,13 @@ export default function LoginPage() {
               <div className="w-full max-w-sm space-y-5 lg:space-y-8">
                 {/* Mobile: Logo + Branding */}
                 <div className="lg:hidden flex flex-col items-center gap-3">
-                  <img src="/favicon.png?v=3" alt="Raseed" className="auth-mark h-16 w-16 rounded-2xl shadow-2xl shadow-[#d4af37]/20" />
+                  <div className="auth-mark" onClick={e => jiggle(e.currentTarget)}>
+                    <div className="auth-logo">
+                      <img src="/favicon.png?v=3" alt="Raseed" className="h-20 w-20 rounded-2xl shadow-2xl shadow-[#d4af37]/30" />
+                    </div>
+                  </div>
                   <div className="auth-in text-center" style={step(1)}>
-                    <div className="text-xl font-black text-white tracking-tight">RASEED</div>
+                    <div className="text-3xl font-black text-white tracking-tight"><BouncyWord text="RASEED" /></div>
                     <div className="text-[9px] text-[#d4af37] font-semibold uppercase tracking-[0.25em] mt-1">P2P Intelligence</div>
                   </div>
                   <h1 style={step(2)} className="auth-in text-sm font-bold text-white/70 text-center mt-1 leading-snug">
@@ -309,7 +313,7 @@ export default function LoginPage() {
                     {/* name/id/autocomplete are what let iOS offer its own
                         AutoFill when the page runs in Safari; the saved-login
                         store covers the standalone web app, where it cannot. */}
-                    <div className="text-white lg:text-foreground">
+                    <div className="auth-slide-a text-white lg:text-foreground">
                       <FloatingField
                         id="login-username"
                         label={t.isRTL ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
@@ -328,7 +332,7 @@ export default function LoginPage() {
                         className="bg-white/[0.06] text-white lg:bg-muted lg:text-foreground border-white/10 lg:border-input"
                       />
                     </div>
-                    <div className="text-white lg:text-foreground">
+                    <div className="auth-slide-b text-white lg:text-foreground">
                       <FloatingField
                         id="login-password"
                         label={t.isRTL ? 'كلمة المرور' : 'Password'}
@@ -361,9 +365,12 @@ export default function LoginPage() {
                       />
                       {t.isRTL ? 'تذكرني على هذا الجهاز' : 'Remember me on this device'}
                     </label>
-                    <Button type="submit" className="auth-btn w-full h-12 text-sm font-semibold rounded-xl lg:bg-primary lg:text-primary-foreground max-lg:bg-[#d4af37] max-lg:text-black max-lg:hover:bg-[#d4af37]/90" size="lg" disabled={loading || success} aria-busy={busy === 'password'}>
+                    <div className="relative">
+                    {success && <CoinBurst />}
+                    <Button type="submit" className="auth-btn auth-shine w-full h-12 text-sm font-semibold rounded-xl lg:bg-primary lg:text-primary-foreground max-lg:bg-[#d4af37] max-lg:text-black max-lg:hover:bg-[#d4af37]/90" size="lg" disabled={loading || success} aria-busy={busy === 'password'}>
                       <ButtonLabel busy={busy === 'password'} done={success}>{t.isRTL ? 'تسجيل الدخول' : 'Sign in'}</ButtonLabel>
                     </Button>
+                    </div>
                   </form>
                   {/* Only shown on devices that can actually run a platform
                       passkey ceremony (Face ID / Touch ID / fingerprint). */}
