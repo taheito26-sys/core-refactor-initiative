@@ -969,8 +969,15 @@ export default function OrdersPage() {
       // Fetch capital transfers across all relationships
       const relIds = (relsRes.data || []).map(r => r.id);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const transferRes = relIds.length ? await (supabase.from('capital_transfers' as any).select('*').in('relationship_id', relIds) as any) : null;
-      const allTx = transferRes?.data || [];
+      // One response holds at most 1,000 rows, so read until a short page.
+      const allTx: any[] = [];
+      for (let from = 0; relIds.length > 0; from += 1000) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: page } = await (supabase.from('capital_transfers' as any).select('*').in('relationship_id', relIds)
+          .order('created_at', { ascending: false }).order('id').range(from, from + 999) as any);
+        allTx.push(...(page || []));
+        if ((page?.length ?? 0) < 1000) break;
+      }
       setAllTransfers(allTx.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
     } catch {
       // keep tracker usable
