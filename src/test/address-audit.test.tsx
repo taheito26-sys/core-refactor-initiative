@@ -3,7 +3,7 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bucketTransfers, summarizeTransfers, topCounterparties, transfersToCsv } from '@/features/exchanges/address-audit';
 import { AddressAuditReport } from '@/features/exchanges/components/AddressAuditReport';
-import { USDT_TRC20_CONTRACT, type TronTransferRow } from '../../supabase/functions/_shared/tron';
+import { parseTrc20Transfers, USDT_TRC20_CONTRACT, type TronTransferRow } from '../../supabase/functions/_shared/tron';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
 
@@ -31,6 +31,19 @@ describe('address audit totals', () => {
   it('ranks the other addresses and writes a CSV', () => {
     expect(topCounterparties(rows).map((c) => [c.address, c.count])).toEqual([['A', 2], ['B', 1]]);
     expect(transfersToCsv(rows).split('\n')).toHaveLength(4);
+  });
+});
+
+describe('one transaction paying two addresses', () => {
+  const leg = (to: string, value: string) => ({ type: 'Transfer', token_info: { address: USDT_TRC20_CONTRACT }, from: 'Me', to, value, transaction_id: 'tx', block_timestamp: 1_790_000_000_000 });
+  const records = [leg('Shop', '10000000'), leg('Fee', '500000')];
+
+  it('keeps each address with its own amount for the audit', () => {
+    expect(parseTrc20Transfers(records, 'Me', true).map((r) => [r.counterparty, r.amount])).toEqual([['Shop', 10], ['Fee', 0.5]]);
+  });
+
+  it('still adds them together for wallet syncing', () => {
+    expect(parseTrc20Transfers(records, 'Me').map((r) => [r.counterparty, r.amount])).toEqual([['Shop', 10.5]]);
   });
 });
 

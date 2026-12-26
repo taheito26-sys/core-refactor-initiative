@@ -50,7 +50,7 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
   });
 
   const rows = useMemo(
-    () => parseTrc20Transfers(history.data?.pages.flatMap((p) => p.records) ?? [], address)
+    () => parseTrc20Transfers(history.data?.pages.flatMap((p) => p.records) ?? [], address, true)
       .sort((a, b) => String(b.transfer_time).localeCompare(String(a.transfer_time))),
     [history.data, address],
   );
@@ -155,7 +155,7 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
               <div style={heading}>{t('auditTransfers')} ({Math.min(rows.length, TRANSFERS_SHOWN)} / {rows.length})</div>
               <Table head={[t('auditTime'), t('auditAmount'), t('auditAddress'), 'Hash']}>
                 {rows.slice(0, TRANSFERS_SHOWN).map((r) => (
-                  <tr key={`${r.direction}-${r.reference}`}>
+                  <tr key={`${r.direction}-${r.reference}-${r.counterparty}`}>
                     <td style={cell}>{when(r.transfer_time ?? '')}</td>
                     <td style={cell}><Amount value={r.amount} direction={r.direction} /></td>
                     <td style={cell}>{addressButton(r.counterparty)}</td>
