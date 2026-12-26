@@ -71,11 +71,10 @@ export function useSettlementOverview(overrideMerchantId?: string) {
         const { data: rels } = await supabase.from('merchant_relationships').select('*').in('id', relIds);
         const myId = effectiveMerchantId;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        for (const r of (rels || []) as any[]) {
-          const cpId = r.merchant_a_id === myId ? r.merchant_b_id : r.merchant_a_id;
-          const { data: profile } = await supabase.from('merchant_profiles').select('display_name').eq('merchant_id', cpId).maybeSingle();
-          relMap.set(r.id, profile?.display_name || cpId);
-        }
+        const counterparties = ((rels || []) as any[]).map(r => ({ id: r.id, cpId: r.merchant_a_id === myId ? r.merchant_b_id : r.merchant_a_id }));
+        const { data: profiles } = await supabase.from('merchant_profiles').select('merchant_id, display_name').in('merchant_id', counterparties.map(c => c.cpId));
+        const names = new Map((profiles || []).map(p => [p.merchant_id, p.display_name]));
+        counterparties.forEach(c => relMap.set(c.id, names.get(c.cpId) || c.cpId));
       }
 
       // Fetch deal titles

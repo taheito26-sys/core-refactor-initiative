@@ -967,14 +967,10 @@ export default function OrdersPage() {
       setAllMerchantDeals(enrichedDeals);
 
       // Fetch capital transfers across all relationships
-      const transferResults = await Promise.all(
-        (relsRes.data || []).map(r =>
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          supabase.from('capital_transfers' as any).select('*').eq('relationship_id', r.id) as any
-        )
-      );
-      const allTx = transferResults.flatMap(r => r.data || []);
+      const relIds = (relsRes.data || []).map(r => r.id);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const transferRes = relIds.length ? await (supabase.from('capital_transfers' as any).select('*').in('relationship_id', relIds) as any) : null;
+      const allTx = transferRes?.data || [];
       setAllTransfers(allTx.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
     } catch {
       // keep tracker usable

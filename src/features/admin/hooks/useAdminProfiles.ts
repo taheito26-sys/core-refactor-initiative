@@ -80,5 +80,7 @@ export function useIsAdmin() {
       return data as boolean;
     },
     enabled: !!userId,
+    // The role rarely changes and the database enforces it on every admin call.
+    staleTime: 5 * 60 * 1000,
   });
 }

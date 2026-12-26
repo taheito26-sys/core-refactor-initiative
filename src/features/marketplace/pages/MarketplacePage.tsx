@@ -916,7 +916,7 @@ function EscrowSheet({ tradeId, trade, userId, onClose, t }: {
             {paymentProof ? (
               <div className="space-y-1.5">
                 <div className="relative rounded-lg overflow-hidden border bg-muted/30 cursor-pointer" onClick={() => setShowProofPreview(true)}>
-                  <img src={paymentProof} alt="Payment proof" className="w-full h-32 object-cover" />
+                  <img loading="lazy" decoding="async" src={paymentProof} alt="Payment proof" className="w-full h-32 object-cover" />
                   <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
                     <Eye className="h-5 w-5 text-white" />
                   </div>
