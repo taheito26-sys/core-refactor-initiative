@@ -241,11 +241,11 @@ registerAppUpdateMutationCheck(() => queryClient.isMutating());
 
 class RouteErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; autoCleared: boolean }
+  { hasError: boolean; autoCleared: boolean; detail: string }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, autoCleared: false };
+    this.state = { hasError: false, autoCleared: false, detail: '' };
   }
 
   componentDidMount() {
@@ -258,8 +258,10 @@ class RouteErrorBoundary extends React.Component<
     }
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown) {
+    // Shown on the error screen so a screenshot says what failed and where.
+    const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    return { hasError: true, detail: `${window.location.pathname} — ${message}`.slice(0, 300) };
   }
 
   componentDidCatch(error: Error) {
@@ -329,6 +331,7 @@ class RouteErrorBoundary extends React.Component<
             <p className="text-xs text-muted-foreground mt-2">
               If this keeps happening, clear your browser data for this site.
             </p>
+            <p dir="ltr" className="break-words font-mono text-[11px] text-muted-foreground select-all">{this.state.detail}</p>
           </div>
         </div>
       );
