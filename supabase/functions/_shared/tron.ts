@@ -51,8 +51,9 @@ export interface TronTransferRow {
  * Turns TronGrid TRC20 records into transfer rows. Other tokens (including
  * fakes that call themselves USDT), approvals and dust are left out, and several
  * movements to the same side inside one transaction are added together.
+ * With `perAddress`, each other address keeps its own row and amount.
  */
-export function parseTrc20Transfers(records: unknown[], address: string): TronTransferRow[] {
+export function parseTrc20Transfers(records: unknown[], address: string, perAddress = false): TronTransferRow[] {
   const byKey = new Map<string, TronTransferRow>();
   // A GasFree send pays its fee in the same transaction, so the other side is taken from the largest part.
   const largest = new Map<string, number>();
@@ -64,7 +65,8 @@ export function parseTrc20Transfers(records: unknown[], address: string): TronTr
     const direction: "in" | "out" = r.to === address ? "in" : "out";
     const amount = Number(r.value) / 1e6;
     if (!r.transaction_id || !(amount > 0)) continue;
-    const key = `${direction}|${r.transaction_id}`;
+    const other = (direction === "in" ? r.from : r.to) ?? "";
+    const key = `${direction}|${r.transaction_id}${perAddress ? `|${other}` : ""}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.amount = Math.round((existing.amount + amount) * 1e6) / 1e6;
@@ -88,5 +90,11 @@ export function parseTrc20Transfers(records: unknown[], address: string): TronTr
       raw: r,
     });
   }
-  return [...byKey.values()].filter((row) => row.amount >= MIN_TRANSFER_USDT);
+  // Dust is judged on the whole transaction, so a small fee beside a payment stays in.
+  const whole = new Map<string, number>();
+  for (const row of byKey.values()) {
+    const key = `${row.direction}|${row.reference}`;
+    whole.set(key, (whole.get(key) ?? 0) + row.amount);
+  }
+  return [...byKey.values()].filter((row) => whole.get(`${row.direction}|${row.reference}`)! >= MIN_TRANSFER_USDT);
 }
