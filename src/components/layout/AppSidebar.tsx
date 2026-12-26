@@ -122,6 +122,11 @@ export function MobileBottomNav({ onMoreClick }: { onMoreClick: () => void }) {
   return typeof document === 'undefined' ? bar : createPortal(bar, document.body);
 }
 
+type NavGroup = { id: string; title: string; icon: LucideIcon; items: NavItem[] };
+
+const adminNav: NavItem[] = [{ labelKey: 'admin', fallback: 'Admin Center', icon: ShieldCheck, path: '/admin' }];
+
+/** Two-level sidebar: a rail of sections, and beside it the pages of the chosen section. */
 export function AppSidebar({ isMobile = false, mobileOpen = false, onMobileClose }: AppSidebarProps) {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -132,48 +137,23 @@ export function AppSidebar({ isMobile = false, mobileOpen = false, onMobileClose
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
 
-  const NavSection = ({ title, items }: { title: string; items: NavItem[] }) => (
-    <div className="mb-2">
-      {!collapsed && (
-        <div className="px-4 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/40">
-          {title}
-        </div>
-      )}
-      <ul className="space-y-0.5 px-2">
-        {items.map((item) => {
-          const active = isActive(item.path);
-          return (
-            <li key={item.path}>
-              <Link
-                to={item.path}
-                onClick={isMobile ? onMobileClose : undefined}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] transition-all duration-200 group',
-                  active
-                    ? 'bg-primary/10 text-primary font-bold shadow-sm'
-                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                )}
-              >
-                <item.icon className={cn(
-                  'h-3.5 w-3.5 shrink-0 transition-colors',
-                  active ? 'text-primary' : 'text-muted-foreground/40 group-hover:text-muted-foreground/70'
-                )} />
-                {!collapsed && <span className="truncate tracking-tight">{t(item.labelKey as any) || item.fallback}</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
+  const groups: NavGroup[] = [
+    { id: 'trading', title: t('trading'), icon: TrendingUp, items: tradingNav },
+    { id: 'network', title: t('network'), icon: Store, items: networkNav },
+    ...(isAdmin ? [{ id: 'admin', title: t('admin'), icon: ShieldCheck, items: adminNav }] : []),
+  ];
+  const routeGroup = groups.find(g => g.items.some(item => isActive(item.path)))?.id;
+  // A tapped section stays open until the page changes, then the rail follows the page again.
+  const [picked, setPicked] = useState<{ id: string; at: string } | null>(null);
+  const openId = picked?.at === location.pathname ? picked.id : routeGroup ?? 'trading';
+  const open = groups.find(g => g.id === openId) ?? groups[0];
+
+  const railButton = 'flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-[9px] font-bold leading-tight transition-colors';
+  const railIdle = 'text-muted-foreground hover:bg-muted/60 hover:text-foreground';
 
   const sidebarContent = (
     <aside
-      className={cn(
-        'flex flex-col bg-background border-border h-full transition-all duration-300 ease-in-out overflow-hidden',
-        'ltr:border-r rtl:border-l',
-        collapsed ? 'w-[60px]' : 'w-[200px]'
-      )}
+      className="flex h-full overflow-hidden bg-background border-border ltr:border-r rtl:border-l"
       style={isMobile ? {
         paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
         paddingBottom: 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))',
@@ -181,102 +161,99 @@ export function AppSidebar({ isMobile = false, mobileOpen = false, onMobileClose
         paddingRight: 'var(--safe-area-inset-right, env(safe-area-inset-right, 0px))',
       } : undefined}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-4 shrink-0">
-        {!collapsed && (
-          <span className="font-black text-[14px] text-foreground tracking-tighter uppercase">
-            {t('appName')}
-          </span>
-        )}
-        {!isMobile && (
+      {/* Level one: sections */}
+      <div className={cn('flex w-[68px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-muted/30 px-1.5 py-3', !collapsed && 'border-e border-border')}>
+        {groups.map(group => (
           <button
-            onClick={() => setCollapsed(!collapsed)}
-            className="p-1 rounded-lg hover:bg-muted text-muted-foreground/40 hover:text-foreground transition-colors"
+            key={group.id}
+            type="button"
+            aria-pressed={!collapsed && open.id === group.id}
+            onClick={() => { setPicked({ id: group.id, at: location.pathname }); setCollapsed(false); }}
+            className={cn(railButton, open.id === group.id ? 'bg-primary text-primary-foreground shadow-sm' : railIdle)}
           >
-            <ChevronLeft className={cn('h-3.5 w-3.5 transition-transform duration-300', collapsed && 'ltr:rotate-180 rtl:rotate-0', !collapsed && 'rtl:rotate-180')} />
+            <group.icon className="h-4 w-4 shrink-0" />
+            <span className="max-w-full text-center">{group.title}</span>
           </button>
-        )}
-        {isMobile && (
-          <button onClick={onMobileClose} className="p-1 rounded-lg hover:bg-muted text-muted-foreground/40">
-            <X className="h-4 w-4" />
+        ))}
+        <div className="mt-auto w-full space-y-1">
+          <Link
+            to="/notifications"
+            onClick={isMobile ? onMobileClose : undefined}
+            className={cn(railButton, isActive('/notifications') ? 'bg-primary/10 text-primary' : railIdle)}
+          >
+            <Bell className="h-4 w-4 shrink-0" />
+            <span className="max-w-full text-center">{t('notifications')}</span>
+          </Link>
+          <button type="button" onClick={logout} className={cn(railButton, 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive')}>
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span className="max-w-full text-center">{t('signOut')}</span>
           </button>
-        )}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(!collapsed)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t('expandMenu') : t('collapseMenu')}
+              className={cn(railButton, railIdle)}
+            >
+              <ChevronLeft className={cn('h-4 w-4 transition-transform duration-300', collapsed && 'ltr:rotate-180 rtl:rotate-0', !collapsed && 'rtl:rotate-180')} />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Merchant info */}
-      {!collapsed && merchantProfile && (
-        <div className="px-4 py-1 mb-3 shrink-0">
-          <div className="text-[12px] font-black text-foreground truncate tracking-tight uppercase">
-            {merchantProfile.display_name}
+      {/* Level two: pages of the chosen section */}
+      {!collapsed && (
+        <div className="flex w-[172px] shrink-0 flex-col">
+          <div className="flex items-center justify-between px-3 py-4 shrink-0">
+            <span className="font-black text-[14px] text-foreground tracking-tighter uppercase">{t('appName')}</span>
+            {isMobile && (
+              <button onClick={onMobileClose} className="p-1 rounded-lg hover:bg-muted text-muted-foreground/40">
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-          <div className="text-[10px] text-muted-foreground/50 font-bold truncate">
-            @{merchantProfile.nickname}
-          </div>
+
+          {merchantProfile && (
+            <div className="px-3 py-1 mb-3 shrink-0">
+              <div className="text-[12px] font-black text-foreground truncate tracking-tight uppercase">
+                {merchantProfile.display_name}
+              </div>
+              <div className="text-[10px] text-muted-foreground/50 font-bold truncate">
+                @{merchantProfile.nickname}
+              </div>
+            </div>
+          )}
+
+          <div className="px-3 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/40">{open.title}</div>
+          <ul key={open.id} className="flex-1 space-y-0.5 overflow-y-auto px-2 py-1 custom-scrollbar animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none">
+            {open.items.map(item => {
+              const active = isActive(item.path);
+              return (
+                <li key={item.path}>
+                  <Link
+                    to={item.path}
+                    onClick={isMobile ? onMobileClose : undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12px] transition-all duration-200 group',
+                      active
+                        ? 'bg-primary/10 text-primary font-bold shadow-sm'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                    )}
+                  >
+                    <item.icon className={cn(
+                      'h-3.5 w-3.5 shrink-0 transition-colors',
+                      active ? 'text-primary' : 'text-muted-foreground/40 group-hover:text-muted-foreground/70'
+                    )} />
+                    <span className="truncate tracking-tight">{t(item.labelKey as any) || item.fallback}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
-
-      {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-1 custom-scrollbar">
-        <NavSection title={t('trading')} items={tradingNav} />
-        <NavSection title={t('network')} items={networkNav} />
-        
-        {isAdmin && (
-          <div className="mb-2">
-            {!collapsed && (
-              <div className="px-4 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/40">
-                {t('admin')}
-              </div>
-            )}
-            <ul className="space-y-0.5 px-2">
-              <li>
-                <Link
-                  to="/admin"
-                  onClick={isMobile ? onMobileClose : undefined}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] transition-all duration-200 group',
-                    isActive('/admin')
-                      ? 'bg-primary/10 text-primary font-bold shadow-sm'
-                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                  )}
-                >
-                  <ShieldCheck className={cn(
-                    'h-3.5 w-3.5 shrink-0 transition-colors',
-                    isActive('/admin') ? 'text-primary' : 'text-muted-foreground/40 group-hover:text-muted-foreground/70'
-                  )} />
-                  {!collapsed && <span className="truncate tracking-tight">{t('admin') || 'Admin Center'}</span>}
-                </Link>
-              </li>
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div className="mt-auto border-t border-border p-1.5 space-y-0.5 shrink-0">
-        <Link
-          to="/notifications"
-          onClick={isMobile ? onMobileClose : undefined}
-          className={cn(
-            'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] transition-all duration-200 group',
-            isActive('/notifications')
-              ? 'bg-primary/10 text-primary font-bold'
-              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-          )}
-        >
-          <Bell className={cn(
-            'h-3.5 w-3.5 shrink-0 transition-colors',
-            isActive('/notifications') ? 'text-primary' : 'text-muted-foreground/40 group-hover:text-muted-foreground/70'
-          )} />
-          {!collapsed && <span className="tracking-tight">{t('notifications')}</span>}
-        </Link>
-        <button
-          onClick={logout}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-all duration-200 group"
-        >
-          <LogOut className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 group-hover:text-destructive transition-colors" />
-          {!collapsed && <span className="tracking-tight">{t('signOut')}</span>}
-        </button>
-      </div>
     </aside>
   );
 
