@@ -25,11 +25,11 @@ export function resolveDefaultCashAccountId(
   return eligibleDefaultAccounts(state, currency).find(a => a.id === id)?.id || '';
 }
 
-/** Persist a default id; an empty selection clears it. */
+/** Persist a default id; an empty selection clears it and is stored as an empty string. */
 export function withDefaultCashAccount(
   state: TrackerState,
   kind: DefaultCashAccountKind,
   accountId: string,
 ): TrackerState {
-  return { ...state, [fieldFor(kind)]: accountId || undefined };
+  return { ...state, [fieldFor(kind)]: accountId };
 }

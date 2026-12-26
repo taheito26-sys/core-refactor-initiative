@@ -97,6 +97,9 @@ export function buildStateFrom(
     cashHistory: Array.isArray(stored?.cashHistory) ? stored.cashHistory : [],
     cashAccounts: Array.isArray(stored?.cashAccounts) ? stored.cashAccounts : [],
     cashLedger: Array.isArray(stored?.cashLedger) ? stored.cashLedger : [],
+    // An empty string means "removed by the user" and is kept, so it wins a merge over an older value.
+    ...(typeof stored?.defaultSaleCashAccountId === 'string' ? { defaultSaleCashAccountId: stored.defaultSaleCashAccountId } : {}),
+    ...(typeof stored?.defaultStockCashAccountId === 'string' ? { defaultStockCashAccountId: stored.defaultStockCashAccountId } : {}),
     customerLoans: withoutDeletedRepayments(
       withoutDeletedLoans(stored?.customerLoans, stored?.deletedLoanIds),
       stored?.deletedRepaymentIds,
