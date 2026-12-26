@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useT } from '@/lib/i18n';
 import { parseTrc20Transfers } from '../../../../supabase/functions/_shared/tron';
-import { fetchAuditBalances, fetchAuditRecords } from '../address-audit-api';
+import { fetchAuditBalances, fetchAuditRecords, fetchUsedGasFreeAddress } from '../address-audit-api';
 import { bucketTransfers, summarizeTransfers, topCounterparties, transfersToCsv, type AuditPeriod } from '../address-audit';
 
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -39,6 +39,7 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
   const [period, setPeriod] = useState<AuditPeriod>('day');
 
   const balances = useQuery({ queryKey: ['address-audit-balances', address], queryFn: () => fetchAuditBalances(address), staleTime: 60_000, retry: false });
+  const gasFree = useQuery({ queryKey: ['address-audit-gasfree', address], queryFn: () => fetchUsedGasFreeAddress(address), staleTime: 300_000, retry: 1 });
   const history = useInfiniteQuery({
     queryKey: ['address-audit-records', address],
     queryFn: ({ pageParam }) => fetchAuditRecords(address, pageParam),
@@ -87,6 +88,12 @@ export function AddressAuditReport({ address, onOpen }: { address: string; onOpe
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...heading, color: 'var(--text)' }}>{t('auditTitle')} · USDT TRC20</div>
       <div className="mono" dir="ltr" style={{ fontSize: 10, overflowWrap: 'anywhere' }}>{address}</div>
+      {gasFree.data && (
+        <div style={{ fontSize: 11, color: 'var(--warn)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          {t('auditHasGasFree')}
+          <button type="button" className="rowBtn" onClick={() => onOpen(gasFree.data)}>{t('auditOpenGasFree')} <span className="mono" dir="ltr">{short(gasFree.data)}</span></button>
+        </div>
+      )}
 
       {history.isLoading && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{t('auditLoading')}</div>}
       {history.isError && (
